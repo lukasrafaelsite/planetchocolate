@@ -3,3 +3,6 @@ desktop.ini
 .DS_Store
 *.tmp
 .vercel
+
+.vercel
+.env*
