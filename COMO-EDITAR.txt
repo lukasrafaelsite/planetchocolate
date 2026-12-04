@@ -1,0 +1,63 @@
+CARDÁPIO DELIVERY — COMO EDITAR
+================================
+
+Abrir: dois cliques em index.html (melhor ver no celular ou com o Chrome em modo celular: F12 > ícone de celular).
+
+TUDO que muda fica no arquivo dados.js (abra com o Bloco de Notas ou VS Code):
+
+1) DADOS DA LOJA (window.LOJA)
+   nome ................ nome que aparece no topo
+   descricao ........... frase do rodapé
+   logo ................ caminho da foto do logo, ex.: "img/logo.jpg" (vazio = mostra a 1ª letra)
+   capa_cor ............ cor principal (ex.: "#D1102E")
+   whatsapp ............ número que RECEBE os pedidos: 55 + DDD + número, só dígitos (ex.: "5569999990000")
+   pedido_minimo ....... 0 = sem pedido mínimo
+   tempo_entrega / tempo_retirada
+   aceita_entrega / aceita_retirada / aceita_consumo_local ... true ou false
+   cashback_percentual . 0 = sem cashback (está desligado; coloque 12 para voltar)
+   endereco ............ endereço da loja (aparece em "Retirar" e no perfil)
+   horarios ............ dias e faixas, ex.: ["10:00","22:00"]. Pode ter 2 faixas no dia.
+   bairros ............. nome e taxa de entrega de cada bairro (taxa 0 = grátis)
+   pagamentos_na_entrega lista das formas de pagamento
+   pergunta_descartaveis true = pergunta se quer talheres/canudos
+   promocoes ........... slides do retângulo de chocolate do topo (passam sozinhos a cada 4 s):
+                         { "produto": "nome igual ao do cardápio", "chamada": "frase curta" }
+                         Se o produto tiver preco_de, aparece "de/por" e o selo -X%.
+                         Também aceita promoção solta: { "titulo": "Combo casal", "preco": 49.9, "foto": "img/combo.jpg", "chamada": "..." }
+                         O botão Compartilhar manda a promoção que está na tela pelo WhatsApp, com o link do cardápio; o botão Pedir agora abre o produto.
+   destaques ........... nomes dos produtos que aparecem no carrossel "Destaques" (igual ao nome do produto)
+
+2) CARDÁPIO (window.CARDAPIO)
+   Cada categoria tem "produtos". Cada produto:
+     nome, descricao, preco, foto ("img/arquivo.jpg")
+     preco_de ........... (opcional) preço antigo riscado — o produto vai para "Promos" com o selo de %
+     adicionais ......... grupos de escolha:
+        titulo ......... ex.: "Escolha o tamanho:"
+        min ............ 0 = opcional; 1 ou mais = obrigatório
+        max ............ quantos itens o cliente pode escolher no grupo (1 = escolha única)
+        modo_preco ..... "soma" (normal), "media" ou "maior" (para meia-meia de pizza)
+        opcoes ......... nome, preco (0 = grátis), foto, max (1 = marca/desmarca; mais que 1 ou -1 = botões − +)
+   Produto com preco 0 e tamanho obrigatório mostra "A partir de" o menor tamanho.
+
+3) FOTOS
+   Coloque na pasta img/ e aponte o nome no dados.js.
+   Pode subir foto de qualquer tamanho ou formato: ela aparece inteira no centro de uma moldura padrão,
+   sem esticar e sem ampliar; o espaço que sobra é preenchido com a própria foto desfocada.
+   Melhor resultado: foto quadrada com pelo menos 600x600.
+   ATENÇÃO: as fotos e textos que vieram junto são da loja copiada (aparece a marca deles nos copos).
+   Troque pelas suas antes de colocar no ar.
+
+Como o pedido chega: o cliente monta o carrinho, preenche nome/endereço/pagamento e o botão
+"Enviar pedido" abre o WhatsApp da loja com o pedido completo já escrito (itens, adicionais, taxa, total, troco).
+O carrinho, os dados do cliente e "Meus pedidos" ficam salvos no próprio celular dele.
+
+Para colocar no ar: qualquer hospedagem de site estático (Vercel, Netlify, Hostinger) — sobe a pasta inteira.
+
+ACOMPANHAR PEDIDO (botão "Acompanhar" no menu de baixo)
+   O cliente digita o WhatsApp usado no pedido e vê as etapas com o horário:
+   Pedido recebido > Em produção > Saiu com o motoboy > Entregue
+   (na retirada vira "Pronto para retirar" / "Retirado"; no local, "Pronto" / "Servido").
+   Depois de entregue, o pedido continua aparecendo só por 2 horas.
+   Cada pedido agora sai no WhatsApp com um número (ex.: "Novo pedido nº 48213").
+   POR ENQUANTO mostra um PEDIDO DE EXEMPLO (com botões para ver cada etapa).
+   O status de verdade entra quando ligarmos o banco de dados (Supabase) e o painel da loja.
