@@ -210,12 +210,12 @@ begin
 exception when others then null;
 end $$;
 
--- Os cinco eventos do site: contam no painel e, com token, vão também para a Meta.
+-- Os seis eventos do site: contam no painel e, com token, vão também para a Meta.
 create or replace function public.pc_evento(nome text, quanto numeric default 0, origem text default '', extra jsonb default '{}'::jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 declare novo bigint; recentes int;
 begin
-  if nome not in ('PageView', 'ViewContent', 'InitiateCheckout', 'CarrinhoAbandonado', 'Purchase') then return; end if;
+  if nome not in ('PageView', 'ViewContent', 'InitiateCheckout', 'AddPaymentInfo', 'CarrinhoAbandonado', 'Purchase') then return; end if;
   select count(*) into recentes from pc_eventos where t > now() - interval '1 minute';
   if recentes > 3000 then return; end if;
   insert into pc_eventos (ev, v, an) values (nome, coalesce(quanto, 0), left(coalesce(origem, ''), 60)) returning id into novo;

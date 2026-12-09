@@ -94,6 +94,7 @@
     ["PageView", "Entrou no site", "PageView"],
     ["ViewContent", "Viu conteúdo", "ViewContent · abriu um produto ou ficou 30 s rolando"],
     ["InitiateCheckout", "Iniciou a finalização", "InitiateCheckout · carrinho + nome e WhatsApp"],
+    ["AddPaymentInfo", "Escolheu como pagar", "AddPaymentInfo · escolheu a forma de pagamento, que vai junto no evento"],
     ["CarrinhoAbandonado", "Carrinho abandonado", "CarrinhoAbandonado · iniciou e saiu sem confirmar"],
     ["Purchase", "Compra", "Purchase · confirmou o pedido"],
   ];

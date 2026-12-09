@@ -116,11 +116,14 @@
   //   PageView            entrou no site
   //   ViewContent         abriu um produto, ou passou de 30 s no site rolando a página (1 vez por visita)
   //   InitiateCheckout    tem produto no carrinho e preencheu nome + WhatsApp na finalização (1 vez por visita)
-  //   CarrinhoAbandonado  iniciou a finalização e saiu do site sem confirmar (evento personalizado)
-  //   Purchase            confirmou o pedido (valor total, com a taxa de entrega)
+  //   AddPaymentInfo      escolheu a forma de pagamento na finalização (ou já chegou com a forma da última compra);
+  //                       cada forma conta 1 vez por pedido; leva "forma_pagamento"
+  //   CarrinhoAbandonado  iniciou a finalização e saiu do site sem confirmar (evento personalizado); leva a forma escolhida
+  //   Purchase            confirmou o pedido (valor total, com a taxa de entrega); leva a forma escolhida
   const PIXELS = [].concat(L.pixel_meta || []).map(v => String(v).replace(/\D/g, "")).filter(Boolean);
-  const PX_PADRAO = ["PageView", "ViewContent", "InitiateCheckout", "Purchase"];
-  const PX_VIU = CHAVE + "_px_viu", PX_INI = CHAVE + "_px_ini", PX_PEND = CHAVE + "_px_pend";
+  const PX_PADRAO = ["PageView", "ViewContent", "InitiateCheckout", "AddPaymentInfo", "Purchase"];
+  const PX_VIU = CHAVE + "_px_viu", PX_INI = CHAVE + "_px_ini", PX_PEND = CHAVE + "_px_pend", PX_PAG = CHAVE + "_px_pag";
+  let pxForma = "";   // forma de pagamento escolhida na finalização que está aberta
   // quem é a visita, para a Meta juntar o evento do navegador com o mesmo evento enviado pelo servidor
   const pxVisitante = (() => { try { let v = localStorage.getItem(CHAVE + "_vid"); if (!v) { v = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem(CHAVE + "_vid", v); } return v; } catch (e) { return ""; } })();
   const pxCookie = n => { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
@@ -176,22 +179,33 @@
     }
     sessionStorage.setItem(PX_INI, "1");
     const d = pxCarrinho(valor), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    localStorage.setItem(PX_PEND, JSON.stringify({ t: Date.now(), d, avisou: false, id, c: { nome: cli.nome, tel: cli.tel } }));
+    localStorage.setItem(PX_PEND, JSON.stringify(Object.assign({ t: Date.now(), d, avisou: false, id, c: { nome: cli.nome, tel: cli.tel } }, pxForma ? { f: pxForma } : {})));
     pxFicha(id, cli, valor);
     pixel("InitiateCheckout", d, null, cli);
   }
+  // escolheu como vai pagar: avisa a Meta (cada forma 1 vez por pedido) e guarda a forma para o abandono e a compra
+  function pxPagamento(forma, valor, cli) {
+    if (!carrinho.length || !forma) return;
+    pxForma = forma;
+    const p = pxPendente(); if (p && !p.avisou && p.f !== forma) { p.f = forma; localStorage.setItem(PX_PEND, JSON.stringify(p)); }
+    let ja = []; try { ja = JSON.parse(sessionStorage.getItem(PX_PAG) || "[]"); } catch (e) {}
+    if (ja.includes(forma)) return;
+    sessionStorage.setItem(PX_PAG, JSON.stringify(ja.concat(forma)));
+    pixel("AddPaymentInfo", { ...pxCarrinho(valor), forma_pagamento: forma }, null, cli && cli.tel ? cli : null);
+  }
+  const comForma = (d, f) => f ? { ...d, forma_pagamento: f } : d;
   function pxAbandonou() {
     const p = pxPendente();
     if (!p || p.avisou) return;
     p.avisou = true; localStorage.setItem(PX_PEND, JSON.stringify(p));
     if (B && p.id) B.marcarCheckout(p.id, { saiu: new Date().toISOString() });
-    pixel("CarrinhoAbandonado", carrinho.length ? pxCarrinho() : p.d, null, p.c);
+    pixel("CarrinhoAbandonado", comForma(carrinho.length ? pxCarrinho() : p.d, p.f), null, p.c);
   }
-  function pxComprou(numero, total, cli) {
+  function pxComprou(numero, total, cli, forma) {
     const p = pxPendente();
     if (B && p && p.id) pxFichaGravada.then(() => B.marcarCheckout(p.id, { pedido: numero }));
-    pixel("Purchase", { ...pxCarrinho(total), order_id: numero }, `pedido-${numero}-${Date.now().toString(36)}`, cli);
-    localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); // o próximo pedido conta de novo
+    pixel("Purchase", comForma({ ...pxCarrinho(total), order_id: numero }, forma), `pedido-${numero}-${Date.now().toString(36)}`, cli);
+    localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); sessionStorage.removeItem(PX_PAG); pxForma = ""; // o próximo pedido conta de novo
   }
   if (PIXELS.length) {
     !function (f, b, e, v, n, t, s) {
@@ -775,7 +789,8 @@
     }
     // pixel: a finalização começa quando nome e WhatsApp estão preenchidos (cliente antigo já chega com os dois)
     const dadosOk = () => $("#c-nome", el).value.trim().length >= 2 && $("#c-tel", el).value.replace(/\D/g, "").length >= 10;
-    const checarInicio = () => { if (dadosOk()) pxIniciou(subtotal() + taxa(), { nome: $("#c-nome", el).value.trim(), tel: $("#c-tel", el).value.trim() }); };
+    const quem = () => ({ nome: $("#c-nome", el).value.trim(), tel: $("#c-tel", el).value.trim() });
+    const checarInicio = () => { if (!dadosOk()) return; pxIniciou(subtotal() + taxa(), quem()); if (st.pag) pxPagamento(st.pag, subtotal() + taxa(), quem()); };
     let esperaInicio;
     el.addEventListener("input", e => { if (e.target.id === "c-nome" || e.target.id === "c-tel") { clearTimeout(esperaInicio); esperaInicio = setTimeout(checarInicio, 900); } });
     el.addEventListener("change", () => { render(); checarInicio(); });
@@ -783,7 +798,7 @@
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-tipo],[data-pag],[data-x]"); if (!t) return;
       if (t.dataset.tipo) { st.tipo = t.dataset.tipo; render(); }
-      else if (t.dataset.pag) { st.pag = t.dataset.pag; render(); }
+      else if (t.dataset.pag) { st.pag = t.dataset.pag; render(); pxPagamento(st.pag, subtotal() + taxa(), dadosOk() ? quem() : null); }
       else if (t.dataset.x === "enviar") enviar();
     });
     function enviar() {
@@ -822,7 +837,7 @@
       const pedidos = JSON.parse(localStorage.getItem(CHAVE + "_pedidos") || "[]");
       pedidos.unshift(Object.assign({ numero, tel: d.tel, quando: new Date().toISOString(), itens: semFoto(carrinho), total: tot, tipo: st.tipo }, pixAgora ? { ref, pix: true, nome: d.nome, texto } : {}));
       localStorage.setItem(CHAVE + "_pedidos", JSON.stringify(pedidos.slice(0, 20)));
-      pxIniciou(tot, d); pxComprou(numero, tot, d);
+      pxIniciou(tot, d); pxPagamento(d.pag, tot, d); pxComprou(numero, tot, d, d.pag);
       if (B) B.novoPedido({
         ref, numero, quando: new Date().toISOString(), nome: d.nome, tel: d.tel, tipo: st.tipo, pag: d.pag, troco, descartaveis: !!descartaveis,
         endereco: st.tipo === "entrega" ? { rua: d.rua, num: d.num, comp: d.comp, ref: d.ref, bairro: b.nome } : null, mesa: st.tipo === "local" ? v("#c-mesa") : "",

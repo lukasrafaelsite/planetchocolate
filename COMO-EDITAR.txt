@@ -104,11 +104,16 @@ PIXEL DA META (Facebook/Instagram)
                           Conta 1 vez por visita.
    - InitiateCheckout ... tem produto no carrinho e preencheu nome + WhatsApp na tela "Finalizar pedido".
                           Cliente que já comprou chega com os dados preenchidos, então conta ao abrir a tela.
+   - AddPaymentInfo ..... escolheu a forma de pagamento na finalização (Pix agora, dinheiro, cartão...).
+                          Quem já comprou chega com a forma da última compra marcada: conta junto com o InitiateCheckout.
+                          Cada forma conta 1 vez por pedido. Vai com o parâmetro "forma_pagamento".
    - CarrinhoAbandonado . fez o InitiateCheckout e saiu do site sem confirmar (fechou, trocou de aba ou de
                           aplicativo). É um evento personalizado; aparece com esse nome no Gerenciador de Eventos.
                           Se a pessoa voltar e confirmar, conta também a compra: no público de remarketing,
                           use "CarrinhoAbandonado" excluindo quem fez "Purchase".
    - Purchase ........... tocou em "Enviar pedido" (valor total com a taxa de entrega, em reais).
+   O CarrinhoAbandonado e o Purchase também levam "forma_pagamento" quando o cliente já tinha escolhido.
+   No Gerenciador de Eventos esse parâmetro aparece nos detalhes do evento e serve para filtrar público e conversão.
 
    TOKEN DO PIXEL (API de Conversões): só no painel, em Meta, e só com o banco de dados ligado.
    O token é uma senha: fica guardado no banco e nunca aparece no site (por isso não existe campo para ele no dados.js).

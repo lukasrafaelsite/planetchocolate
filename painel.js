@@ -363,14 +363,14 @@
       pedidos.push({ ex: true, numero: String(entre(10000, 99999)), quando: iso(t), nome: c.nome, tel: c.tel, tel_d: B.dig(c.tel), tipo, pag: um(pags), troco: "", descartaveis: rnd() < .5,
         endereco: tipo === "entrega" ? { rua: um(ruas), num: String(entre(12, 980)), comp: rnd() < .25 ? "casa dos fundos" : "", ref: rnd() < .25 ? "perto da praça" : "", bairro: b.nome } : null, mesa: tipo === "local" ? String(entre(1, 12)) : "",
         itens, subtotal: r2(sub), taxa, total: r2(sub + taxa), status, horas, an });
-      ev(t - 8 * M, "PageView", 0, an); ev(t - 6 * M, "ViewContent", 0, an); ev(t - 2 * M, "InitiateCheckout", r2(sub + taxa), an);
+      ev(t - 8 * M, "PageView", 0, an); ev(t - 6 * M, "ViewContent", 0, an); ev(t - 2 * M, "InitiateCheckout", r2(sub + taxa), an); ev(t - M, "AddPaymentInfo", r2(sub + taxa), an);
       if (status !== "cancelado") ev(t, "Purchase", r2(sub + taxa), an);
     };
     const curiosos = (ini, fim, n) => {
       const quandoQuer = () => ini + rnd() * Math.max(M, fim - ini), an = () => um(origens.concat(["story-fondue", "reels-acai", "reels-acai"]));
       for (let i = 0; i < n * 6; i++) ev(quandoQuer(), "PageView", 0, an());
       for (let i = 0; i < n * 3; i++) ev(quandoQuer(), "ViewContent", 0, an());
-      for (let i = 0; i < Math.round(n * .6); i++) { const t = quandoQuer(), a = an(), v = entre(22, 78) + .9; ev(t, "InitiateCheckout", v, a); if (rnd() < .85) ev(t + 3 * M, "CarrinhoAbandonado", v, a); }
+      for (let i = 0; i < Math.round(n * .6); i++) { const t = quandoQuer(), a = an(), v = entre(22, 78) + .9; ev(t, "InitiateCheckout", v, a); if (rnd() < .6) ev(t + M, "AddPaymentInfo", v, a); if (rnd() < .85) ev(t + 3 * M, "CarrinhoAbandonado", v, a); }
     };
     const zeroHoje = new Date().setHours(0, 0, 0, 0);
     for (let d = 13; d >= 1; d--) {
