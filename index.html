@@ -10,6 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
 <script src="dados.js"></script>
+<script src="banco.js"></script>
+<script src="base.js"></script>
 </head>
 <body>
 <div id="app">
@@ -91,6 +93,11 @@
   <div id="camadas"></div>
   <div id="toast" class="toast" hidden></div>
 </div>
-<script src="app.js"></script>
+<script>
+  // o cardápio pode ter sido editado no painel: aplica as mudanças e só então monta a página
+  (window.BASE ? BASE.prepararSite() : Promise.resolve()).catch(function () {}).then(function () {
+    var s = document.createElement("script"); s.src = "app.js"; document.body.appendChild(s);
+  });
+</script>
 </body>
 </html>

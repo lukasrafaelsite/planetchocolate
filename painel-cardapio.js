@@ -1,0 +1,357 @@
+/* Painel da loja — Cardápio (produtos, preços, fotos, promoção, banner, destaques, categorias) e Loja (dados gerais). */
+(function () {
+  const P = window.PAINEL, E = P.E, U = P.u;
+  const { B, $, $$, esc, brl, r2, ICO, cab, aviso, gaveta, confirmar, perguntar, precoMinimo } = U;
+  const igual = (a, b) => String(a || "").trim() === String(b || "").trim();
+  const novoId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const todos = () => E.cardapio.flatMap(c => c.produtos);
+  const acha = id => { for (const c of E.cardapio) { const i = c.produtos.findIndex(p => p.id === id); if (i >= 0) return { c, i, p: c.produtos[i] }; } return null; };
+  const garantirIds = () => todos().forEach(p => { if (!p.id) p.id = novoId(); });
+  // dinheiro digitado: aceita "24,90", "24.90" e "1.234,50"
+  const numero = t => { t = String(t || "").replace(/[^\d.,]/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); return r2(parseFloat(t) || 0); };
+  const din = v => v ? r2(v).toFixed(2).replace(".", ",") : "";
+  const desconto = p => p.preco_de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0;
+
+  // destaques e banner são guardados pelo nome do produto (como em dados.js)
+  const destaques = () => E.loja.destaques || (E.loja.destaques = []);
+  const banner = () => E.loja.promocoes || (E.loja.promocoes = []);
+  const ehDestaque = p => destaques().some(n => igual(n, p.nome));
+  const noBanner = p => banner().find(x => x.produto && igual(x.produto, p.nome));
+  const porNome = n => todos().find(p => igual(p.nome, n));
+  function tirarReferencias(nome) {
+    E.loja.destaques = destaques().filter(n => !igual(n, nome));
+    E.loja.promocoes = banner().filter(x => !(x.produto && igual(x.produto, nome)));
+  }
+  async function salvar(msg) {
+    garantirIds();
+    E.loja.destaques = destaques().filter(porNome); // nome que não existe mais sai da lista
+    E.loja.promocoes = banner().filter(x => !x.produto || porNome(x.produto));
+    try { await Promise.all([B.salvarCardapio(E.cardapio), B.salvarLoja(E.loja)]); }
+    catch (x) { x.avisado = true; aviso("Não deu para salvar agora. Confira a internet e tente de novo."); throw x; }
+    aviso(msg || "Salvo. Já aparece no cardápio.");
+  }
+  const fotoHtml = (f, vazio = "sem foto") => f ? `<img src="${esc(f)}" alt="" loading="lazy">` : vazio;
+
+  // =====================================================================
+  // CARDÁPIO
+  // =====================================================================
+  function vitrine() {
+    const emPromo = todos().filter(p => p.preco_de);
+    const itemB = banner().map((x, i) => ({ x, i, p: x.produto ? porNome(x.produto) : null })).filter(o => o.p || o.x.titulo);
+    const itemD = destaques().map((n, i) => ({ i, p: porNome(n) })).filter(o => o.p);
+    const cartao = (lista, o, k, tipo) => { const nome = o.p ? o.p.nome.trim() : o.x.titulo, foto = (o.x && o.x.foto) || (o.p && o.p.foto);
+      return `<div class="vit-item"><div class="f">${fotoHtml(foto, "")}</div><b class="n">${k + 1}</b><span title="${esc(nome)}">${esc(nome)}</span>
+        <div class="c"><button data-vit="${tipo}" data-i="${o.i}" data-mover="-1" aria-label="Mover para antes" ${k === 0 ? "disabled" : ""}>${ICO.esq}</button><button data-vit="${tipo}" data-i="${o.i}" data-mover="1" aria-label="Mover para depois" ${k === lista.length - 1 ? "disabled" : ""}>${ICO.dir}</button>
+        ${tipo === "banner" ? `<button data-vit="banner" data-i="${o.i}" data-frase aria-label="Editar a frase do banner">${ICO.lapis}</button>` : ""}<button data-vit="${tipo}" data-i="${o.i}" data-tirar aria-label="Tirar">${ICO.x}</button></div></div>`; };
+    return `<section class="bloco vit">
+      <div><span class="olho">Topo do site</span><h2 class="h2">Banner de promoções<small>${itemB.length ? "Passa sozinho, nesta ordem. O lápis muda a frase de cada um." : emPromo.length ? "Nada escolhido: o banner mostra sozinho os produtos em promoção." : "Nada escolhido e nenhum produto em promoção: o banner não aparece."}</small></h2>
+        ${itemB.length ? `<div class="vit-trilho">${itemB.map((o, k) => cartao(itemB, o, k, "banner")).join("")}</div>` : `<p class="vit-vazio">Para colocar um produto aqui, toque no botão ${ICO.banner.replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-3px"')} na linha dele.</p>`}</div>
+      <div><span class="olho">Logo abaixo do banner</span><h2 class="h2">Destaques<small>${itemD.length ? "O carrossel que fica passando na página inicial." : "Sem destaques, esse carrossel não aparece."}</small></h2>
+        ${itemD.length ? `<div class="vit-trilho">${itemD.map((o, k) => cartao(itemD, o, k, "dest")).join("")}</div>` : `<p class="vit-vazio">Para colocar um produto aqui, toque na estrela ${ICO.estrela.replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-3px"')} na linha dele.</p>`}</div>
+    </section>`;
+  }
+  function linhaProduto(p) {
+    const d = desconto(p), apartir = !p.preco && (p.adicionais || []).some(g => g.min > 0), dest = ehDestaque(p), ban = !!noBanner(p);
+    return `<div class="prod${p.pausado ? " pausado" : ""}" data-id="${esc(p.id)}">
+      <div class="prod-foto" data-editar>${fotoHtml(p.foto)}</div>
+      <div class="prod-txt" data-editar><b>${esc(p.nome.trim())}</b><div class="selos">${d > 0 ? `<span class="chip promo">Promoção −${d}%</span>` : ""}${ban ? `<span class="chip banner">No banner</span>` : ""}${dest ? `<span class="chip dest">Destaque</span>` : ""}${p.pausado ? `<span class="chip pausa">Pausado</span>` : ""}${(p.adicionais || []).length ? `<span class="chip">${p.adicionais.length} ${p.adicionais.length === 1 ? "grupo de complementos" : "grupos de complementos"}</span>` : ""}</div></div>
+      <div class="prod-preco" data-editar>${apartir ? "<small>a partir de</small>" : ""}<b class="num">${brl(precoMinimo(p))}</b>${p.preco_de ? `<s class="num">${brl(p.preco_de)}</s>` : ""}</div>
+      <div class="prod-acoes">
+        <button class="ic-bt${dest ? " on" : ""}" data-alternar="dest" aria-pressed="${dest}" aria-label="Destaque" title="${dest ? "Tirar dos destaques" : "Colocar nos destaques"}">${ICO.estrela}</button>
+        <button class="ic-bt${ban ? " on" : ""}" data-alternar="banner" aria-pressed="${ban}" aria-label="Banner" title="${ban ? "Tirar do banner" : "Colocar no banner"}">${ICO.banner}</button>
+        <button class="ic-bt${p.pausado ? " on" : ""}" data-alternar="pausa" aria-pressed="${!!p.pausado}" aria-label="Pausar" title="${p.pausado ? "Voltar a vender" : "Pausar (esgotado)"}">${ICO.pausa}</button>
+        <button class="ic-bt" data-editar aria-label="Editar ${esc(p.nome.trim())}" title="Editar">${ICO.lapis}</button>
+      </div></div>`;
+  }
+  P.telas.cardapio = {
+    rotulo: "Cardápio", icone: ICO.cardapio,
+    montar(el) {
+      garantirIds();
+      const n = todos().length, pausados = todos().filter(p => p.pausado).length;
+      el.innerHTML = cab({
+        olho: `${n} ${n === 1 ? "produto" : "produtos"} em ${E.cardapio.length} ${E.cardapio.length === 1 ? "categoria" : "categorias"}${pausados ? ` · ${pausados} pausado${pausados > 1 ? "s" : ""}` : ""}`,
+        titulo: "Cardápio", texto: "Toque num produto para mudar foto, nome, preço e complementos. O que você salva aqui já aparece no site.",
+        acoes: `<button class="bt linha" data-nova-cat>${ICO.mais}Nova categoria</button><button class="bt cara" data-novo-prod="0">${ICO.mais}Novo produto</button>`,
+      }) + `<div class="miolo">${vitrine()}
+        ${E.cardapio.map((c, ci) => `<section class="cat${c.oculta ? " oculta" : ""}" data-ci="${ci}">
+          <div class="cat-cab"><h2>${esc(c.categoria)}<small>${c.produtos.length} ${c.produtos.length === 1 ? "produto" : "produtos"}${c.oculta ? " · escondida do site" : ""}</small></h2>
+            <button class="ic-bt" data-cat="nome" aria-label="Mudar o nome da categoria" title="Mudar o nome">${ICO.lapis}</button>
+            <button class="ic-bt" data-cat="sobe" aria-label="Subir categoria" title="Subir" ${ci === 0 ? "disabled" : ""}>${ICO.cima}</button>
+            <button class="ic-bt" data-cat="desce" aria-label="Descer categoria" title="Descer" ${ci === E.cardapio.length - 1 ? "disabled" : ""}>${ICO.baixo}</button>
+            <button class="ic-bt${c.oculta ? " on" : ""}" data-cat="olho" aria-pressed="${!!c.oculta}" aria-label="Esconder categoria" title="${c.oculta ? "Mostrar no site" : "Esconder do site"}">${c.oculta ? ICO.olhoNao : ICO.olho}</button>
+            <button class="ic-bt" data-cat="excluir" aria-label="Excluir categoria" title="Excluir">${ICO.lixo}</button></div>
+          ${c.produtos.map(linhaProduto).join("")}
+          <button class="novo-prod" data-novo-prod="${ci}"><span>+</span>Novo produto em ${esc(c.categoria)}</button>
+        </section>`).join("")}
+      </div>`;
+      el.onclick = e => this.clique(e, el);
+    },
+    async clique(e, el) {
+      const t = e.target, refaz = async msg => { await salvar(msg); this.montar(el); };
+      if (t.closest("[data-nova-cat]")) {
+        const nome = await perguntar({ titulo: "Nova categoria", rotulo: "Nome da categoria", sim: "Criar" }); if (!nome) return;
+        E.cardapio.push({ categoria: nome, produtos: [] }); await salvar("Categoria criada. Ela aparece no site quando tiver um produto."); this.montar(el);
+        return $(`[data-ci="${E.cardapio.length - 1}"]`, el).scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      const np = t.closest("[data-novo-prod]");
+      if (np) { if (!E.cardapio.length) return aviso("Crie primeiro uma categoria."); return abrirEditor(null, +np.dataset.novoProd, () => this.montar(el)); }
+      const v = t.closest("[data-vit]");
+      if (v) {
+        const lista = v.dataset.vit === "banner" ? banner() : destaques(), i = +v.dataset.i;
+        if (v.dataset.frase !== undefined) {
+          const f = await janelaFrase(lista[i]); if (f === null) return; lista[i].chamada = f; return refaz("Frase do banner salva.");
+        }
+        if (v.dataset.tirar !== undefined) lista.splice(i, 1);
+        else { const j = i + +v.dataset.mover; if (j < 0 || j >= lista.length) return; [lista[i], lista[j]] = [lista[j], lista[i]]; }
+        return refaz();
+      }
+      const sec = t.closest("[data-ci]"), ci = sec ? +sec.dataset.ci : -1, c = E.cardapio[ci], bc = t.closest("[data-cat]");
+      if (bc && c) {
+        const a = bc.dataset.cat;
+        if (a === "nome") { const nome = await perguntar({ titulo: "Nome da categoria", rotulo: "Nome", valor: c.categoria }); if (!nome) return; c.categoria = nome; }
+        else if (a === "sobe" || a === "desce") { const j = ci + (a === "sobe" ? -1 : 1); [E.cardapio[ci], E.cardapio[j]] = [E.cardapio[j], E.cardapio[ci]]; }
+        else if (a === "olho") { if (c.oculta) delete c.oculta; else c.oculta = true; }
+        else if (a === "excluir") {
+          if (!await confirmar({ titulo: `Excluir “${c.categoria}”?`, texto: c.produtos.length ? `Os ${c.produtos.length} produtos dela são excluídos junto. Não dá para desfazer.` : "A categoria está vazia.", sim: "Excluir categoria", perigo: true })) return;
+          c.produtos.forEach(p => tirarReferencias(p.nome)); E.cardapio.splice(ci, 1);
+        }
+        return refaz();
+      }
+      const linha = t.closest(".prod[data-id]"); if (!linha) return;
+      const a = acha(linha.dataset.id); if (!a) return;
+      const alt = t.closest("[data-alternar]");
+      if (alt) {
+        const p = a.p, k = alt.dataset.alternar;
+        if (k === "dest") { if (ehDestaque(p)) E.loja.destaques = destaques().filter(n => !igual(n, p.nome)); else destaques().push(p.nome); }
+        else if (k === "banner") { if (noBanner(p)) E.loja.promocoes = banner().filter(x => !igual(x.produto, p.nome)); else banner().push({ produto: p.nome, chamada: "" }); }
+        else if (p.pausado) delete p.pausado; else p.pausado = true;
+        return refaz(k === "pausa" ? (p.pausado ? "Pausado: saiu do cardápio até você reativar." : "Voltou para o cardápio.") : undefined);
+      }
+      if (t.closest("[data-editar]")) abrirEditor(a.p.id, 0, () => this.montar(el));
+    },
+  };
+  // frase que aparece no banner junto do produto
+  function janelaFrase(x) {
+    return perguntar({ titulo: "Frase no banner", rotulo: x.produto ? x.produto.trim() : x.titulo, valor: x.chamada || "", sim: "Salvar frase", vazioOk: true, dica: "Uma linha curta. Deixe em branco para não mostrar frase." });
+  }
+
+  // ---------- editor do produto ----------
+  function abrirEditor(id, ci, depois) {
+    const a = id ? acha(id) : null, novo = !a;
+    const r = novo ? { id: novoId(), nome: "", descricao: "", preco: 0, foto: "", adicionais: [] } : JSON.parse(JSON.stringify(a.p));
+    r.adicionais = r.adicionais || [];
+    const catAntes = novo ? ci : E.cardapio.indexOf(a.c), nomeAntes = r.nome, b0 = novo ? null : noBanner(r);
+    const st = { promo: !!r.preco_de, dest: !novo && ehDestaque(r), banner: !!b0, chamada: (b0 && b0.chamada) || "", pausado: !!r.pausado };
+    const liga = (idc, on, titulo, sub) => `<label class="liga"><input type="checkbox" id="${idc}" ${on ? "checked" : ""}><i></i><span>${titulo}<small>${sub}</small></span></label>`;
+    const G = gaveta({
+      olho: novo ? "Cardápio" : "Editar produto", titulo: novo ? "Novo produto" : r.nome.trim(),
+      corpo: `<div class="pilha">
+          <div class="foto-campo"><div class="f" id="ed-foto">${fotoHtml(r.foto)}</div><div class="b"><label class="bt linha mini">Escolher foto<input type="file" accept="image/*" id="ed-arq" hidden></label><button class="bt fantasma mini" data-tirar-foto ${r.foto ? "" : "hidden"}>Tirar a foto</button><span class="nota">Quadrada e com 800 px ou mais fica melhor.</span></div></div>
+          <label class="cp"><span>Nome do produto</span><input id="ed-nome" maxlength="90" value="${esc(r.nome.trim())}" placeholder="Ex.: Fondue de morango"></label>
+          <label class="cp"><span>Descrição</span><textarea id="ed-desc" placeholder="O que vem, tamanho, para quantas pessoas…">${esc(r.descricao || "")}</textarea></label>
+          <label class="cp"><span>Categoria</span><select id="ed-cat">${E.cardapio.map((c, i) => `<option value="${i}" ${i === catAntes ? "selected" : ""}>${esc(c.categoria)}</option>`).join("")}</select></label>
+        </div>
+        <h3 class="sec-tit">Preço</h3>
+        <div class="pilha">${liga("ed-promo", st.promo, "Colocar em promoção", "Mostra o preço normal riscado e o selo de desconto.")}<div class="par" id="ed-precos"></div></div>
+        <h3 class="sec-tit">Onde aparece</h3>
+        <div class="pilha" style="gap:4px">
+          ${liga("ed-dest", st.dest, "Nos destaques", "O carrossel que passa na página inicial.")}
+          ${liga("ed-banner", st.banner, "No banner do topo", "O retângulo de promoções, com a foto grande.")}
+          <label class="cp" id="ed-frase-cp" ${st.banner ? "" : "hidden"}><span>Frase no banner</span><input id="ed-frase" maxlength="80" value="${esc(st.chamada)}" placeholder="Ex.: Só hoje, com frete grátis no centro"></label>
+          ${liga("ed-pausa", st.pausado, "Pausar (esgotado)", "Some do cardápio até você desligar esta chave.")}
+        </div>
+        <h3 class="sec-tit">Complementos<small>Tamanhos, sabores e adicionais que o cliente escolhe antes de pôr no carrinho. Em “Grátis”, diga quantas escolhas saem de graça: daí em diante cobra o preço de cada opção.</small></h3>
+        <div id="ed-grupos"></div>
+        <button class="novo-prod" data-novo-grupo><span>+</span>Novo grupo de complementos</button>`,
+      pe: `<button class="bt cara" data-salvar>${novo ? "Criar produto" : "Salvar produto"}</button>${novo ? "" : `<button class="bt fantasma" data-duplicar>Duplicar</button><button class="bt perigo" data-excluir>Excluir</button>`}`,
+    }), el = G.el;
+    const pintaPrecos = () => {
+      $("#ed-precos", el).innerHTML = st.promo
+        ? `<label class="cp"><span>De (preço normal)</span><div class="dinheiro"><input id="ed-de" inputmode="decimal" value="${din(r.preco_de || r.preco)}" placeholder="0,00"></div></label><label class="cp"><span>Por (na promoção)</span><div class="dinheiro"><input id="ed-preco" inputmode="decimal" value="${r.preco_de ? din(r.preco) : ""}" placeholder="0,00"></div></label>`
+        : `<label class="cp" style="grid-column:1/-1"><span>Preço</span><div class="dinheiro"><input id="ed-preco" inputmode="decimal" value="${din(r.preco_de || r.preco)}" placeholder="0,00"></div><small>Deixe vazio quando o preço vem do tamanho escolhido nos complementos.</small></label>`;
+    };
+    // frase que explica o grupo quando ele tem escolhas grátis (ou avisa o que falta para a cobrança funcionar)
+    const semGratis = g => g.modo_preco === "maior" || g.modo_preco === "media";
+    const dicaGrupo = g => {
+      const gr = semGratis(g) ? 0 : (g.gratis || 0), max = Math.max(1, g.max || 1, g.min || 0);
+      if (!gr) return { txt: "" };
+      const precos = [...new Set(g.opcoes.map(o => o.preco || 0).filter(v => v > 0))];
+      if (!precos.length) return { alerta: true, txt: `<b>Falta o preço das opções.</b> Coloque em cada uma o valor que será cobrado depois d${gr > 1 ? `as ${gr} grátis` : "a grátis"}.` };
+      if (gr >= max) return { alerta: true, txt: `<b>Assim nada é cobrado:</b> o cliente só pode escolher ${max} e ${gr > 1 ? `${gr} saem` : "1 sai"} de graça. Aumente o “Máx.” para ele poder pedir a mais.` };
+      return { txt: `O cliente escolhe até ${max}. ${gr > 1 ? `As ${gr} primeiras saem` : "A 1ª sai"} de graça; da ${gr + 1}ª em diante cobra o preço da opção.${precos.length > 1 ? " Com preços diferentes, as grátis são as mais baratas." : ""}` };
+    };
+    const pintaDica = (caixa, g) => { const d = $(".grp-dica", caixa), x = dicaGrupo(g); if (!d) return; d.innerHTML = x.txt; d.hidden = !x.txt; d.classList.toggle("alerta", !!x.alerta); };
+    const pintaGrupos = () => {
+      $("#ed-grupos", el).innerHTML = r.adicionais.map((g, gi) => `<div class="grp" data-g="${gi}">
+        <div class="grp-cab"><label class="grp-tit"><span class="mini-rot">Título do grupo</span><input class="cx" data-k="titulo" value="${esc(g.titulo || "")}" placeholder="Ex.: Escolha o tamanho"></label>
+          <label><span class="mini-rot" title="Quantas opções o cliente é obrigado a escolher">Mín.</span><input class="cx num" data-k="min" inputmode="numeric" value="${g.min || 0}"></label>
+          <label><span class="mini-rot" title="Até quantas opções ele pode escolher">Máx.</span><input class="cx num" data-k="max" inputmode="numeric" value="${g.max || 1}"></label>
+          <label><span class="mini-rot" title="Quantas escolhas saem de graça. Daí em diante cobra o preço de cada opção">Grátis</span><input class="cx num" data-k="gratis" inputmode="numeric" value="${semGratis(g) ? 0 : (g.gratis || 0)}" ${semGratis(g) ? "disabled" : ""}></label>
+          <button class="ic-bt" data-tira-grupo aria-label="Excluir grupo" title="Excluir grupo">${ICO.lixo}</button></div>
+        <p class="grp-dica" hidden></p>
+        ${g.opcoes.map((o, oi) => `<div class="opc" data-o="${oi}"><input class="cx" data-k="nome" value="${esc(o.nome || "")}" placeholder="Nome da opção" aria-label="Nome da opção"><div class="cp"><div class="dinheiro"><input class="cx" data-k="preco" inputmode="decimal" value="${din(o.preco)}" placeholder="0,00" aria-label="Preço da opção"></div></div><button class="ic-bt" data-tira-opcao aria-label="Excluir opção" title="Excluir opção">${ICO.x}</button></div>`).join("")}
+        <button class="bt fantasma mini" data-nova-opcao style="margin-top:8px">${ICO.mais}Opção</button></div>`).join("")
+        || `<p class="nota" style="padding:4px 0 8px">Este produto não tem complementos: o cliente só escolhe a quantidade.</p>`;
+      r.adicionais.forEach((g, gi) => pintaDica($(`[data-g="${gi}"]`, el), g));
+    };
+    pintaPrecos(); pintaGrupos();
+    el.addEventListener("input", e => {
+      const t = e.target, g = t.closest("[data-g]"); if (!g || !t.dataset.k) return;
+      const grupo = r.adicionais[+g.dataset.g], o = t.closest("[data-o]"), k = t.dataset.k;
+      if (o) { const op = grupo.opcoes[+o.dataset.o]; if (k === "preco") op.preco = numero(t.value); else op.nome = t.value; }
+      else if (k === "titulo") grupo.titulo = t.value; else grupo[k] = Math.max(0, parseInt(t.value, 10) || 0);
+      pintaDica(g, grupo);
+    });
+    el.addEventListener("change", async e => {
+      const t = e.target;
+      if (t.id === "ed-promo") {
+        // guarda o que já foi digitado: ao ligar, o preço atual vira o “De”; ao desligar, o “De” volta a ser o preço
+        if (t.checked) { r.preco = numero($("#ed-preco", el).value) || r.preco; delete r.preco_de; }
+        else { r.preco = numero($("#ed-de", el).value) || r.preco_de || r.preco; delete r.preco_de; }
+        st.promo = t.checked; pintaPrecos(); if (st.promo) $("#ed-preco", el).focus();
+      }
+      else if (t.id === "ed-banner") { st.banner = t.checked; $("#ed-frase-cp", el).hidden = !st.banner; }
+      else if (t.id === "ed-arq" && t.files[0]) {
+        try { r.foto = await B.foto(t.files[0]); $("#ed-foto", el).innerHTML = fotoHtml(r.foto); $("[data-tirar-foto]", el).hidden = false; }
+        catch (x) { aviso(x.message); }
+        t.value = "";
+      }
+    });
+    el.addEventListener("click", async e => {
+      const t = e.target, g = t.closest("[data-g]");
+      if (t.closest("[data-tirar-foto]")) { r.foto = ""; $("#ed-foto", el).innerHTML = fotoHtml(""); t.closest("[data-tirar-foto]").hidden = true; return; }
+      if (t.closest("[data-novo-grupo]")) { r.adicionais.push({ titulo: "", min: 0, max: 1, modo_preco: "soma", opcoes: [{ nome: "", preco: 0, max: 1 }] }); pintaGrupos(); return $(`[data-g="${r.adicionais.length - 1}"] [data-k="titulo"]`, el).focus(); }
+      if (g && t.closest("[data-tira-grupo]")) { r.adicionais.splice(+g.dataset.g, 1); return pintaGrupos(); }
+      if (g && t.closest("[data-nova-opcao]")) { const gr = r.adicionais[+g.dataset.g]; gr.opcoes.push({ nome: "", preco: 0, max: 1 }); pintaGrupos(); return $(`[data-g="${g.dataset.g}"] [data-o="${gr.opcoes.length - 1}"] [data-k="nome"]`, el).focus(); }
+      if (g && t.closest("[data-tira-opcao]")) { r.adicionais[+g.dataset.g].opcoes.splice(+t.closest("[data-o]").dataset.o, 1); return pintaGrupos(); }
+      if (t.closest("[data-excluir]")) {
+        if (!await confirmar({ titulo: `Excluir “${nomeAntes.trim()}”?`, texto: "O produto sai do cardápio de vez. Para tirar só por um tempo, use Pausar.", sim: "Excluir produto", perigo: true })) return;
+        a.c.produtos.splice(a.c.produtos.indexOf(a.p), 1); tirarReferencias(nomeAntes); await salvar("Produto excluído."); G.fechar(); return depois();
+      }
+      if (t.closest("[data-duplicar]")) {
+        const c = JSON.parse(JSON.stringify(a.p)); c.id = novoId(); c.nome = a.p.nome.trim() + " (cópia)";
+        a.c.produtos.splice(a.c.produtos.indexOf(a.p) + 1, 0, c); await salvar("Cópia criada logo abaixo do original."); G.fechar(); return depois();
+      }
+      if (!t.closest("[data-salvar]")) return;
+      // confere antes de salvar
+      const nome = $("#ed-nome", el).value.trim(), por = numero($("#ed-preco", el).value), de = st.promo ? numero($("#ed-de", el).value) : 0;
+      const erro = (msg, alvo) => { aviso(msg); const x = $(alvo, el); if (x) { x.focus(); x.scrollIntoView({ block: "center", behavior: "smooth" }); } };
+      if (nome.length < 2) return erro("Dê um nome ao produto.", "#ed-nome");
+      if (todos().some(p => p.id !== r.id && igual(p.nome, nome))) return erro("Já existe um produto com esse nome.", "#ed-nome");
+      if (st.promo && !(por > 0)) return erro("Na promoção, preencha o preço “Por”.", "#ed-preco");
+      if (st.promo && !(de > por)) return erro("O preço “De” precisa ser maior que o “Por”.", "#ed-de");
+      r.adicionais.forEach(g => { g.opcoes = g.opcoes.filter(o => String(o.nome || "").trim()); g.opcoes.forEach(o => { o.nome = o.nome.trim(); o.preco = o.preco || 0; }); });
+      r.adicionais = r.adicionais.filter(g => g.opcoes.length);
+      const semTitulo = r.adicionais.findIndex(g => !String(g.titulo || "").trim());
+      if (semTitulo >= 0) { pintaGrupos(); return erro("Dê um título ao grupo de complementos.", `[data-g="${semTitulo}"] [data-k="titulo"]`); }
+      r.adicionais.forEach(g => { g.titulo = g.titulo.trim(); g.max = Math.max(1, g.max || 1); g.min = Math.min(g.min || 0, g.opcoes.length); if (g.max < g.min) g.max = g.min; if (!(g.gratis > 0) || semGratis(g)) delete g.gratis; });
+      if (!por && !r.adicionais.some(g => g.min > 0 && g.opcoes.some(o => o.preco > 0))) return erro("Coloque o preço (ou um complemento obrigatório com preço).", "#ed-preco");
+      Object.assign(r, { nome, descricao: $("#ed-desc", el).value.trim(), preco: por });
+      if (st.promo) r.preco_de = de; else delete r.preco_de;
+      if ($("#ed-pausa", el).checked) r.pausado = true; else delete r.pausado;
+      // lugar no cardápio
+      const cat = +$("#ed-cat", el).value;
+      if (novo) E.cardapio[cat].produtos.push(r);
+      else if (cat !== catAntes) { a.c.produtos.splice(a.c.produtos.indexOf(a.p), 1); E.cardapio[cat].produtos.push(r); }
+      else a.c.produtos[a.c.produtos.indexOf(a.p)] = r;
+      // destaques e banner (guardados pelo nome)
+      if (!novo && !igual(nomeAntes, nome)) { E.loja.destaques = destaques().map(n => igual(n, nomeAntes) ? nome : n); banner().forEach(x => { if (x.produto && igual(x.produto, nomeAntes)) x.produto = nome; }); }
+      const querDest = $("#ed-dest", el).checked, querBanner = $("#ed-banner", el).checked, frase = $("#ed-frase", el).value.trim();
+      if (querDest && !ehDestaque(r)) destaques().push(nome); if (!querDest) E.loja.destaques = destaques().filter(n => !igual(n, nome));
+      const nb = noBanner(r);
+      if (querBanner) { if (nb) nb.chamada = frase; else banner().push({ produto: nome, chamada: frase }); } else if (nb) E.loja.promocoes = banner().filter(x => x !== nb);
+      await salvar(novo ? "Produto criado. Já está no cardápio." : "Produto salvo. Já aparece no cardápio."); G.fechar(); depois();
+    });
+    if (novo) setTimeout(() => $("#ed-nome", el).focus(), 80);
+  }
+
+  // =====================================================================
+  // LOJA — dados gerais
+  // =====================================================================
+  const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  P.telas.loja = {
+    rotulo: "Loja", icone: ICO.loja, sujo: false,
+    montar(el) {
+      const l = this.l = JSON.parse(JSON.stringify(E.loja)); this.sujo = false;
+      l.bairros = l.bairros || []; l.pagamentos_na_entrega = l.pagamentos_na_entrega || []; l.horarios = l.horarios || [];
+      l.aceita_entrega = l.aceita_entrega !== false; l.aceita_retirada = l.aceita_retirada !== false; l.aceita_consumo_local = !!l.aceita_consumo_local; l.pergunta_descartaveis = !!l.pergunta_descartaveis;
+      const liga = (k, titulo, sub) => `<label class="liga"><input type="checkbox" data-liga="${k}" ${l[k] ? "checked" : ""}><i></i><span>${titulo}<small>${sub}</small></span></label>`;
+      const foto = (k, rot, larga) => `<div class="cp"><span>${rot}</span><div class="foto-campo"><div class="f${larga ? " larga" : ""}" data-previa="${k}">${fotoHtml(l[k])}</div><div class="b"><label class="bt linha mini">Escolher imagem<input type="file" accept="image/*" data-arq="${k}" hidden></label><span class="nota">${larga ? "Versão clara, sem fundo, para o topo marrom." : "Quadrada. Vira também o ícone da aba."}</span></div></div></div>`;
+      el.innerHTML = cab({ olho: "Dados gerais", titulo: "Loja", texto: "Nome, WhatsApp que recebe os pedidos, horários, formas de pagamento e taxa de entrega de cada bairro." }) + `<div class="miolo">
+        <section class="bloco"><span class="olho">Como a loja aparece</span><h2 class="h2">Sua loja</h2>
+          <div class="form2" style="margin-top:18px">
+            <label class="cp"><span>Nome da loja</span><input data-campo="nome" value="${esc(l.nome)}" maxlength="60"></label>
+            <label class="cp"><span>WhatsApp que recebe os pedidos</span><input data-campo="whatsapp" inputmode="numeric" value="${esc(l.whatsapp)}" placeholder="5569999990000"><small>Só números, com 55 + DDD. É para esse número que o pedido é enviado.</small></label>
+            <label class="cp larga"><span>Frase do rodapé</span><input data-campo="descricao" value="${esc(l.descricao || "")}" maxlength="120"></label>
+            <label class="cp larga"><span>Endereço (para quem retira)</span><input data-campo="endereco" value="${esc(l.endereco || "")}" maxlength="140"></label>
+            <label class="cp"><span>CNPJ (opcional)</span><input data-campo="cnpj" inputmode="numeric" value="${esc(l.cnpj || "")}" placeholder="00.000.000/0001-00" maxlength="20"><small>Aparece no cabeçalho dos relatórios em PDF.</small></label>
+            ${foto("logo", "Logo")}${foto("logo_topo", "Logo do topo do site", true)}
+          </div></section>
+        <section class="bloco"><span class="olho">Como você atende</span><h2 class="h2">Atendimento</h2>
+          <div class="ligas" style="margin-top:12px">
+            ${liga("aceita_entrega", "Entrega", "O cliente recebe em casa.")}${liga("aceita_retirada", "Retirada", "O cliente busca na loja.")}
+            ${liga("aceita_consumo_local", "Comer no local", "Pedido feito da mesa.")}${liga("pergunta_descartaveis", "Perguntar sobre descartáveis", "Canudo, talher e guardanapo.")}
+          </div>
+          <div class="form2" style="margin-top:18px">
+            <label class="cp"><span>Tempo de entrega</span><input data-campo="tempo_entrega" value="${esc(l.tempo_entrega || "")}" placeholder="30-50 min"></label>
+            <label class="cp"><span>Tempo para retirar</span><input data-campo="tempo_retirada" value="${esc(l.tempo_retirada || "")}" placeholder="20-40 min"></label>
+            <label class="cp"><span>Pedido mínimo</span><div class="dinheiro"><input data-campo="pedido_minimo" inputmode="decimal" value="${din(l.pedido_minimo)}" placeholder="0,00"></div><small>Vazio = sem valor mínimo.</small></label>
+          </div></section>
+        <section class="bloco"><span class="olho">Na entrega ou na retirada</span><h2 class="h2">Formas de pagamento</h2>
+          <div class="pags" id="pags"></div>
+          <form class="anun-novo" id="novo-pag" style="max-width:520px"><label class="cp"><span>Outra forma</span><input placeholder="Ex.: Vale-refeição" maxlength="40"></label><button class="bt linha">Adicionar</button></form></section>
+        <section class="bloco"><span class="olho">O site mostra aberto ou fechado sozinho</span><h2 class="h2">Horários</h2>
+          <div style="margin-top:12px" id="dias"></div></section>
+        <section class="bloco"><span class="olho">${l.bairros.length} bairros atendidos</span><h2 class="h2">Bairros e taxa de entrega</h2>
+          <div class="ferramentas"><div class="busca">${ICO.lupa}<input id="b-busca" placeholder="Procurar bairro" aria-label="Procurar bairro"></div><button class="bt linha" data-novo-bairro>${ICO.mais}Novo bairro</button></div>
+          <div class="bairros" id="bairros"></div></section>
+        <div class="barra-salvar"><button class="bt cara grande" data-salvar-loja>Salvar alterações</button><span id="estado-loja">Nada para salvar.</span></div>
+      </div>`;
+      const marca = () => { this.sujo = true; $("#estado-loja", el).textContent = "Alterações ainda não salvas."; };
+      const pintaPags = () => { $("#pags", el).innerHTML = l.pagamentos_na_entrega.map((p, i) => `<span class="chip">${esc(p)}<button data-tira-pag="${i}" aria-label="Tirar ${esc(p)}">×</button></span>`).join("") || `<span class="nota">Nenhuma forma de pagamento cadastrada.</span>`; };
+      const faixa = d => { const h = l.horarios.find(x => x.dia === d); return h && h.faixas && h.faixas.length ? h.faixas[0] : null; };
+      const pintaDias = () => { $("#dias", el).innerHTML = DIAS.map(d => { const f = faixa(d); return `<div class="dia${f ? "" : " fechado"}" data-dia="${d}"><b>${d}</b><label class="liga"><input type="checkbox" data-abre ${f ? "checked" : ""}><i></i><span>${f ? "Abre" : "Fechado"}</span></label>
+        <div class="horas"><input type="time" data-h="0" value="${f ? f[0] : "10:00"}" aria-label="Abre às"><span>até</span><input type="time" data-h="1" value="${f ? f[1] : "22:00"}" aria-label="Fecha às"></div></div>`; }).join(""); };
+      const pintaBairros = () => { const q = $("#b-busca", el).value.trim().toLowerCase();
+        $("#bairros", el).innerHTML = l.bairros.map((b, i) => !q || b.nome.toLowerCase().includes(q) ? `<div class="bairro" data-b="${i}"><input class="cx" data-bk="nome" value="${esc(b.nome)}" placeholder="Nome do bairro" aria-label="Bairro"><div class="cp"><div class="dinheiro"><input class="cx" data-bk="taxa" inputmode="decimal" value="${din(b.taxa)}" placeholder="Grátis" aria-label="Taxa"></div></div><button class="ic-bt" data-tira-bairro aria-label="Excluir bairro">${ICO.x}</button></div>` : "").join("") || `<p class="vazio">Nenhum bairro com esse nome.</p>`; };
+      pintaPags(); pintaDias(); pintaBairros();
+      el.oninput = e => {
+        const t = e.target;
+        if (t.id === "b-busca") return pintaBairros();
+        if (t.dataset.campo) { l[t.dataset.campo] = t.dataset.campo === "pedido_minimo" ? numero(t.value) : t.dataset.campo === "whatsapp" ? t.value.replace(/\D/g, "") : t.value; return marca(); }
+        const b = t.closest("[data-b]"); if (b && t.dataset.bk) { const x = l.bairros[+b.dataset.b]; if (t.dataset.bk === "taxa") x.taxa = numero(t.value); else x.nome = t.value; return marca(); }
+        const d = t.closest("[data-dia]"); if (d && t.dataset.h) { const f = faixa(d.dataset.dia); if (f) { f[+t.dataset.h] = t.value; marca(); } }
+      };
+      el.onchange = async e => {
+        const t = e.target;
+        if (t.dataset.liga) { l[t.dataset.liga] = t.checked; return marca(); }
+        if (t.dataset.arq && t.files[0]) { try { l[t.dataset.arq] = await B.foto(t.files[0], 600); $(`[data-previa="${t.dataset.arq}"]`, el).innerHTML = fotoHtml(l[t.dataset.arq]); marca(); } catch (x) { aviso(x.message); } t.value = ""; return; }
+        const d = t.closest("[data-dia]");
+        if (d && t.dataset.abre !== undefined) {
+          let h = l.horarios.find(x => x.dia === d.dataset.dia); if (!h) l.horarios.push(h = { dia: d.dataset.dia, faixas: [] });
+          h.faixas = t.checked ? [[$('[data-h="0"]', d).value || "10:00", $('[data-h="1"]', d).value || "22:00"]] : [];
+          pintaDias(); marca();
+        }
+      };
+      $("#novo-pag", el).onsubmit = e => { e.preventDefault(); const i = $("input", e.target), v = i.value.trim(); if (!v) return i.focus(); if (!l.pagamentos_na_entrega.some(p => igual(p, v))) l.pagamentos_na_entrega.push(v); i.value = ""; pintaPags(); marca(); };
+      el.onclick = async e => {
+        const t = e.target, tp = t.closest("[data-tira-pag]");
+        if (tp) { l.pagamentos_na_entrega.splice(+tp.dataset.tiraPag, 1); pintaPags(); return marca(); }
+        if (t.closest("[data-novo-bairro]")) { $("#b-busca", el).value = ""; l.bairros.unshift({ nome: "", taxa: 0 }); pintaBairros(); marca(); return $('[data-b="0"] [data-bk="nome"]', el).focus(); }
+        if (t.closest("[data-tira-bairro]")) { l.bairros.splice(+t.closest("[data-b]").dataset.b, 1); pintaBairros(); return marca(); }
+        if (!t.closest("[data-salvar-loja]")) return;
+        if (String(l.nome || "").trim().length < 2) return aviso("Coloque o nome da loja.");
+        if (l.whatsapp.length < 12) return aviso("O WhatsApp precisa ter 55 + DDD + número.");
+        if (!l.aceita_entrega && !l.aceita_retirada && !l.aceita_consumo_local) return aviso("Deixe ligada pelo menos uma forma de atender.");
+        if (!l.pagamentos_na_entrega.length) return aviso("Cadastre pelo menos uma forma de pagamento.");
+        l.nome = l.nome.trim(); l.bairros = l.bairros.filter(b => b.nome.trim()).map(b => ({ nome: b.nome.trim(), taxa: b.taxa || 0 }));
+        l.horarios = DIAS.map(d => ({ dia: d, faixas: (l.horarios.find(x => x.dia === d) || { faixas: [] }).faixas }));
+        // destaques, banner e pixel são mudados em outras áreas: valem os que estão guardados agora
+        ["destaques", "promocoes", "pixel_meta"].forEach(k => { l[k] = E.loja[k]; });
+        E.loja = P.E.loja = l; await B.salvarLoja(l); this.sujo = false; aviso("Dados da loja salvos. Já valem no site.");
+        $("#lado-marca").innerHTML = l.logo_topo ? `<img src="${esc(l.logo_topo)}" alt="${esc(l.nome)}">` : `<b>${esc(l.nome)}</b>`;
+        U.pintarMenu(); this.montar(el);
+      };
+    },
+  };
+})();

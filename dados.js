@@ -6,6 +6,9 @@ window.LOJA = {
   "logo_topo": "img/logo-nome.png",
   "capa_cor": "#D7263D",
   "whatsapp": "5500000000000",
+  // PIXEL DA META (Facebook/Instagram): cole o número do pixel entre as aspas. Vazio = pixel desligado.
+  // Para usar mais de um pixel: ["1111111111", "2222222222"]
+  "pixel_meta": "",
   "pedido_minimo": 0,
   "tempo_entrega": "29-49 min",
   "tempo_retirada": "20-40 min",

@@ -700,6 +700,10 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .folha.prod .opcao .ft{flex:0 0 54px;height:54px;border:0;border-radius:15px;overflow:hidden;box-shadow:0 8px 16px -10px rgba(42,19,10,.7)}
 .folha.prod .opcao .ot b{font-size:15px;font-weight:700}
 .folha.prod .opcao .ot em{color:var(--cacau);font-weight:800}
+/* complemento com quantidade grátis: selo caramelo na opção e aviso no cabeçalho do grupo */
+.folha.prod .opcao .ot em.gratis{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#2A130A;background:linear-gradient(180deg,#FBDCA6,#E3A75A)}
+.folha.prod .grupo-cab small.g-gratis{display:block;margin-top:3px;font-weight:700;color:var(--caramelo2)}
+.folha.prod .grupo.sub .grupo-cab small.g-gratis{color:var(--cacau)}
 .folha.prod .radio{width:26px;height:26px;border:2px solid rgba(123,63,30,.32);transition:background .2s ease-out,border-color .2s}
 .folha.prod .radio.check{border-radius:8px}
 .folha.prod .marcado .radio{border-color:transparent;background:linear-gradient(160deg,#6B3519,#2A130A);box-shadow:0 5px 12px -5px rgba(42,19,10,.9)}
@@ -1025,3 +1029,47 @@ html.escuro .folha.obg{--zm:#4A2312}
 .obg-voltar{position:absolute;z-index:3;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:8px 16px;border-radius:999px;
   font-size:14.5px;font-weight:800;color:var(--caramelo2);white-space:nowrap;animation:aparece .5s ease-out 2.4s both}
 .obg-voltar:active{background:rgba(255,240,220,.08)}
+
+/* ===== PIX NA HORA: opção no fechamento do pedido e a tela do código ===== */
+.pag-op.agora{align-items:flex-start;margin:2px 0 4px;padding:13px 14px;border:0;border-radius:16px;background:linear-gradient(135deg,rgba(227,167,90,.22),rgba(227,167,90,.08));box-shadow:inset 0 0 0 1.5px rgba(227,167,90,.6)}
+.pag-op.agora.marcado{box-shadow:inset 0 0 0 2px var(--cacau),0 12px 20px -14px rgba(42,19,10,.7)}
+.pag-op .pag-txt{flex:1;min-width:0;font-weight:800}
+.pag-op .pag-txt small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;line-height:1.3;color:var(--txt2)}
+.pag-selo{flex:none;align-self:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#2A130A;background:linear-gradient(180deg,#FBDCA6,#E3A75A)}
+.pag-sep{display:block;margin:12px 0 2px;font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--txt2)}
+html.escuro .pag-op.agora.marcado{box-shadow:inset 0 0 0 2px var(--caramelo)}
+.folha.pix .pix-topo{margin-bottom:56px}
+.pix-topo h2{max-width:none}
+.pix-cartao{padding:22px 18px 20px;text-align:center;animation:ci-entra .35s ease-out both}
+.folha.car .pix-cartao .eyebrow{color:var(--cacau)}
+.pix-valor b{display:block;margin-top:6px;font-family:"Fraunces",Georgia,serif;font-size:44px;line-height:1;font-weight:700;letter-spacing:-.03em;color:var(--txt)}
+.pix-qr{display:block;width:188px;height:188px;margin:18px auto 0;padding:10px;border-radius:20px;background:#fff;image-rendering:pixelated;box-shadow:0 0 0 2px var(--sup),0 0 0 3.5px rgba(227,167,90,.75),0 14px 22px -14px rgba(42,19,10,.6)}
+.pix-copiar{width:100%;justify-content:center;height:54px;margin-top:20px;font-size:16.5px;transition:transform .15s ease-out}
+.pix-copiar:active{transform:translateY(1px)}
+.pix-copiar.feito{color:#FFF4E6;background:linear-gradient(160deg,#3B8E5C,#226B41);box-shadow:0 12px 22px -12px rgba(34,107,65,.9)}
+.pix-cod{display:block;margin-top:10px;padding:10px 12px;border-radius:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.4;text-align:left;word-break:break-all;color:var(--txt2);background:var(--sup2);max-height:54px;overflow:hidden;-webkit-user-select:all;user-select:all}
+.pix-espera{display:flex;align-items:flex-start;gap:10px;margin-top:18px;padding-top:16px;border-top:1.5px dashed rgba(123,63,30,.22);font-size:14px;line-height:1.4;font-weight:600;text-align:left;color:var(--txt)}
+.pix-espera i{flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;background:var(--caramelo);animation:pix-pulsa 1.2s ease-out infinite}
+.pix-espera.fora span::after{content:" Sem internet agora: tentando de novo.";color:var(--marca)}
+@keyframes pix-pulsa{0%{box-shadow:0 0 0 0 rgba(227,167,90,.7)}80%,100%{box-shadow:0 0 0 11px rgba(227,167,90,0)}}
+.pix-cartao .aco-acoes{justify-content:center;margin-top:14px}
+.pix-cartao .aco-nota{text-align:left}
+.pix-ajuda{display:flex;justify-content:center;margin:22px 18px 0}
+.pix-esq{display:grid;justify-items:center;gap:14px;margin-top:16px}
+.pix-esq i,.pix-esq b,.pix-esq u{display:block;border-radius:14px;background:linear-gradient(90deg,var(--sup2),rgba(227,167,90,.28),var(--sup2));background-size:200% 100%;animation:pix-carrega 1.1s linear infinite}
+.pix-esq i{width:46%;height:40px}
+.pix-esq b{width:188px;height:188px;border-radius:20px}
+.pix-esq u{width:100%;height:54px;border-radius:999px}
+@keyframes pix-carrega{to{background-position:-200% 0}}
+.pix-cartao.pago{padding:30px 20px 26px}
+.pix-ok{display:grid;place-items:center;width:74px;height:74px;margin:0 auto 16px;border-radius:50%;color:#FFF4E6;background:linear-gradient(160deg,#3B8E5C,#226B41);box-shadow:0 0 0 6px rgba(59,142,92,.2),0 16px 24px -12px rgba(34,107,65,.8);animation:pix-ok .5s cubic-bezier(.3,1.5,.5,1) both}
+.pix-ok svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@keyframes pix-ok{from{transform:scale(.4);opacity:0}}
+.pix-cartao.pago h3{margin-top:8px;font-family:"Fraunces",Georgia,serif;font-size:30px;line-height:1.05;font-weight:700;letter-spacing:-.02em;color:var(--txt)}
+.pix-cartao.pago p{margin-top:8px;font-size:14.5px;line-height:1.45;color:var(--txt2)}
+.ped-pix{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;vertical-align:2px;color:var(--cacau);background:rgba(227,167,90,.22)}
+.ped-pix.pago{color:#1B5E36;background:#D6EEDD}
+.card-pedido .rod{flex-wrap:wrap;gap:8px 10px}
+.card-pedido .rod-btns .btn-borda{white-space:nowrap}
+.pagar-pix{width:100%;justify-content:center;height:46px;margin-top:12px}
+@media (prefers-reduced-motion:reduce){.pix-espera i,.pix-esq i,.pix-esq b,.pix-esq u,.pix-ok,.pix-cartao{animation:none}}

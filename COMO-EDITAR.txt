@@ -35,6 +35,9 @@ TUDO que muda fica no arquivo dados.js (abra com o Bloco de Notas ou VS Code):
         titulo ......... ex.: "Escolha o tamanho:"
         min ............ 0 = opcional; 1 ou mais = obrigatório
         max ............ quantos itens o cliente pode escolher no grupo (1 = escolha única)
+        gratis ......... (opcional) quantas escolhas do grupo saem de graça; daí em diante cobra o preço de cada opção.
+                         Ex.: max 4, gratis 2, opções a 2.00 = as 2 primeiras grátis, a 3ª e a 4ª custam R$ 2,00 cada.
+                         Com preços diferentes, as grátis são as mais baratas. No painel é o campo "Grátis" do grupo.
         modo_preco ..... "soma" (normal), "media" ou "maior" (para meia-meia de pizza)
         opcoes ......... nome, preco (0 = grátis), foto, max (1 = marca/desmarca; mais que 1 ou -1 = botões − +)
    Produto com preco 0 e tamanho obrigatório mostra "A partir de" o menor tamanho.
@@ -59,5 +62,85 @@ ACOMPANHAR PEDIDO (botão "Acompanhar" no menu de baixo)
    (na retirada vira "Pronto para retirar" / "Retirado"; no local, "Pronto" / "Servido").
    Depois de entregue, o pedido continua aparecendo só por 2 horas.
    Cada pedido agora sai no WhatsApp com um número (ex.: "Novo pedido nº 48213").
-   POR ENQUANTO mostra um PEDIDO DE EXEMPLO (com botões para ver cada etapa).
-   O status de verdade entra quando ligarmos o banco de dados (Supabase) e o painel da loja.
+   A etapa é a que a loja marca no painel, em Produção.
+
+PAINEL DA LOJA (arquivo painel.html)
+   É por onde a loja cuida de tudo sem mexer em arquivo. Áreas:
+   - Início ..... vendido hoje, gráfico de vendas por dia (pedidos confirmados), o que mais sai.
+   - Produção ... a fila da cozinha: Recebidos > Em produção > Prontos e na rua > Finalizados.
+                  Cada toque muda o que o cliente vê em "Acompanhar". Pedido novo toca um aviso.
+   - Cardápio ... produtos, fotos, preços, promoção (de/por), banner, destaques, pausar, categorias, complementos.
+   - Clientes ... carrinho abandonado (com botão do WhatsApp) e quem já pediu, com histórico.
+   - Meta ....... número do pixel, conferência dos eventos e link de cada anúncio com o que ele trouxe.
+   - Loja ....... nome, WhatsApp dos pedidos, logo, horários, formas de pagamento, bairros e taxas.
+   Depois de usar o painel, o que vale é o que está salvo nele; dados.js vira só o ponto de partida.
+
+BANCO DE DADOS (arquivo banco.js)
+   O painel funciona de dois jeitos:
+   - banco.js VAZIO = demonstração. Tudo fica guardado só no navegador onde foi feito: um pedido feito no celular
+     do cliente NÃO aparece no painel de outro aparelho, e qualquer e-mail e senha entram.
+   - banco.js PREENCHIDO = valendo. O que a loja muda aparece para todos os clientes, o pedido chega na Produção
+     em qualquer aparelho, e o painel só abre com o e-mail e a senha de quem a loja liberou.
+   Para ligar (uma vez só):
+   1) Criar uma conta em supabase.com no nome da loja e um projeto novo (região São Paulo).
+   2) No projeto: Authentication > Users > Add user > Create new user. Coloque o e-mail e a senha de quem vai usar
+      o painel e marque "Auto Confirm User".
+   3) No projeto: SQL Editor > colar o arquivo banco/instalar.sql inteiro > Run. No fim aparece quem entra no painel.
+      Depois, do mesmo jeito, o arquivo banco/financeiro.sql (Financeiro, Pix na hora e Relatórios).
+   4) Em Project Settings > API (ou API Keys): copiar o endereço do projeto (Project URL) e a chave PÚBLICA
+      ("anon public" ou "publishable") para dentro do banco.js. A chave secreta (service_role) nunca entra no site.
+   Para liberar mais uma pessoa depois: crie o usuário (passo 2) e rode no SQL Editor, trocando o e-mail:
+      insert into public.pc_equipe (user_id, email) select id, email from auth.users where email = 'pessoa@loja.com.br' on conflict do nothing;
+   Para tirar o acesso de alguém: apague o usuário em Authentication > Users.
+   Se o banco ficar fora do ar, o site abre com o último cardápio que o aparelho recebeu, o pedido segue pelo
+   WhatsApp normalmente e fica numa fila para entrar no painel quando o banco voltar.
+
+PIXEL DA META (Facebook/Instagram)
+   No painel, em Meta, ou em dados.js, logo abaixo do "whatsapp":   "pixel_meta": "1234567890123456",
+   Vazio ("") = pixel desligado, nada é enviado. Mais de um pixel: ["111...", "222..."].
+   O que o site avisa para a Meta:
+   - PageView ........... entrou no site.
+   - ViewContent ........ abriu um produto, OU ficou mais de 30 segundos no site rolando a página.
+                          Conta 1 vez por visita.
+   - InitiateCheckout ... tem produto no carrinho e preencheu nome + WhatsApp na tela "Finalizar pedido".
+                          Cliente que já comprou chega com os dados preenchidos, então conta ao abrir a tela.
+   - CarrinhoAbandonado . fez o InitiateCheckout e saiu do site sem confirmar (fechou, trocou de aba ou de
+                          aplicativo). É um evento personalizado; aparece com esse nome no Gerenciador de Eventos.
+                          Se a pessoa voltar e confirmar, conta também a compra: no público de remarketing,
+                          use "CarrinhoAbandonado" excluindo quem fez "Purchase".
+   - Purchase ........... tocou em "Enviar pedido" (valor total com a taxa de entrega, em reais).
+
+   TOKEN DO PIXEL (API de Conversões): só no painel, em Meta, e só com o banco de dados ligado.
+   O token é uma senha: fica guardado no banco e nunca aparece no site (por isso não existe campo para ele no dados.js).
+   Com o token salvo, cada evento acima vai duas vezes para a Meta, pelo navegador do cliente e pelo servidor, com o
+   mesmo código; a Meta junta os dois e conta uma vez só. Assim ela não perde quem usa bloqueador de anúncio.
+   Onde gerar: Gerenciador de Eventos > Configurações > API de Conversões > Gerar token de acesso.
+   O painel mostra quantos envios a Meta aceitou nas últimas 24 horas e o motivo, quando ela recusa.
+   "Código de teste": copie da aba "Testar eventos" do Gerenciador, salve no painel, abra o site e veja os eventos
+   chegando lá. Depois de conferir, apague o código.
+
+FINANCEIRO (painel > Financeiro)
+   Mostra quanto entrou no período e por onde: Pix pelo site, Pix no CNPJ, maquininha (crédito ou débito), dinheiro.
+   - Pedido do site pago na entrega: quando você marca "Entregue" na Produção, ele entra sozinho como recebido,
+     na forma que o cliente escolheu. Se entrou de outro jeito, toque na entrada e troque a forma ou o valor.
+     "Não recebi" devolve o pedido para a lista "A receber".
+   - Venda feita fora do site (balcão, maquininha, Pix direto no CNPJ): botão "Lançar venda". Escolha como recebeu,
+     os produtos (ou um item fora do cardápio) e a data. Ela entra no Financeiro, no Início e nos Relatórios.
+     Para desfazer: toque na venda > "Apagar venda".
+
+PIX NA HORA PELO ASAAS (painel > Financeiro > Asaas)
+   Só funciona com o banco de dados ligado. A chave do Asaas é uma senha: fica guardada no banco, nunca no site.
+   1) No Asaas: menu da conta > Integrações > Chaves de API > Gerar nova chave. Cole no painel e clique em "Ligar o Asaas".
+      O painel mostra o saldo da conta. Se o Asaas recusar a chave, aparece o motivo.
+   2) A conta Asaas precisa ter uma chave Pix ativa. Se não tiver, o painel avisa e oferece criar uma chave aleatória.
+   3) Ligue "Oferecer Pix na hora no site". No fechamento do pedido aparece "Pix agora": o cliente copia o código,
+      paga no banco dele e o pedido chega na Produção marcado como pago, sem ninguém dar baixa.
+   Se o cliente fechar o site antes da confirmação, o painel aberto confere sozinho e dá baixa quando o Pix cair.
+   O código do Pix vale 2 horas. O Asaas cobra a tarifa dele por Pix recebido.
+   Chave que começa com $aact_hmlg_ é do ambiente de teste do Asaas (dinheiro de mentira).
+
+RELATÓRIOS (painel > Relatórios)
+   Escolha o que cada linha é (produto, categoria, dia, forma de pagamento, tipo de pedido, bairro ou cliente),
+   quais colunas aparecem, o período, a ordem e, se quiser, só algumas categorias. "Salvar relatório" guarda o modelo.
+   "Baixar em PDF" abre a impressão do navegador só com a folha do relatório: escolha "Salvar como PDF".
+   O cabeçalho usa o logo do topo, o nome, o endereço, o WhatsApp e o CNPJ que estão em Loja.

@@ -1,6 +1,6 @@
 /* Cardápio digital — lógica. Os dados ficam em dados.js (não precisa mexer aqui). */
 (function () {
-  const L = window.LOJA, C = window.CARDAPIO;
+  const L = window.LOJA, C = window.CARDAPIO, B = window.BASE; // B: base de dados compartilhada com o painel
   const $ = (s, el = document) => el.querySelector(s);
   const brl = v => "R$ " + (Math.round(v * 100) / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -37,7 +37,7 @@
 
   // ids para cada produto
   const PRODUTOS = [];
-  C.forEach((cat, ci) => cat.produtos.forEach((p, pi) => { p._id = ci + "-" + pi; p._cat = cat.categoria; PRODUTOS.push(p); }));
+  C.forEach((cat, ci) => cat.produtos.forEach((p, pi) => { p._id = p.id || (ci + "-" + pi); p._cat = cat.categoria; PRODUTOS.push(p); }));
   const porId = id => PRODUTOS.find(p => p._id === id);
   const porNome = n => PRODUTOS.find(p => p.nome.trim() === String(n).trim());
 
@@ -73,12 +73,14 @@
   }
 
   // ---------- preços ----------
+  // grupo com "grátis": quantas escolhas saem de graça antes de começar a cobrar (só quando o grupo soma os preços)
+  const gratisDoGrupo = g => (g.modo_preco === "maior" || g.modo_preco === "media") ? 0 : Math.max(0, parseInt(g.gratis, 10) || 0);
   function precoMinimo(p) {
     let v = p.preco || 0;
     (p.adicionais || []).forEach(g => {
       if (g.min > 0) {
-        const precos = g.opcoes.map(o => o.preco).sort((a, b) => a - b);
-        v += g.modo_preco === "soma" ? precos.slice(0, g.min).reduce((s, x) => s + x, 0) : (precos[0] || 0);
+        const precos = g.opcoes.map(o => o.preco || 0).sort((a, b) => a - b);
+        v += g.modo_preco === "soma" ? precos.slice(gratisDoGrupo(g), g.min).reduce((s, x) => s + x, 0) : (precos[0] || 0);
       }
     });
     return v;
@@ -96,16 +98,134 @@
   const cbChip = () => L.cashback_percentual ? `<span class="chip-cb">${L.cashback_percentual}% cashback</span>` : "";
 
   // ---------- carrinho ----------
-  let carrinho = JSON.parse(localStorage.getItem(CHAVE + "_carrinho") || "[]");
-  const salvar = () => { localStorage.setItem(CHAVE + "_carrinho", JSON.stringify(carrinho)); badge(); };
+  // produto que saiu do cardápio (ou mudou de nome) sai do carrinho guardado
+  let carrinho = JSON.parse(localStorage.getItem(CHAVE + "_carrinho") || "[]").filter(l => { const p = porId(l.id); return p && p.nome.trim() === String(l.nome).trim(); });
+  // foto enviada pelo painel é grande demais para guardar no aparelho: fica só a referência do produto
+  const semFoto = linhas => linhas.map(l => /^data:/.test(l.foto || "") ? { ...l, foto: "" } : l);
+  const fotoDe = l => (porId(l.id) || l).foto || l.foto;
+  const salvar = () => { localStorage.setItem(CHAVE + "_carrinho", JSON.stringify(semFoto(carrinho))); badge(); };
   const subtotal = () => carrinho.reduce((s, l) => s + l.unit * l.qtd, 0);
   function badge() {
     const n = carrinho.reduce((s, l) => s + l.qtd, 0), b = $("#badge-carrinho");
     b.hidden = !n; b.textContent = n;
   }
 
+  // ============ PIXEL DA META ============
+  // O número do pixel é colocado no painel (Meta) ou em dados.js ("pixel_meta"). Sem número, nada vai para a Meta.
+  // Os mesmos eventos são contados no painel da loja, com ou sem pixel.
+  //   PageView            entrou no site
+  //   ViewContent         abriu um produto, ou passou de 30 s no site rolando a página (1 vez por visita)
+  //   InitiateCheckout    tem produto no carrinho e preencheu nome + WhatsApp na finalização (1 vez por visita)
+  //   CarrinhoAbandonado  iniciou a finalização e saiu do site sem confirmar (evento personalizado)
+  //   Purchase            confirmou o pedido (valor total, com a taxa de entrega)
+  const PIXELS = [].concat(L.pixel_meta || []).map(v => String(v).replace(/\D/g, "")).filter(Boolean);
+  const PX_PADRAO = ["PageView", "ViewContent", "InitiateCheckout", "Purchase"];
+  const PX_VIU = CHAVE + "_px_viu", PX_INI = CHAVE + "_px_ini", PX_PEND = CHAVE + "_px_pend";
+  // quem é a visita, para a Meta juntar o evento do navegador com o mesmo evento enviado pelo servidor
+  const pxVisitante = (() => { try { let v = localStorage.getItem(CHAVE + "_vid"); if (!v) { v = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem(CHAVE + "_vid", v); } return v; } catch (e) { return ""; } })();
+  const pxCookie = n => { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
+  // quem chega por um anúncio traz ?fbclid=... no endereço: guarda por 90 dias para a compra ser ligada ao anúncio
+  const pxClique = (() => {
+    try {
+      const f = new URLSearchParams(location.search).get("fbclid");
+      if (f) localStorage.setItem(CHAVE + "_fbc", JSON.stringify({ c: "fb.1." + Date.now() + "." + f, t: Date.now() }));
+      const g = JSON.parse(localStorage.getItem(CHAVE + "_fbc") || "null");
+      return g && Date.now() - g.t < 90 * 864e5 ? g.c : "";
+    } catch (e) { return ""; }
+  })();
+  // cli = { nome, tel } quando já se sabe quem é (finalização e compra)
+  function pixel(ev, dados, idEvento, cli) {
+    const id = idEvento || ev + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    if (B) {
+      const extra = { id, dados: dados || {}, url: location.href.slice(0, 500), vid: pxVisitante, fbp: pxCookie("_fbp"), fbc: pxCookie("_fbc") || pxClique };
+      if (cli && cli.tel) { extra.nome = cli.nome || ""; extra.tel = cli.tel; }
+      const manda = () => B.evento(ev, dados && dados.value, extra);
+      // na primeira visita o cookie do pixel (_fbp) nasce um instante depois: espera para mandar junto
+      if (ev === "PageView" && B.modo === "banco" && PIXELS.length && !extra.fbp) setTimeout(() => { extra.fbp = pxCookie("_fbp"); extra.fbc = pxCookie("_fbc") || pxClique; manda(); }, 1500);
+      else manda();
+    }
+    if (!PIXELS.length) return;
+    try { window.fbq(PX_PADRAO.includes(ev) ? "track" : "trackCustom", ev, dados || {}, { eventID: id }); } catch (e) {}
+  }
+  const dinheiro = v => Math.round(v * 100) / 100;
+  const pxCarrinho = valor => ({
+    value: dinheiro(valor ?? subtotal()), currency: "BRL",
+    num_items: carrinho.reduce((s, l) => s + l.qtd, 0),
+    content_type: "product",
+    content_ids: carrinho.map(l => l.id),
+    contents: carrinho.map(l => ({ id: l.id, quantity: l.qtd, item_price: dinheiro(l.unit) })),
+  });
+  const pxPendente = () => { try { return JSON.parse(localStorage.getItem(PX_PEND) || "null"); } catch (e) { return null; } };
+  let pxJaViu = sessionStorage.getItem(PX_VIU) === "1";
+  function pxViu(p) {
+    if (pxJaViu) return;
+    pxJaViu = true; sessionStorage.setItem(PX_VIU, "1");
+    pixel("ViewContent", p
+      ? { content_type: "product", content_ids: [p._id], content_name: p.nome.trim(), content_category: p._cat, value: dinheiro(precoMinimo(p)), currency: "BRL" }
+      : { content_name: "Cardápio", content_category: "Cardápio" });
+  }
+  // o painel guarda quem começou a finalizar (nome, WhatsApp e o que estava no carrinho) para a loja chamar depois
+  let pxFichaGravada = Promise.resolve();   // a marca "pediu" só vai depois que a ficha chegou ao banco
+  const pxFicha = (id, cli, valor) => { if (B && id) pxFichaGravada = Promise.resolve(B.checkout({ id, nome: cli.nome, tel: cli.tel, valor: dinheiro(valor), itens: carrinho.map(l => ({ qtd: l.qtd, nome: l.nome.trim() })) })).catch(() => {}); };
+  function pxIniciou(valor, cli) {
+    if (!carrinho.length) return;
+    if (sessionStorage.getItem(PX_INI)) { // já contou: só atualiza os dados
+      const p = pxPendente();
+      if (p) { pxFicha(p.id, cli, valor); p.c = { nome: cli.nome, tel: cli.tel }; localStorage.setItem(PX_PEND, JSON.stringify(p)); }
+      return;
+    }
+    sessionStorage.setItem(PX_INI, "1");
+    const d = pxCarrinho(valor), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    localStorage.setItem(PX_PEND, JSON.stringify({ t: Date.now(), d, avisou: false, id, c: { nome: cli.nome, tel: cli.tel } }));
+    pxFicha(id, cli, valor);
+    pixel("InitiateCheckout", d, null, cli);
+  }
+  function pxAbandonou() {
+    const p = pxPendente();
+    if (!p || p.avisou) return;
+    p.avisou = true; localStorage.setItem(PX_PEND, JSON.stringify(p));
+    if (B && p.id) B.marcarCheckout(p.id, { saiu: new Date().toISOString() });
+    pixel("CarrinhoAbandonado", carrinho.length ? pxCarrinho() : p.d, null, p.c);
+  }
+  function pxComprou(numero, total, cli) {
+    const p = pxPendente();
+    if (B && p && p.id) pxFichaGravada.then(() => B.marcarCheckout(p.id, { pedido: numero }));
+    pixel("Purchase", { ...pxCarrinho(total), order_id: numero }, `pedido-${numero}-${Date.now().toString(36)}`, cli);
+    localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); // o próximo pedido conta de novo
+  }
+  if (PIXELS.length) {
+    !function (f, b, e, v, n, t, s) {
+      if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = [];
+      t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+    }(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+    PIXELS.forEach(id => window.fbq("init", id, pxVisitante ? { external_id: pxVisitante } : {}));
+  }
+  { // estes valem sempre: sem número de pixel, os eventos são contados só no painel
+    pixel("PageView");
+    // a visita anterior acabou sem dar tempo de avisar o abandono (aba travada, celular desligou): avisa agora
+    const pend = pxPendente();
+    if (pend && Date.now() - pend.t > 7 * 864e5) localStorage.removeItem(PX_PEND); else pxAbandonou();
+    // saiu do site (fechou, trocou de aba ou de aplicativo) com a finalização iniciada
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") pxAbandonou(); });
+    window.addEventListener("pagehide", pxAbandonou);
+    // 30 segundos com o site na frente e pelo menos uma rolagem da página
+    if (!pxJaViu) {
+      let seg = 0, rolou = false;
+      const y0 = window.scrollY;
+      window.addEventListener("scroll", () => { if (Math.abs(window.scrollY - y0) > 40) rolou = true; }, { passive: true });
+      const rel = setInterval(() => {
+        if (pxJaViu) return clearInterval(rel);
+        if (document.visibilityState === "visible") seg++;
+        if (seg >= 30 && rolou) { clearInterval(rel); pxViu(); }
+      }, 1000);
+    }
+  }
+
   // ---------- pilha de telas (botão voltar do celular fecha a de cima) ----------
   const pilha = [];
+  // página recarregada com uma tela aberta: o navegador guarda a marca antiga; sem limpar, o "voltar" não fecharia mais nada
+  if (history.state && history.state.n) history.replaceState(null, "");
   function abrir(html, tipo = "folha") {
     const el = document.createElement("div");
     if (tipo === "folha") { el.className = "folha"; el.innerHTML = html; }
@@ -298,6 +418,7 @@
     const sel = {};
     let obs = "";
     if (editarIdx !== null) { Object.assign(sel, JSON.parse(JSON.stringify(carrinho[editarIdx].sel))); obs = carrinho[editarIdx].obs || ""; }
+    else pxViu(p);
     const temObrig = (p.adicionais || []).some(g => g.min > 0 && g.opcoes.some(o => o.preco > 0));
     const pctOff = p.preco_de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0;
     const el = abrir(`
@@ -358,7 +479,17 @@
       if (!precos.length) return 0;
       if (g.modo_preco === "maior") return Math.max(...precos);
       if (g.modo_preco === "media") return precos.reduce((a, b) => a + b, 0) / precos.length;
-      return soma;
+      return soma - Object.entries(gratisDe(g, path)).reduce((t, [oi, n]) => t + (g.opcoes[oi].preco || 0) * n, 0);
+    }
+    // "grátis até N": das unidades escolhidas no grupo, as N de menor valor não são cobradas. Devolve {opção: quantas grátis}
+    function gratisDe(g, path) {
+      const livres = {}, n = gratisDoGrupo(g);
+      if (!n) return livres;
+      const unidades = [];
+      Object.entries(sel[path] || {}).forEach(([oi, q]) => { for (let i = 0; i < q; i++) unidades.push(+oi); });
+      unidades.sort((a, b) => (g.opcoes[a].preco || 0) - (g.opcoes[b].preco || 0) || a - b)
+        .slice(0, n).forEach(oi => { livres[oi] = (livres[oi] || 0) + 1; });
+      return livres;
     }
     function unitario() {
       return (p.preco || 0) + TODOS.filter(t => grupoAtivo(t.path)).reduce((s, t) => s + valorGrupo(t.g, t.path), 0);
@@ -378,14 +509,25 @@
         const tags = g.min > 0
           ? `<span class="tag ${ok ? "ok" : ""}">${ok ? "Selecionado" : "Obrigatório"}</span><span class="tag ${ok ? "cinza" : ""} num">${q}/${g.max}</span>`
           : (q ? `<span class="tag cinza num">${q}/${g.max}</span>` : "");
+        // grátis até N: avisa no cabeçalho quantos saem de graça e quanto custa cada um depois
+        const nGratis = gratisDoGrupo(g), livres = nGratis ? gratisDe(g, path) : {};
+        const pagos = [...new Set(g.opcoes.map(o => o.preco || 0).filter(v => v > 0))];
+        const avisoGratis = !nGratis || !pagos.length || nGratis >= g.max ? ""
+          : `<small class="g-gratis">${nGratis} grátis${pagos.length === 1 ? ` · depois ${brl(pagos[0])} cada` : ` (${nGratis > 1 ? "os" : "o"} de menor valor) · depois, o preço de cada um`}</small>`;
         return `<div class="grupo ${sub ? "sub" : ""}" data-g="${path}">
-          <div class="grupo-cab"><div><h3>${esc(g.titulo)}</h3><small>${desc}</small></div><div class="tags">${tags}</div><i class="g-prog"><b style="width:${Math.min(100, q / g.max * 100)}%"></b></i></div>
+          <div class="grupo-cab"><div><h3>${esc(g.titulo)}</h3><small>${desc}</small>${avisoGratis}</div><div class="tags">${tags}</div><i class="g-prog"><b style="width:${Math.min(100, q / g.max * 100)}%"></b></i></div>
           ${g.opcoes.map((o, oi) => {
             const qo = (sel[path] || {})[oi] || 0;
             const usaStepper = tipo === "multi" && o.max !== 1;
             const limOp = o.max === -1 || !o.max ? Infinity : o.max;
             const podeMais = q < g.max && qo < limOp;
-            const preco = o.preco ? `<em>+ ${brl(o.preco)}</em>` : "";
+            let preco = o.preco ? `<em>+ ${brl(o.preco)}</em>` : "";
+            if (nGratis && o.preco) {
+              const f = livres[oi] || 0, selo = `<em class="gratis">grátis</em>`; // f = unidades desta opção que saíram de graça
+              if (!qo) { if (q < nGratis) preco = selo; }                           // ainda cabe nas grátis
+              else if (f >= qo) preco = selo;
+              else if (f) preco = `<em class="gratis">${f} grátis</em><em>+ ${qo - f > 1 ? (qo - f) + " × " : ""}${brl(o.preco)}</em>`;
+            }
             const info = usaStepper ? "" : `<span>${preco}</span>`;
             const ctrl = usaStepper
               ? `<div class="stepper"><button data-menos="${oi}" ${qo ? "" : "disabled"} aria-label="Menos">−</button><span class="q num">${qo}</span><button data-mais="${oi}" ${podeMais ? "" : "disabled"} aria-label="Mais">+</button></div>`
@@ -456,7 +598,7 @@
           const av = $(".falta-aviso", el); av.classList.remove("treme"); void av.offsetWidth; av.classList.add("treme");
           return;
         }
-        const linha = { id: p._id, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), qtd: 1 };
+        const linha = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), qtd: 1 };
         if (editarIdx !== null) { linha.qtd = carrinho[editarIdx].qtd; carrinho[editarIdx] = linha; salvar(); voltar(); return; }
         carrinho.push(linha); salvar();
         modalAdicionado(carrinho.length - 1);
@@ -481,7 +623,7 @@
   function modalAdicionado(idx) {
     const l = carrinho[idx];
     const m = abrir(`
-      <div class="sacola"><div class="${l.foto ? "com-foto" : ""}" ${bg(l.foto)}></div></div>
+      <div class="sacola"><div class="${fotoDe(l) ? "com-foto" : ""}" ${bg(fotoDe(l))}></div></div>
       <h3>${esc(l.nome)} adicionado ao carrinho!</h3>
       <div class="linha-qtd"><b>Quantidade</b>
         <div class="stepper"><button data-q="-1" aria-label="Menos">−</button><span class="q num">${l.qtd}</span><button data-q="1" aria-label="Mais">+</button></div></div>
@@ -531,7 +673,7 @@
         <section class="comanda${primeira ? " entra" : ""}" aria-label="Itens do pedido">
           ${carrinho.map((l, i) => `
           <article class="ci" style="--i:${i}">
-            <div class="ci-foto">${l.foto ? `<img src="${esc(l.foto)}" alt="" loading="lazy">` : ""}</div>
+            <div class="ci-foto">${fotoDe(l) ? `<img src="${esc(fotoDe(l))}" alt="" loading="lazy">` : ""}</div>
             <div class="ci-txt">
               <h3>${esc(l.nome.trim())}</h3>
               ${l.resumo.length ? `<ul>${l.resumo.map(r => `<li><span>${esc(rotulo(r.grupo))}</span>${esc(r.itens.map(x => x.replace(/^1x /, "")).join(", "))}</li>`).join("")}</ul>` : ""}
@@ -564,7 +706,7 @@
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit]"); if (!t) return;
       if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
-      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (p.adicionais?.length) abrirProduto(p); else { carrinho.push({ id: p._id, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }); salvar(); render(); toast(p.nome.trim() + " adicionado"); } }
+      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (p.adicionais?.length) abrirProduto(p); else { carrinho.push({ id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }); salvar(); render(); toast(p.nome.trim() + " adicionado"); } }
       else if (t.dataset.edit) abrirProduto(porId(carrinho[+t.dataset.edit].id), +t.dataset.edit);
       else if (t.dataset.x === "mais") fecharTudo();
       else if (t.dataset.x === "avancar") {
@@ -594,8 +736,8 @@
     if (L.aceita_entrega !== false) tipos.push(["entrega", "Entrega", L.tempo_entrega]);
     if (L.aceita_retirada !== false) tipos.push(["retirada", "Retirar", L.tempo_retirada]);
     if (L.aceita_consumo_local) tipos.push(["local", "Comer aqui", ""]);
-    const st = { tipo: salvo.tipo && tipos.some(t => t[0] === salvo.tipo) ? salvo.tipo : tipos[0][0], pag: salvo.pag || "", bairro: salvo.bairro || "" };
-    const pags = L.pagamentos_na_entrega || ["Dinheiro", "Cartão", "Pix"];
+    const pags = L.pagamentos_na_entrega || ["Dinheiro", "Cartão", "Pix"], comPix = pixLigado();
+    const st = { tipo: salvo.tipo && tipos.some(t => t[0] === salvo.tipo) ? salvo.tipo : tipos[0][0], pag: pags.includes(salvo.pag) || (comPix && salvo.pag === PIX_SITE) ? salvo.pag : "", bairro: salvo.bairro || "" };
     const el = abrir(`${barra("Finalizar pedido")}
       <div class="corpo"><div class="pad" style="padding-top:8px">
         <div class="campo"><span class="rot">Seus dados</span>
@@ -609,7 +751,7 @@
           <input id="c-ref" style="margin-top:8px" placeholder="Ponto de referência" value="${esc(salvo.ref || "")}"></div>
         <div class="campo" id="bloco-mesa" hidden><span class="rot">Mesa</span><input id="c-mesa" placeholder="Número da mesa (opcional)" inputmode="numeric"></div>
         <div class="campo" id="bloco-ret" hidden><span class="rot">Retirar em</span><div class="dica" style="font-size:14px">${esc(L.endereco || "")}</div></div>
-        <div class="campo"><span class="rot">Pagamento <small style="font-weight:500;color:var(--txt2)">na entrega</small></span><div id="pags">${pags.map(p => `<button class="pag-op" data-pag="${esc(p)}"><span class="radio"></span>${esc(p)}</button>`).join("")}</div>
+        <div class="campo"><span class="rot">Pagamento${comPix ? "" : ` <small style="font-weight:500;color:var(--txt2)">na entrega</small>`}</span><div id="pags">${comPix ? `<button class="pag-op agora" data-pag="${PIX_SITE}"><span class="radio"></span><span class="pag-txt">Pix agora<small>Paga pelo celular e o pedido já chega pago na loja</small></span><span class="pag-selo">na hora</span></button><span class="pag-sep">ou pague na entrega</span>` : ""}${pags.map(p => `<button class="pag-op" data-pag="${esc(p)}"><span class="radio"></span>${esc(p)}</button>`).join("")}</div>
           <div id="bloco-troco" hidden><input id="c-troco" style="margin-top:8px" placeholder="Troco para quanto? (deixe vazio se não precisa)" inputmode="decimal"></div></div>
         <div class="resumo" id="resumo"></div>
         <div class="erro" id="erro"></div>
@@ -631,7 +773,13 @@
         <div class="total"><span>Total</span><span class="num">${brl(tot)}</span></div>`;
       $(".tot", el).textContent = brl(tot);
     }
-    el.addEventListener("change", render);
+    // pixel: a finalização começa quando nome e WhatsApp estão preenchidos (cliente antigo já chega com os dois)
+    const dadosOk = () => $("#c-nome", el).value.trim().length >= 2 && $("#c-tel", el).value.replace(/\D/g, "").length >= 10;
+    const checarInicio = () => { if (dadosOk()) pxIniciou(subtotal() + taxa(), { nome: $("#c-nome", el).value.trim(), tel: $("#c-tel", el).value.trim() }); };
+    let esperaInicio;
+    el.addEventListener("input", e => { if (e.target.id === "c-nome" || e.target.id === "c-tel") { clearTimeout(esperaInicio); esperaInicio = setTimeout(checarInicio, 900); } });
+    el.addEventListener("change", () => { render(); checarInicio(); });
+    checarInicio();
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-tipo],[data-pag],[data-x]"); if (!t) return;
       if (t.dataset.tipo) { st.tipo = t.dataset.tipo; render(); }
@@ -668,11 +816,24 @@
       else if (st.tipo === "retirada") linhas.push("*Vou retirar no local*");
       else linhas.push(`*Comer no local*${v("#c-mesa") ? " — mesa " + v("#c-mesa") : ""}`);
       linhas.push("", `Cliente: ${d.nome}`, `WhatsApp: ${d.tel}`);
+      // Pix na hora: o pedido vai para o banco com uma "ref" que só este aparelho conhece; é com ela que o site pega o código do Pix
+      const pixAgora = d.pag === PIX_SITE && pixLigado(), texto = linhas.join("\n");
+      const ref = Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
       const pedidos = JSON.parse(localStorage.getItem(CHAVE + "_pedidos") || "[]");
-      pedidos.unshift({ numero, tel: d.tel, quando: new Date().toISOString(), itens: carrinho, total: tot, tipo: st.tipo });
+      pedidos.unshift(Object.assign({ numero, tel: d.tel, quando: new Date().toISOString(), itens: semFoto(carrinho), total: tot, tipo: st.tipo }, pixAgora ? { ref, pix: true, nome: d.nome, texto } : {}));
       localStorage.setItem(CHAVE + "_pedidos", JSON.stringify(pedidos.slice(0, 20)));
-      window.open(`https://wa.me/${L.whatsapp}?text=${encodeURIComponent(linhas.join("\n"))}`, "_blank");
+      pxIniciou(tot, d); pxComprou(numero, tot, d);
+      if (B) B.novoPedido({
+        ref, numero, quando: new Date().toISOString(), nome: d.nome, tel: d.tel, tipo: st.tipo, pag: d.pag, troco, descartaveis: !!descartaveis,
+        endereco: st.tipo === "entrega" ? { rua: d.rua, num: d.num, comp: d.comp, ref: d.ref, bairro: b.nome } : null, mesa: st.tipo === "local" ? v("#c-mesa") : "",
+        itens: carrinho.map(l => ({ id: l.id, cat: l.cat || (porId(l.id) || {})._cat || "", qtd: l.qtd, nome: l.nome.trim(), unit: l.unit, resumo: l.resumo, obs: l.obs })), subtotal: sub, taxa: tx, total: tot,
+      }).catch(() => {});
       const feito = { numero, nome: d.nome, tipo: st.tipo, total: tot, itens: carrinho.map(l => ({ qtd: l.qtd, nome: l.nome })) };
+      if (pixAgora) {   // o WhatsApp não abre agora: primeiro o cliente paga; a loja já recebeu o pedido pelo painel
+        carrinho = []; salvar();
+        return fecharTudo(() => { trocarAba("tela-pedidos"); abrirPix(Object.assign({ ref, texto }, feito)); });
+      }
+      window.open(`https://wa.me/${L.whatsapp}?text=${encodeURIComponent(texto)}`, "_blank");
       carrinho = []; salvar();
       fecharTudo(() => { trocarAba("tela-pedidos"); abrirObrigado(feito); });
     }
@@ -704,22 +865,9 @@
   const hm = v => new Date(v).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const quando = v => { const d = new Date(v); return (d.toDateString() === new Date().toDateString() ? "hoje" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })) + " às " + hm(d); };
 
-  const MODO_EXEMPLO = true; // trocar quando o banco de dados for ligado
+  const MODO_EXEMPLO = false; // os pedidos vêm da base; a etapa é mudada no painel (Produção)
   let exemplo = "producao";
-  async function buscarPedidos(tel) {
-    await new Promise(r => setTimeout(r, 450));
-    if (exemplo === "nenhum") return [];
-    const ult = JSON.parse(localStorage.getItem(CHAVE + "_pedidos") || "[]")[0];
-    const base = PRODUTOS.filter(p => p.foto).slice(0, 2);
-    const agora = Date.now(), m = 6e4, i = ETAPAS.indexOf(exemplo);
-    const minutos = [-26, -19, -8, 0], marcas = minutos.map(x => agora + (x - minutos[i] - 2) * m); // etapa atual: há 2 min
-    const horas = {}; ETAPAS.forEach((e, j) => { if (j <= i) horas[e] = marcas[j]; });
-    return [{
-      numero: (ult && ult.numero) || "48213", tipo: (ult && ult.tipo) || "entrega", status: exemplo, horas,
-      itens: ult ? ult.itens.map(l => ({ qtd: l.qtd, nome: l.nome.trim() })) : base.map(p => ({ qtd: 1, nome: p.nome.trim() })),
-      total: ult ? ult.total : base.reduce((s, p) => s + precoMinimo(p), 0),
-    }];
-  }
+  async function buscarPedidos(tel) { return B ? B.pedidosDoTelefone(tel) : []; }
 
   function frasePedido(p) {
     if (p.status === "cancelado") return "Este pedido foi cancelado. Se tiver alguma dúvida, fale com a loja pelo WhatsApp.";
@@ -825,9 +973,84 @@
     if (soDigitos(tel0).length >= 10) buscar("normal"); else { res.innerHTML = COMO(); setTimeout(() => inp.focus(), 80); }
   }
 
+  // ============ PIX NA HORA (a loja liga no painel, em Financeiro → Asaas) ============
+  // O site nunca fala com o Asaas: pede o código ao banco de dados e pergunta a ele se o pagamento já caiu.
+  const PIX_SITE = "Pix pelo site";
+  const pixLigado = () => !!(L.pix_site && B && B.modo === "banco");
+  const marcarPedidoLocal = (numero, mud) => { try { const ps = JSON.parse(localStorage.getItem(CHAVE + "_pedidos") || "[]"), p = ps.find(x => x.numero === numero); if (p) { Object.assign(p, mud); localStorage.setItem(CHAVE + "_pedidos", JSON.stringify(ps)); } } catch (e) {} };
+  function abrirPix(o) {
+    const el = abrir(`<div class="corpo">
+        <header class="car-topo vazio-topo pix-topo">
+          <button class="ic voltar" data-x="voltar" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <span class="eyebrow">Pedido nº ${esc(o.numero)} · falta pagar</span>
+          <h2>Pague com Pix</h2>
+          <p>Copie o código, abra o aplicativo do seu banco e cole em “Pix copia e cola”.</p>
+          ${CALDA}
+        </header>
+        <div class="pix-corpo" aria-live="polite"></div>
+      </div>`);
+    el.classList.add("car", "pix");
+    const corpo = $(".pix-corpo", el), inicio = Date.now(), zapPedido = `https://wa.me/${esc(L.whatsapp)}?text=${encodeURIComponent(o.texto || `Pedido nº ${o.numero}`)}`;
+    let timer = 0, visto = "", codigo = "", deNovo = false, semAchar = 0, fim = false, rapido = 0;
+    const parado = (olho, titulo, texto, botoes) => `<section class="comanda aco-vazio"><span class="eyebrow">${olho}</span><h3>${titulo}</h3><p>${texto}</p><div class="aco-acoes">${botoes}</div></section>`;
+    const combinar = `<a class="aco-zap" href="${zapPedido}" target="_blank" rel="noopener">${ICO_ZAP}Combinar pelo WhatsApp</a>`;
+    function pinta(r) {
+      const chave = r.estado + "|" + (r.payload || "") + "|" + (r.msg || "");
+      if (r.estado === "sem_rede") { const n = $(".pix-espera", el); if (n) n.classList.add("fora"); return; }
+      if (chave === visto) { const n = $(".pix-espera", el); if (n) n.classList.remove("fora"); return; }
+      visto = chave; codigo = r.payload || "";
+      if (r.estado === "criando" || r.estado === "nao_encontrado") corpo.innerHTML = `<section class="comanda pix-cartao" aria-label="Gerando o seu Pix"><span class="eyebrow">Gerando o seu Pix</span><div class="pix-esq"><i></i><b></b><u></u></div></section>`;
+      else if (r.estado === "aguardando") corpo.innerHTML = `<section class="comanda pix-cartao">
+          <div class="pix-valor"><span class="eyebrow">Valor do pedido</span><b class="num">${brl(r.valor || o.total)}</b></div>
+          ${r.imagem ? `<img class="pix-qr" src="data:image/png;base64,${esc(r.imagem)}" alt="QR Code do Pix" width="188" height="188">` : ""}
+          <button class="btn-caramelo pix-copiar" data-pix="copiar">Copiar código Pix</button>
+          <code class="pix-cod">${esc(codigo)}</code>
+          <p class="pix-espera"><i></i><span>Esperando o pagamento. Esta tela avisa sozinha quando ele cair.</span></p>
+          <div class="aco-acoes"><button class="aco-sec" data-pix="conferir">Já paguei</button></div>
+          <p class="aco-nota">${r.expira ? `O código vale até as ${hm(r.expira)}. ` : ""}O pedido entra em produção assim que o pagamento cair.</p>
+        </section><div class="pix-ajuda">${combinar}</div>`;
+      else if (r.estado === "pago") corpo.innerHTML = `<section class="comanda pix-cartao pago"><i class="pix-ok"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></i><span class="eyebrow">Pedido nº ${esc(o.numero)}</span><h3>Pagamento confirmado</h3><p>Recebemos o seu Pix. O pedido já está com a loja.</p></section>`;
+      else if (r.estado === "vencido") corpo.innerHTML = parado("Código vencido", "O tempo do Pix acabou", `O código do pedido nº ${esc(o.numero)} não vale mais. Fale com a loja para combinar o pagamento.`, combinar);
+      else if (r.estado === "cancelado") corpo.innerHTML = parado("Pedido cancelado", "Este pedido foi cancelado", "Não pague este Pix. Se tiver alguma dúvida, fale com a loja.", zapLoja);
+      else corpo.innerHTML = parado("Pix indisponível", "Não deu para gerar o Pix agora", `Seu pedido nº ${esc(o.numero)} já está com a loja. Tente gerar o código de novo ou combine o pagamento pelo WhatsApp.`, `<button class="aco-sec" data-pix="denovo">Tentar de novo</button>${combinar}`);
+    }
+    async function ciclo() {
+      clearTimeout(timer); if (!el.isConnected || fim) return;
+      let r; try { r = await B.pix(o.ref, deNovo); deNovo = false; } catch (e) { r = { estado: "sem_rede" }; }
+      if (!el.isConnected || fim) return;
+      if (!r || !r.estado) r = { estado: "sem_rede" };
+      if (r.estado === "nao_encontrado" && ++semAchar > 25) r = { estado: "erro" };   // o pedido não chegou ao banco
+      pinta(r);
+      if (r.estado === "pago") {
+        fim = true; marcarPedidoLocal(o.numero, { pago: true });
+        $(".pix-topo .eyebrow", el).textContent = `Pedido nº ${o.numero} · pago`; $(".pix-topo h2", el).textContent = "Pix recebido"; $(".pix-topo p", el).textContent = "Tudo certo com o seu pagamento.";
+        return setTimeout(() => { if (el.isConnected) voltar(() => abrirObrigado(o, true)); }, 1800);
+      }
+      if (["erro", "indisponivel", "vencido", "cancelado"].includes(r.estado)) return;
+      const idade = Date.now() - inicio;
+      timer = setTimeout(ciclo, r.estado === "criando" || r.estado === "nao_encontrado" ? 900 : r.estado === "sem_rede" ? 3000 : Date.now() < rapido ? 1300 : idade < 3 * 6e4 ? 4000 : idade < 10 * 6e4 ? 8000 : 20000);
+    }
+    // voltou do aplicativo do banco: confere na hora, sem esperar a próxima rodada
+    const aoVoltar = () => { if (!el.isConnected) return document.removeEventListener("visibilitychange", aoVoltar); if (document.visibilityState === "visible" && !fim) { rapido = Date.now() + 15000; ciclo(); } };
+    document.addEventListener("visibilitychange", aoVoltar);
+    marcarPedidoLocal(o.numero, { fechou: false });
+    el.addEventListener("click", async e => {
+      if (e.target.closest("[data-x='voltar']") && !fim) marcarPedidoLocal(o.numero, { fechou: true });
+      const t = e.target.closest("[data-pix]"); if (!t) return;
+      if (t.dataset.pix === "copiar") {
+        try { await navigator.clipboard.writeText(codigo); }
+        catch (x) { const r = document.createRange(); r.selectNodeContents($(".pix-cod", el)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand("copy"); } catch (y) {} }
+        t.textContent = "Código copiado"; t.classList.add("feito"); toast("Código copiado. Agora cole no aplicativo do banco.");
+        setTimeout(() => { if (t.isConnected) { t.textContent = "Copiar código Pix"; t.classList.remove("feito"); } }, 2600);
+      } else if (t.dataset.pix === "conferir") { rapido = Date.now() + 15000; toast("Conferindo o pagamento…"); ciclo(); }
+      else if (t.dataset.pix === "denovo") { deNovo = true; semAchar = 0; visto = ""; pinta({ estado: "criando" }); ciclo(); }
+    });
+    pinta({ estado: "criando" }); ciclo();
+  }
+
   // ============ OBRIGADO (aparece logo depois de enviar o pedido) ============
   // Botão do WhatsApp em forma de chocolate mordido; a calda escorre dele até o fim da página e vira uma poça.
-  function abrirObrigado(p) {
+  function abrirObrigado(p, pago) {
     const primeiro = String(p.nome || "").trim().split(/\s+/)[0];
     const n = p.itens.reduce((s, l) => s + l.qtd, 0);
     const msg = ["*Quero acompanhar meu pedido*", "", `Pedido nº ${p.numero}`, `O que é: ${p.itens.map(l => `${l.qtd}x ${l.nome.trim()}`).join(", ")}`, `Nome: ${p.nome}`].join("\n");
@@ -837,9 +1060,9 @@
     const el = abrir(`<div class="corpo">
         <header class="car-topo vazio-topo obg-topo">
           <button class="ic voltar" data-x="voltar" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-          <span class="eyebrow">Pedido nº ${esc(p.numero)} · enviado</span>
+          <span class="eyebrow">Pedido nº ${esc(p.numero)} · ${pago ? "pago" : "enviado"}</span>
           <h2>Obrigado pelo seu pedido${primeiro ? ", " + esc(primeiro) : ""}!</h2>
-          <p>Seu pedido já foi para a loja pelo WhatsApp. Agora é só esperar a confirmação.</p>
+          <p>${pago ? "Pix confirmado. Seu pedido já está com a loja e entra em produção." : "Seu pedido já foi para a loja pelo WhatsApp. Agora é só esperar a confirmação."}</p>
           ${CALDA}
         </header>
         <div class="obg-resumo">
@@ -875,7 +1098,7 @@
       <div class="sec-txt"><b style="color:var(--txt)">${statusLoja().txt}</b>
         ${DIAS.map(d => { const h = (L.horarios || []).find(x => x.dia === d); return `<div class="hor ${d === hoje ? "hoje" : ""}"><span>${d}</span><span class="num">${h && h.faixas.length ? h.faixas.map(f => f.join(" às ")).join(", ") : "Fechado"}</span></div>`; }).join("")}</div>
       <div class="sec-cinza">Formas de pagamento</div>
-      <div class="sec-txt">${(L.pagamentos_na_entrega || []).map(p => `<div class="hor"><span style="color:var(--txt);font-weight:600">${esc(p)}</span><span>Pagamento na entrega</span></div>`).join("")}</div>
+      <div class="sec-txt">${pixLigado() ? `<div class="hor"><span style="color:var(--txt);font-weight:600">Pix</span><span>Na hora, pelo site</span></div>` : ""}${(L.pagamentos_na_entrega || []).map(p => `<div class="hor"><span style="color:var(--txt);font-weight:600">${esc(p)}</span><span>Pagamento na entrega</span></div>`).join("")}</div>
       <div class="sec-cinza">Endereço</div>
       <div class="sec-txt">${esc(L.endereco || "")}</div>
       ${(L.bairros || []).length ? `<div class="sec-cinza">Bairros e taxas de entrega</div><div class="sec-txt">${L.bairros.map(b => `<div class="hor"><span>${esc(b.nome)}</span><span class="num">${b.taxa ? brl(b.taxa) : "Grátis"}</span></div>`).join("")}</div>` : ""}
@@ -904,7 +1127,8 @@
     box.innerHTML = ps.map((p, i) => `<div class="card-pedido">
       <div class="cab"><span>${new Date(p.quando).toLocaleDateString("pt-BR")} às ${new Date(p.quando).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span><span>${{ entrega: "Entrega", retirada: "Retirada", local: "No local" }[p.tipo] || ""}</span></div>
       <h4>${esc(L.nome)}</h4><ul>${p.itens.map(l => `<li>${l.qtd}x ${esc(l.nome)}</li>`).join("")}</ul>
-      <div class="rod"><b class="num">${brl(p.total)}</b><span class="rod-btns">${p.numero && Date.now() - new Date(p.quando) < 12 * 36e5 ? `<button class="btn-borda" style="padding:6px 14px" data-acompanhar="${i}">Acompanhar</button>` : ""}<button class="btn-borda" style="padding:6px 14px" data-repetir="${i}">Repetir pedido</button></span></div></div>`).join("");
+      <div class="rod"><b class="num">${brl(p.total)}${p.pix ? `<small class="ped-pix${p.pago ? " pago" : ""}">${p.pago ? "Pix pago" : "Pix"}</small>` : ""}</b><span class="rod-btns">${p.numero && Date.now() - new Date(p.quando) < 12 * 36e5 ? `<button class="btn-borda" style="padding:6px 14px" data-acompanhar="${i}">Acompanhar</button>` : ""}<button class="btn-borda" style="padding:6px 14px" data-repetir="${i}">Repetir pedido</button></span></div>
+      ${p.pix && !p.pago && p.ref && pixLigado() && Date.now() - new Date(p.quando) < 2 * 36e5 ? `<button class="btn-caramelo pagar-pix" data-pagar="${i}">Pagar com Pix</button>` : ""}</div>`).join("");
   }
   function renderPromos() {
     const ps = PRODUTOS.filter(p => p.preco_de);
@@ -927,7 +1151,7 @@
 
   // ---------- cliques globais ----------
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-prod],[data-acao],[data-aba],[data-cat],[data-x='voltar'],[data-repetir],[data-acompanhar]");
+    const t = e.target.closest("[data-prod],[data-acao],[data-aba],[data-cat],[data-x='voltar'],[data-repetir],[data-acompanhar],[data-pagar]");
     if (!t) return;
     if (t.dataset.x === "voltar") return voltar();
     if (t.dataset.prod) {
@@ -939,6 +1163,7 @@
       const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.repetir];
       p.itens.forEach(l => carrinho.push(JSON.parse(JSON.stringify(l)))); salvar(); return abrirCarrinho();
     }
+    if (t.dataset.pagar !== undefined) { const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.pagar]; return abrirPix({ ref: p.ref, texto: p.texto, numero: p.numero, nome: p.nome, tipo: p.tipo, total: p.total, itens: p.itens.map(l => ({ qtd: l.qtd, nome: l.nome })) }); }
     if (t.dataset.acompanhar !== undefined) return abrirAcompanhar(JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.acompanhar].tel);
     const a = t.dataset.acao;
     if (a === "perfil") abrirPerfil();
@@ -996,4 +1221,10 @@
   setTimeout(() => pingoMenu(botoesNav[0]), 1200);
 
   montarHome(); badge();
+  // O cliente foi ao aplicativo do banco pagar o Pix e, na volta, o celular recarregou o site: a tela do Pix reabre sozinha.
+  setTimeout(() => {
+    if (!pixLigado() || pilha.length) return;
+    let p = null; try { p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos") || "[]").find(x => x.pix && x.ref && !x.pago && !x.fechou && Date.now() - new Date(x.quando) < 30 * 6e4); } catch (e) {}
+    if (p) { trocarAba("tela-pedidos"); abrirPix({ ref: p.ref, texto: p.texto, numero: p.numero, nome: p.nome, tipo: p.tipo, total: p.total, itens: p.itens.map(l => ({ qtd: l.qtd, nome: l.nome })) }); }
+  }, 350);
 })();

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2A130A">
+<title>Painel da loja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="painel.css">
+<script src="dados.js"></script>
+<script src="banco.js"></script>
+<script src="base.js"></script>
+</head>
+<body>
+<!-- filtro "goo": deixa as gotas de chocolate grudentas como líquido -->
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+  <filter id="goo" x="-10%" y="-20%" width="120%" height="180%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/>
+    <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="g"/>
+    <feComposite in="SourceGraphic" in2="g" operator="atop"/>
+  </filter></defs></svg>
+
+<!-- ===== ENTRADA ===== -->
+<div id="entrada" class="entrada" hidden>
+  <form class="entrada-caixa" novalidate>
+    <div class="entrada-logo" id="entrada-logo"></div>
+    <span class="olho">Painel da loja</span>
+    <h1>Bastidores da <em id="entrada-nome">loja</em></h1>
+    <label for="e-email">E-mail</label>
+    <input id="e-email" type="email" autocomplete="username" inputmode="email" placeholder="voce@loja.com.br">
+    <label for="e-senha">Senha</label>
+    <input id="e-senha" type="password" autocomplete="current-password" placeholder="Sua senha">
+    <small class="entrada-erro" role="alert"></small>
+    <button class="bt cara grande" type="submit">Entrar no painel</button>
+    <p class="entrada-nota" id="entrada-nota"></p>
+  </form>
+  <div class="entrada-poca" aria-hidden="true"></div>
+</div>
+
+<!-- ===== PAINEL ===== -->
+<div id="painel" class="painel" hidden>
+  <aside class="lado">
+    <div class="lado-marca" id="lado-marca"></div>
+    <span class="olho lado-olho">Painel da loja</span>
+    <nav class="lado-nav" id="nav-lado" aria-label="Áreas do painel"></nav>
+    <div class="lado-pe">
+      <a class="lado-site" id="ver-site" target="_blank" rel="noopener">Ver o cardápio<svg viewBox="0 0 24 24"><path d="M9 6h9v9M18 6 7 17"/></svg></a>
+      <span class="lado-quem" id="quem"></span>
+      <button class="lado-sair" data-acao="sair">Sair</button>
+    </div>
+  </aside>
+  <main class="palco" id="tela" tabindex="-1"></main>
+  <nav class="baixo" id="nav-baixo" aria-label="Áreas do painel"></nav>
+</div>
+
+<div id="camada"></div>
+<div id="aviso" class="aviso" role="status" hidden></div>
+
+<script src="painel.js"></script>
+<script src="painel-cardapio.js"></script>
+<script src="painel-clientes.js"></script>
+<script src="painel-financeiro.js"></script>
+<script src="painel-relatorios.js"></script>
+<script>PAINEL.iniciar();</script>
+</body>
+</html>
