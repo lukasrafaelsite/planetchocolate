@@ -13,7 +13,7 @@ TUDO que muda fica no arquivo dados.js (abra com o Bloco de Notas ou VS Code):
    whatsapp ............ número que RECEBE os pedidos: 55 + DDD + número, só dígitos (ex.: "5569999990000")
    pedido_minimo ....... 0 = sem pedido mínimo
    tempo_entrega / tempo_retirada
-   aceita_entrega / aceita_retirada / aceita_consumo_local ... true ou false
+   aceita_entrega / aceita_retirada ... true ou false (a loja não tem "comer no local")
    cashback_percentual . 0 = sem cashback (está desligado; coloque 12 para voltar)
    endereco ............ endereço da loja (aparece em "Retirar" e no perfil)
    horarios ............ dias e faixas, ex.: ["10:00","22:00"]. Pode ter 2 faixas no dia.
@@ -149,3 +149,18 @@ RELATÓRIOS (painel > Relatórios)
    quais colunas aparecem, o período, a ordem e, se quiser, só algumas categorias. "Salvar relatório" guarda o modelo.
    "Baixar em PDF" abre a impressão do navegador só com a folha do relatório: escolha "Salvar como PDF".
    O cabeçalho usa o logo do topo, o nome, o endereço, o WhatsApp e o CNPJ que estão em Loja.
+
+IMPRESSORA DE CUPOM (painel > Produção > Impressora)
+   Funciona com impressora térmica de cupom (80 mm ou 58 mm), ligada a um computador com Windows.
+   A escolha vale só para o computador onde foi feita: o celular e outros computadores não imprimem.
+   - "Imprimir sozinho cada pedido novo": o pedido sai no papel assim que chega. Pedido com "Pix pelo site" sai quando
+     o pagamento cair, com a faixa "PAGO NO PIX". O que já estava na tela quando você ligou não sai de novo.
+   - Papel 80 mm ou 58 mm, 1 ou 2 vias (por exemplo, uma para a cozinha e outra para o motoboy).
+   - Cada comanda tem o botão "Imprimir", para imprimir de novo quando precisar.
+   Para sair sem a janela de imprimir:
+   1) Instale a impressora no Windows com o programa do fabricante e deixe ela como impressora padrão
+      (Configurações > Impressoras: desligue "Permitir que o Windows gerencie a impressora padrão").
+   2) Em Impressora, clique em "Baixar atalho do painel" e abra o painel sempre por esse arquivo
+      (na primeira vez, entre com e-mail e senha). Se o Windows avisar, clique em "Mais informações > Executar assim mesmo".
+   3) Deixe a janela do painel aberta, sem minimizar. Minimizada, a impressão espera você abrir a janela de novo.
+   Sem o atalho também imprime: cada pedido abre a janela de impressão e é só apertar Imprimir.

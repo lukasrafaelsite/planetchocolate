@@ -642,6 +642,51 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 @media (prefers-reduced-motion:reduce){.estado.conferindo::before{animation:none}}
 
 /* ---------- PDF: a impressão do navegador leva só a folha ---------- */
+/* ===== IMPRESSORA DE CUPOM (térmica 80/58 mm) ===== */
+.cab .bt.linha.imp-on{color:var(--choc);background:linear-gradient(180deg,#FBDCA6,#E3A75A);box-shadow:0 10px 22px -12px rgba(227,167,90,.9)}
+.cmd-pe [data-imprimir] svg{width:16px;height:16px}
+.imp-palco{position:relative;display:flex;flex-direction:column;align-items:center;height:290px;margin:-14px 0 22px;padding:22px 14px 0;overflow:hidden;border-radius:22px;background:radial-gradient(120% 90% at 50% 0%,#5E2E18 0%,#2A130A 72%)}
+.imp-palco::after{content:"";position:absolute;inset:auto 0 0;height:84px;background:linear-gradient(rgba(42,19,10,0),#2A130A);pointer-events:none}
+.imp-boca{position:relative;z-index:2;flex:none;width:min(100%,336px);height:18px;border-radius:9px;background:linear-gradient(#120703,#3A1C0E);box-shadow:inset 0 2px 5px rgba(0,0,0,.8),0 1px 0 rgba(246,206,142,.28)}
+.imp-papel{position:relative;z-index:1;margin-top:-9px;box-shadow:0 22px 34px -16px rgba(0,0,0,.75)}
+.imp-papel.sai{animation:imp-sai .75s cubic-bezier(.2,.7,.2,1)}
+@keyframes imp-sai{from{transform:translateY(-62%)}}
+@media (prefers-reduced-motion:reduce){.imp-papel.sai{animation:none}}
+.imp-auto{padding:14px 16px;border-radius:18px;background:var(--sup);box-shadow:inset 0 0 0 1.5px var(--linha)}
+.imp-op{display:flex;flex-wrap:wrap;gap:16px 26px;margin:22px 0 4px}
+.imp-passos{margin-top:26px;padding-top:22px;border-top:1px solid var(--linha)}
+.imp-passos ol{display:grid;gap:13px;margin:13px 0 16px;padding:0;list-style:none;counter-reset:passo}
+.imp-passos li{position:relative;padding-left:40px;font-size:14.5px;line-height:1.42;counter-increment:passo}
+.imp-passos li::before{content:counter(passo);position:absolute;left:0;top:-2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-family:var(--serif);font-size:15px;font-weight:700;color:var(--caramelo2);background:var(--choc)}
+.imp-passos li small{display:block;margin-top:3px;font-size:12.5px;color:var(--txt2)}
+#cupom-imp{display:none}
+#cupom-imp.medir{display:block;position:absolute;left:-10000px;top:0;visibility:hidden}
+/* o cupom: só preto, tudo em negrito (térmica não tem cinza), medidas em mm */
+.cupom{width:80mm;padding:3mm 4mm 5mm;background:#fff;color:#000;font:700 10.5pt/1.28 Arial,Helvetica,sans-serif;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cupom.l58{width:58mm;padding:3mm 5mm 5mm;font-size:9pt}
+.cupom .c-loja{text-align:center;font:800 16pt/1.05 "Baloo 2",Arial,sans-serif;letter-spacing:-.01em}
+.cupom .c-teste{margin-top:1mm;text-align:center;font-size:8.5pt;letter-spacing:.12em}
+.cupom .c-num{display:flex;justify-content:space-between;align-items:flex-end;gap:2mm;margin-top:2.5mm;padding-top:2.5mm;border-top:.7mm solid #000}
+.cupom .c-num b{font-size:22pt;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.cupom .c-num span{text-align:right;font-size:9pt;line-height:1.15}
+.cupom .c-tipo{margin:2.2mm 0;padding:1.3mm 2mm;background:#000;color:#fff;text-align:center;font-size:12pt;font-weight:800;letter-spacing:.06em}
+.cupom .c-pago{margin:1.6mm 0 1mm;font-size:11pt}
+.cupom hr{margin:2.4mm 0;border:0;border-top:.45mm dashed #000}
+.cupom .c-it+.c-it{margin-top:1.8mm}
+.cupom .c-linha{display:flex;justify-content:space-between;align-items:baseline;gap:2.5mm}
+.cupom .c-linha>span:last-child{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cupom .c-comp{padding-left:4mm;font-size:9.2pt;line-height:1.25}
+.cupom .c-obs{margin-top:.6mm;padding-left:4mm}
+.cupom .c-total{margin-top:1mm;font-size:13.5pt}
+.cupom .c-rot{font-size:8pt;letter-spacing:.14em;text-transform:uppercase}
+.cupom .c-pag,.cupom .c-end{margin-top:.6mm}
+.cupom .c-pe{margin-top:3mm;padding-top:2mm;border-top:.7mm solid #000;text-align:center;font-size:8pt;line-height:1.35}
+.cupom.l58 .c-loja{font-size:13pt}
+.cupom.l58 .c-num b{font-size:18pt}
+.cupom.l58 .c-tipo{font-size:10pt}
+.cupom.l58 .c-total{font-size:11.5pt}
+.cupom.l58 .c-comp{font-size:8.2pt}
+
 @media print{
   @page{size:A4;margin:0}
   #impressao .pagina{width:100%;border-collapse:collapse}
@@ -669,4 +714,13 @@ button.cli:hover{background:rgba(123,63,30,.05)}
   #impressao .folha-tab td{padding:7px 8px;font-size:11pt}
   #impressao .folha-tab th{padding-top:6px}
   #impressao .folha-vazio{margin-left:4px;margin-right:4px}
+}
+
+/* impressão do cupom: só ele na página; a altura da página vem do painel-impressora.js */
+@media print{
+  html.imprimindo-cupom,html.imprimindo-cupom body{min-height:0!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
+  html.imprimindo-cupom body>*:not(#cupom-imp){display:none!important}
+  html.imprimindo-cupom #cupom-imp{display:block!important;position:static;visibility:visible}
+  #cupom-imp .cupom{break-after:page}
+  #cupom-imp .cupom:last-child{break-after:auto}
 }

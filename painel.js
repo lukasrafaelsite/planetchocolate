@@ -39,6 +39,7 @@
     financeiro: svg('<path d="M4 7.5h14a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 7.5V6a2 2 0 0 1 2-2h10v3.5"/><circle cx="16" cy="13.7" r="1.2"/>'),
     relatorios: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9.2 17v-3M12.5 17v-6M15.8 17v-4.2"/>'),
     baixar: svg('<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/>'), menos: svg('<path d="M5 12h14"/>'),
+    impressora: svg('<path d="M7 8.5V3.5h10v5"/><rect x="3" y="8.5" width="18" height="8.5" rx="2.2"/><path d="M7 14h10v6.5H7z"/><path d="M17 11.5h.01"/>'),
   };
 
   // tudo que o painel está mostrando
@@ -195,7 +196,10 @@
     const mudou = antes !== assinatura();
     if (mudou) pintarMenu();
     const t = P.telas[atual]; if (t && t.atualizar) t.atualizar($("#tela"), mudou);
+    depoisDeLer();
   }
+  // outras partes (impressora) olham os pedidos a cada leitura
+  const depoisDeLer = () => (P.depoisDeLer || []).forEach(f => { try { f(); } catch (e) {} });
 
   // =====================================================================
   // INÍCIO — vendas de pedidos confirmados, somando por dia
@@ -284,7 +288,7 @@
       </div>
       <div class="cmd-total"><span>${p.taxa ? `entrega ${brl(p.taxa)}` : p.tipo === "entrega" ? "entrega grátis" : ""}</span><b class="num">${brl(p.total)}</b></div>
       <div class="cmd-pe"><button class="bt cara avanca" data-status="${B.ETAPAS[i + 1]}">${AVANCA[p.status][p.tipo] || "Avançar"}</button>
-        ${i > 0 ? `<button class="bt fantasma" data-status="${B.ETAPAS[i - 1]}">Voltar etapa</button>` : ""}<button class="bt perigo" data-cancelar>Cancelar pedido</button></div>
+        ${i > 0 ? `<button class="bt fantasma" data-status="${B.ETAPAS[i - 1]}">Voltar etapa</button>` : ""}<button class="bt fantasma" data-imprimir>${ICO.impressora}Imprimir</button><button class="bt perigo" data-cancelar>Cancelar pedido</button></div>
     </article>`;
   }
   P.telas.producao = {
@@ -292,12 +296,12 @@
     montar(el) {
       const ab = emAberto().sort((a, b) => a.quando < b.quando ? -1 : 1), hoje = diaLocal(Date.now());
       const fim = E.pedidos.filter(p => !p.manual && ["entregue", "cancelado"].includes(p.status) && diaLocal(p.horas[p.status] || p.quando) === hoje);
-      const de = s => ab.filter(p => p.status === s);
+      const de = s => ab.filter(p => p.status === s), imp = P.impConf ? P.impConf() : {};
       if (!de(this.aba).length && ab.length && !this.escolheu) this.aba = (COLUNAS.find(c => de(c[0]).length) || COLUNAS[0])[0];
       el.innerHTML = cab({
         olho: "Cozinha · atualiza sozinho", titulo: "Produção",
         texto: ab.length ? `${ab.length} ${ab.length === 1 ? "pedido em andamento" : "pedidos em andamento"}. O mais antigo fica em cima. Cada toque aqui muda o que o cliente vê em “Acompanhar”.` : "Nenhum pedido em andamento agora. Quando alguém confirmar um pedido no site, ele aparece aqui na hora, com aviso sonoro.",
-        acoes: `<span class="relogio num" id="relogio">${hm(Date.now())}</span><button class="bt linha" data-acao="som" aria-pressed="${somLigado}">${somLigado ? ICO.som + "Som ligado" : ICO.mudo + "Som desligado"}</button>`,
+        acoes: `<span class="relogio num" id="relogio">${hm(Date.now())}</span><button class="bt linha" data-acao="som" aria-pressed="${somLigado}">${somLigado ? ICO.som + "Som ligado" : ICO.mudo + "Som desligado"}</button>${P.abrirImpressora ? `<button class="bt linha${imp.auto ? " imp-on" : ""}" data-acao="impressora">${ICO.impressora}${imp.auto ? `Imprime sozinho · ${imp.largura} mm` : "Impressora"}</button>` : ""}`,
       }) + `<div class="miolo">${faixaDemo()}
         <div class="etapas-abas" role="tablist">${COLUNAS.map(([s, , curto]) => `<button role="tab" data-aba="${s}" class="${s === this.aba ? "on" : ""}" aria-selected="${s === this.aba}"><b class="num">${de(s).length}</b>${curto}</button>`).join("")}</div>
         <div class="trilho${this.quieto ? " quieto" : ""}">${COLUNAS.map(([s, nome]) => `<section class="col${s === this.aba ? " on" : ""}" data-col="${s}">
@@ -314,6 +318,7 @@
         const linha = e.target.closest("[data-k]"); if (!linha) return;
         const k = linha.dataset.k, p = E.pedidos.find(x => chave(x) === k), bs = e.target.closest("[data-status]"); if (!p) return;
         const n = p.numero;
+        if (e.target.closest("[data-imprimir]")) return P.imprimir && P.imprimir(p);
         let novo = bs ? bs.dataset.status : e.target.closest("[data-reabrir]") ? "motoboy" : "";
         if (e.target.closest("[data-cancelar]")) {
           if (!await confirmar({ titulo: `Cancelar o pedido nº ${n}?`, texto: `O cliente ${p.nome} vai ver o pedido como cancelado em “Acompanhar”, e ele sai da soma de vendas.`, sim: "Cancelar pedido", perigo: true })) return;
@@ -355,13 +360,13 @@
     };
     const pedidos = [], eventos = [], ev = (t, nome, v, an) => eventos.push({ ex: true, t, ev: nome, v: v || 0, an });
     const pedido = (t, status) => {
-      const c = um(clientes), tipo = rnd() < .7 ? "entrega" : rnd() < .75 ? "retirada" : "local", b = um(bairros) || { nome: "Centro", taxa: 8 };
+      const c = um(clientes), tipo = rnd() < .7 ? "entrega" : "retirada", b = um(bairros) || { nome: "Centro", taxa: 8 };
       const itens = Array.from({ length: entre(1, 3) }, item), sub = itens.reduce((x, i) => x + i.unit * i.qtd, 0), taxa = tipo === "entrega" ? b.taxa : 0, an = um(origens);
       const horas = { recebido: iso(t) }, ate = B.ETAPAS.indexOf(status === "cancelado" ? "recebido" : status);
       let passo = t; [0, entre(3, 8), entre(12, 20), entre(14, 26)].forEach((d, i) => { passo += d * M; if (i && i <= ate) horas[B.ETAPAS[i]] = iso(Math.min(passo, agora)); });
       if (status === "cancelado") horas.cancelado = iso(t + 5 * M);
       pedidos.push({ ex: true, numero: String(entre(10000, 99999)), quando: iso(t), nome: c.nome, tel: c.tel, tel_d: B.dig(c.tel), tipo, pag: um(pags), troco: "", descartaveis: rnd() < .5,
-        endereco: tipo === "entrega" ? { rua: um(ruas), num: String(entre(12, 980)), comp: rnd() < .25 ? "casa dos fundos" : "", ref: rnd() < .25 ? "perto da praça" : "", bairro: b.nome } : null, mesa: tipo === "local" ? String(entre(1, 12)) : "",
+        endereco: tipo === "entrega" ? { rua: um(ruas), num: String(entre(12, 980)), comp: rnd() < .25 ? "casa dos fundos" : "", ref: rnd() < .25 ? "perto da praça" : "", bairro: b.nome } : null,
         itens, subtotal: r2(sub), taxa, total: r2(sub + taxa), status, horas, an });
       ev(t - 8 * M, "PageView", 0, an); ev(t - 6 * M, "ViewContent", 0, an); ev(t - 2 * M, "InitiateCheckout", r2(sub + taxa), an); ev(t - M, "AddPaymentInfo", r2(sub + taxa), an);
       if (status !== "cancelado") ev(t, "Purchase", r2(sub + taxa), an);
@@ -426,6 +431,7 @@
     $("#lado-marca").innerHTML = logoHtml(E.loja); $("#quem").textContent = (B.sessao() || {}).email || "";
     $("#ver-site").href = location.protocol === "file:" ? "index.html" : "./";
     ir((location.hash || "#inicio").slice(1));
+    depoisDeLer();   // o que chegou com o painel fechado
     clearInterval(relogioTique); relogioTique = setInterval(tique, B.modo === "banco" ? 5000 : 4000);
   }
   document.addEventListener("click", e => {
@@ -433,6 +439,7 @@
     const a = e.target.closest("[data-acao]"); if (!a) return;
     if (a.dataset.acao === "sair") { clearInterval(relogioTique); B.sair(); mostrarEntrada(); }
     else if (a.dataset.acao === "apagar-exemplos") apagarExemplos();
+    else if (a.dataset.acao === "impressora") { if (P.abrirImpressora) P.abrirImpressora(); }
     else if (a.dataset.acao === "som") { somLigado = !somLigado; localStorage.setItem("pc_painel_som", somLigado ? "sim" : "nao"); if (somLigado) tocar(); remontar(); }
   });
   window.addEventListener("hashchange", () => { const n = location.hash.slice(1); if (n && n !== atual && !$("#painel").hidden) ir(n); });

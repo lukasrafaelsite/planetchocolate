@@ -91,11 +91,12 @@
   // META — pixel, verificações e anúncios
   // =====================================================================
   const EVENTOS = [
-    ["PageView", "Entrou no site", "PageView"],
-    ["ViewContent", "Viu conteúdo", "ViewContent · abriu um produto ou ficou 30 s rolando"],
-    ["InitiateCheckout", "Iniciou a finalização", "InitiateCheckout · carrinho + nome e WhatsApp"],
-    ["AddPaymentInfo", "Escolheu como pagar", "AddPaymentInfo · escolheu a forma de pagamento, que vai junto no evento"],
-    ["CarrinhoAbandonado", "Carrinho abandonado", "CarrinhoAbandonado · iniciou e saiu sem confirmar"],
+    // título = o nome que o Gerenciador de Eventos da Meta mostra
+    ["PageView", "PageView", "entrou no site"],
+    ["ViewContent", "Ver conteúdo", "ViewContent · abriu um produto ou ficou 30 s rolando"],
+    ["InitiateCheckout", "Iniciar finalização da compra", "InitiateCheckout · carrinho + nome e WhatsApp"],
+    ["AddPaymentInfo", "Adicionar informações de pagamento", "AddPaymentInfo · escolheu a forma de pagamento, que vai junto no evento"],
+    ["CarrinhoAbandonado", "CarrinhoAbandonado", "evento personalizado · iniciou e saiu sem confirmar"],
     ["Purchase", "Compra", "Purchase · confirmou o pedido"],
   ];
   const enderecoSite = () => location.protocol === "file:" ? new URL("index.html", location.href).href : new URL("./", location.href).href;

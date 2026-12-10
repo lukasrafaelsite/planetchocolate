@@ -14,7 +14,6 @@ window.LOJA = {
   "tempo_retirada": "20-40 min",
   "aceita_entrega": true,
   "aceita_retirada": true,
-  "aceita_consumo_local": true,
   "cashback_percentual": 0,
   "endereco": "Rua Exemplo, 123 - Centro",
   "horarios": [

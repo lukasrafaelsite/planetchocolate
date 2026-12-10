@@ -749,7 +749,6 @@
     const tipos = [];
     if (L.aceita_entrega !== false) tipos.push(["entrega", "Entrega", L.tempo_entrega]);
     if (L.aceita_retirada !== false) tipos.push(["retirada", "Retirar", L.tempo_retirada]);
-    if (L.aceita_consumo_local) tipos.push(["local", "Comer aqui", ""]);
     const pags = L.pagamentos_na_entrega || ["Dinheiro", "Cartão", "Pix"], comPix = pixLigado();
     const st = { tipo: salvo.tipo && tipos.some(t => t[0] === salvo.tipo) ? salvo.tipo : tipos[0][0], pag: pags.includes(salvo.pag) || (comPix && salvo.pag === PIX_SITE) ? salvo.pag : "", bairro: salvo.bairro || "" };
     const el = abrir(`${barra("Finalizar pedido")}
@@ -763,7 +762,6 @@
           <input id="c-rua" style="margin-top:8px" placeholder="Rua / Avenida" autocomplete="address-line1" value="${esc(salvo.rua || "")}">
           <div class="par"><input id="c-num" placeholder="Número" inputmode="numeric" value="${esc(salvo.num || "")}"><input id="c-comp" placeholder="Complemento" value="${esc(salvo.comp || "")}"></div>
           <input id="c-ref" style="margin-top:8px" placeholder="Ponto de referência" value="${esc(salvo.ref || "")}"></div>
-        <div class="campo" id="bloco-mesa" hidden><span class="rot">Mesa</span><input id="c-mesa" placeholder="Número da mesa (opcional)" inputmode="numeric"></div>
         <div class="campo" id="bloco-ret" hidden><span class="rot">Retirar em</span><div class="dica" style="font-size:14px">${esc(L.endereco || "")}</div></div>
         <div class="campo"><span class="rot">Pagamento${comPix ? "" : ` <small style="font-weight:500;color:var(--txt2)">na entrega</small>`}</span><div id="pags">${comPix ? `<button class="pag-op agora" data-pag="${PIX_SITE}"><span class="radio"></span><span class="pag-txt">Pix agora<small>Paga pelo celular e o pedido já chega pago na loja</small></span><span class="pag-selo">na hora</span></button><span class="pag-sep">ou pague na entrega</span>` : ""}${pags.map(p => `<button class="pag-op" data-pag="${esc(p)}"><span class="radio"></span>${esc(p)}</button>`).join("")}</div>
           <div id="bloco-troco" hidden><input id="c-troco" style="margin-top:8px" placeholder="Troco para quanto? (deixe vazio se não precisa)" inputmode="decimal"></div></div>
@@ -778,7 +776,6 @@
       el.querySelectorAll("[data-pag]").forEach(b => b.classList.toggle("marcado", b.dataset.pag === st.pag));
       $("#bloco-end", el).hidden = st.tipo !== "entrega";
       $("#bloco-ret", el).hidden = st.tipo !== "retirada";
-      $("#bloco-mesa", el).hidden = st.tipo !== "local";
       $("#bloco-troco", el).hidden = !/dinheiro/i.test(st.pag);
       const sub = subtotal(), tx = taxa(), tot = sub + tx;
       $("#resumo", el).innerHTML = `<div><span>Subtotal</span><span class="num">${brl(sub)}</span></div>
@@ -828,8 +825,7 @@
       linhas.push(`Pagamento: ${d.pag}${troco ? ` (troco para R$ ${troco})` : ""}`);
       linhas.push(`Descartáveis: ${descartaveis ? "Sim" : "Não"}`, "");
       if (st.tipo === "entrega") linhas.push(`*Entrega*`, `${d.rua}, ${d.num}${d.comp ? " — " + d.comp : ""}`, `Bairro: ${b.nome}`, ...(d.ref ? ["Ref.: " + d.ref] : []));
-      else if (st.tipo === "retirada") linhas.push("*Vou retirar no local*");
-      else linhas.push(`*Comer no local*${v("#c-mesa") ? " — mesa " + v("#c-mesa") : ""}`);
+      else linhas.push("*Vou retirar no local*");
       linhas.push("", `Cliente: ${d.nome}`, `WhatsApp: ${d.tel}`);
       // Pix na hora: o pedido vai para o banco com uma "ref" que só este aparelho conhece; é com ela que o site pega o código do Pix
       const pixAgora = d.pag === PIX_SITE && pixLigado(), texto = linhas.join("\n");
@@ -840,7 +836,7 @@
       pxIniciou(tot, d); pxPagamento(d.pag, tot, d); pxComprou(numero, tot, d, d.pag);
       if (B) B.novoPedido({
         ref, numero, quando: new Date().toISOString(), nome: d.nome, tel: d.tel, tipo: st.tipo, pag: d.pag, troco, descartaveis: !!descartaveis,
-        endereco: st.tipo === "entrega" ? { rua: d.rua, num: d.num, comp: d.comp, ref: d.ref, bairro: b.nome } : null, mesa: st.tipo === "local" ? v("#c-mesa") : "",
+        endereco: st.tipo === "entrega" ? { rua: d.rua, num: d.num, comp: d.comp, ref: d.ref, bairro: b.nome } : null,
         itens: carrinho.map(l => ({ id: l.id, cat: l.cat || (porId(l.id) || {})._cat || "", qtd: l.qtd, nome: l.nome.trim(), unit: l.unit, resumo: l.resumo, obs: l.obs })), subtotal: sub, taxa: tx, total: tot,
       }).catch(() => {});
       const feito = { numero, nome: d.nome, tipo: st.tipo, total: tot, itens: carrinho.map(l => ({ qtd: l.qtd, nome: l.nome })) };

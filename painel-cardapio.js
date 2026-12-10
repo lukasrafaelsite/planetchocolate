@@ -274,7 +274,7 @@
     montar(el) {
       const l = this.l = JSON.parse(JSON.stringify(E.loja)); this.sujo = false;
       l.bairros = l.bairros || []; l.pagamentos_na_entrega = l.pagamentos_na_entrega || []; l.horarios = l.horarios || [];
-      l.aceita_entrega = l.aceita_entrega !== false; l.aceita_retirada = l.aceita_retirada !== false; l.aceita_consumo_local = !!l.aceita_consumo_local; l.pergunta_descartaveis = !!l.pergunta_descartaveis;
+      l.aceita_entrega = l.aceita_entrega !== false; l.aceita_retirada = l.aceita_retirada !== false; delete l.aceita_consumo_local; l.pergunta_descartaveis = !!l.pergunta_descartaveis;
       const liga = (k, titulo, sub) => `<label class="liga"><input type="checkbox" data-liga="${k}" ${l[k] ? "checked" : ""}><i></i><span>${titulo}<small>${sub}</small></span></label>`;
       const foto = (k, rot, larga) => `<div class="cp"><span>${rot}</span><div class="foto-campo"><div class="f${larga ? " larga" : ""}" data-previa="${k}">${fotoHtml(l[k])}</div><div class="b"><label class="bt linha mini">Escolher imagem<input type="file" accept="image/*" data-arq="${k}" hidden></label><span class="nota">${larga ? "Versão clara, sem fundo, para o topo marrom." : "Quadrada. Vira também o ícone da aba."}</span></div></div></div>`;
       el.innerHTML = cab({ olho: "Dados gerais", titulo: "Loja", texto: "Nome, WhatsApp que recebe os pedidos, horários, formas de pagamento e taxa de entrega de cada bairro." }) + `<div class="miolo">
@@ -290,7 +290,7 @@
         <section class="bloco"><span class="olho">Como você atende</span><h2 class="h2">Atendimento</h2>
           <div class="ligas" style="margin-top:12px">
             ${liga("aceita_entrega", "Entrega", "O cliente recebe em casa.")}${liga("aceita_retirada", "Retirada", "O cliente busca na loja.")}
-            ${liga("aceita_consumo_local", "Comer no local", "Pedido feito da mesa.")}${liga("pergunta_descartaveis", "Perguntar sobre descartáveis", "Canudo, talher e guardanapo.")}
+            ${liga("pergunta_descartaveis", "Perguntar sobre descartáveis", "Canudo, talher e guardanapo.")}
           </div>
           <div class="form2" style="margin-top:18px">
             <label class="cp"><span>Tempo de entrega</span><input data-campo="tempo_entrega" value="${esc(l.tempo_entrega || "")}" placeholder="30-50 min"></label>
@@ -342,7 +342,7 @@
         if (!t.closest("[data-salvar-loja]")) return;
         if (String(l.nome || "").trim().length < 2) return aviso("Coloque o nome da loja.");
         if (l.whatsapp.length < 12) return aviso("O WhatsApp precisa ter 55 + DDD + número.");
-        if (!l.aceita_entrega && !l.aceita_retirada && !l.aceita_consumo_local) return aviso("Deixe ligada pelo menos uma forma de atender.");
+        if (!l.aceita_entrega && !l.aceita_retirada) return aviso("Deixe ligada pelo menos uma forma de atender.");
         if (!l.pagamentos_na_entrega.length) return aviso("Cadastre pelo menos uma forma de pagamento.");
         l.nome = l.nome.trim(); l.bairros = l.bairros.filter(b => b.nome.trim()).map(b => ({ nome: b.nome.trim(), taxa: b.taxa || 0 }));
         l.horarios = DIAS.map(d => ({ dia: d, faixas: (l.horarios.find(x => x.dia === d) || { faixas: [] }).faixas }));
