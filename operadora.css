@@ -43,7 +43,7 @@
 .op-corpo{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
 .op-corpo.com-detalhe{grid-template-columns:minmax(0,1fr) minmax(380px,430px)}
 .op-abas{display:none}
-.op-quadro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.op-quadro{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
 .op-raia{--raia:var(--morango);min-width:0;padding-bottom:4px;border-radius:24px;background:linear-gradient(180deg,rgba(240,226,211,.9),rgba(240,226,211,.45))}
 .op-raia.producao{--raia:var(--caramelo)}
 .op-raia.motoboy{--raia:var(--verde)}
@@ -234,7 +234,7 @@
   .op-busca input{flex:1;width:auto}
   .op-relogio{display:none}
   .op-miolo{padding:40px 14px 40px}
-  .op-abas{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:-12px -4px 12px;padding:8px 4px;background:linear-gradient(180deg,var(--fundo) 82%,transparent)}
+  .op-abas{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:-12px -4px 12px;padding:8px 4px;background:linear-gradient(180deg,var(--fundo) 82%,transparent)}
   .op-abas button{height:56px;border-radius:16px;font-size:13px;font-weight:800;line-height:1.1;color:var(--txt2);background:var(--sup2)}
   .op-abas button b{display:block;font-family:var(--serif);font-size:21px;color:var(--txt)}
   .op-abas button.on{color:var(--caramelo2);background:var(--choc);box-shadow:0 12px 18px -12px rgba(42,19,10,.9)}
@@ -294,3 +294,13 @@
 .op-raia.solta{background:#FBEBD3;box-shadow:inset 0 0 0 2.5px var(--caramelo)}
 .op-raia.solta .op-lista::after{content:"Solte aqui";display:block;margin-top:10px;padding:14px;border:2px dashed var(--caramelo);border-radius:18px;text-align:center;font-weight:800;color:var(--cacau)}
 .op-avanca svg{width:20px;height:20px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+
+/* 4ª coluna: Concluídos de hoje */
+.op-raia.entregue{--raia:var(--cacau)}
+.op-card.entregue{--raia:var(--cacau)}
+.op-card.cancelado{--raia:var(--morango)}
+.op-card-fim{padding-bottom:12px;opacity:.94}
+.op-card-fim .op-n{font-size:22px}
+.op-card-fim.cancelado{opacity:.62}
+.op-fim-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:11px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#1B5E36;background:#D6EEDD}
+.op-fim-tag.cancelado{color:#8E1D16;background:#F9DAD6}

@@ -18,7 +18,13 @@
   let cfg = null, lidoEm = 0, lendo = null;
   function lerCfg(forcar) {
     if (!forcar && cfg && Date.now() - lidoEm < 60000) return Promise.resolve(cfg);
-    if (!lendo) lendo = B.entregaConfig().then(c => { cfg = c; lidoEm = Date.now(); return c; }).catch(e => { if (!cfg) throw e; return cfg; }).finally(() => { lendo = null; });
+    if (!lendo) lendo = B.entregaConfig().then(c => {
+        const antes = cfg ? `${!!cfg.ligado}|${!!cfg.auto}` : "";
+        cfg = c; lidoEm = Date.now();
+        // ligado/desligado mudou (ou acabou de chegar): os cartões redesenham com o botão certo
+        if (antes !== `${!!c.ligado}|${!!c.auto}` && U.remontar && document.querySelector("#op-corpo")) U.remontar();
+        return c;
+      }).catch(e => { if (!cfg) throw e; return cfg; }).finally(() => { lendo = null; });
     return lendo;
   }
   (P.depoisDeLer = P.depoisDeLer || []).push(() => { lerCfg().catch(() => {}); });

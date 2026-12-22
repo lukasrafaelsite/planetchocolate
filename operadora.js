@@ -110,7 +110,8 @@
   const RAIAS = [
     { k: "recebido", nome: "Em análise", dica: "Aceite para começar a fazer" },
     { k: "producao", nome: "Em produção", dica: "Avise quando ficar pronto" },
-    { k: "motoboy", nome: "Prontos e na rua", dica: "Conclua quando o cliente receber" },
+    { k: "motoboy", nome: "Prontos e na rua", dica: "Entregue (ou o motoboy entregou) vai para Concluídos" },
+    { k: "entregue", nome: "Concluídos", dica: "Entregues e cancelados de hoje" },
   ];
   const AVANCA = {
     recebido: () => "Aceitar pedido",
@@ -234,7 +235,7 @@
   const resumoItens = p => (p.itens || []).map(x => `${x.qtd}x ${x.nome}`).join(" · ");
   function cartao(p, sel) {
     const k = chave(p), lim = limiteMin(p), m = minutosDesde(p.quando), atrasado = m > lim, pg = pagInfo(p), e = p.endereco;
-    return `<article class="op-card ${p.status}${atrasado ? " atraso" : ""}${novosAgora.has(k) ? " novo" : ""}${sel === k ? " sel" : ""}" data-k="${esc(k)}" tabindex="0" aria-label="Pedido ${esc(p.numero)} de ${esc(p.nome)}"${["recebido", "producao"].includes(p.status) ? ' draggable="true"' : ""}>
+    return `<article class="op-card ${p.status}${atrasado ? " atraso" : ""}${novosAgora.has(k) ? " novo" : ""}${sel === k ? " sel" : ""}" data-k="${esc(k)}" tabindex="0" aria-label="Pedido ${esc(p.numero)} de ${esc(p.nome)}"${["recebido", "producao", "motoboy"].includes(p.status) ? ' draggable="true"' : ""}>
       <div class="op-card-topo"><b class="op-n num">#${esc(p.numero)}</b><span class="op-tipo ${esc(p.tipo)}" title="${TIPO[p.tipo] || "Pedido"}">${p.tipo === "entrega" ? ICO.moto : ICO.sacola}<span>${TIPO[p.tipo] || "Pedido"}</span></span><time class="op-ha num" data-desde="${esc(p.quando)}">${ha(p.quando)}</time></div>
       <div class="op-cli"><b>${esc(p.nome)}</b>${e && e.bairro ? `<span>${esc(e.bairro)}</span>` : ""}</div>
       <p class="op-resumo">${esc(resumoItens(p))}</p>
@@ -242,6 +243,15 @@
       ${P.entregaChip ? P.entregaChip(p) : ""}
       <button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${p.status === "producao" && P.entregaChamaNaRua && P.entregaChamaNaRua(p) ? ICO.moto : ""}${AVANCA[p.status](p)}</button>
       <i class="op-tempo" style="--f:${Math.min(1, m / lim).toFixed(3)}" aria-hidden="true"></i>
+    </article>`;
+  }
+  // cartão da coluna Concluídos: menor, sem botão (clicar abre o pedido, com "Reabrir")
+  function cartaoFim(p, sel) {
+    const k = chave(p), h = p.horas || {}, por = p.por || {}, e = p.endereco, canc = p.status === "cancelado";
+    return `<article class="op-card op-card-fim ${p.status}${sel === k ? " sel" : ""}" data-k="${esc(k)}" tabindex="0" aria-label="Pedido ${esc(p.numero)} de ${esc(p.nome)}, ${canc ? "cancelado" : "concluído"}">
+      <div class="op-card-topo"><b class="op-n num">#${esc(p.numero)}</b><span class="op-fim-tag ${p.status}">${canc ? "Cancelado" : p.tipo === "entrega" ? "Entregue" : "Retirado"}</span><time class="op-ha num">${hm(h[p.status] || p.quando)}</time></div>
+      <div class="op-cli"><b>${esc(p.nome)}</b>${e && e.bairro ? `<span>${esc(e.bairro)}</span>` : ""}</div>
+      <div class="op-card-pe"><span class="op-fraco">${por[p.status] ? "por " + esc(por[p.status]) : ""}</span><b class="num">${brl(p.total)}</b></div>
     </article>`;
   }
   function linhaDoTempo(p) {
@@ -378,7 +388,7 @@
       });
     },
     // concluído ou cancelado sai do quadro: o pedido aberto fecha junto (na lista de concluídos continua aberto)
-    saiu(p, novo) { if (["entregue", "cancelado"].includes(novo) && this.sel === String(chave(p)) && this.vista === "quadro") this.sel = ""; },
+    saiu(p, novo) { if (novo === "cancelado" && this.sel === String(chave(p))) this.sel = ""; },
     corpo(el) {
       const alvo = $("#op-corpo", el); if (!alvo) return;
       const q = this.busca.trim().toLowerCase(), qd = q.replace(/\D/g, "");
@@ -388,18 +398,19 @@
       const fim = E.pedidos.filter(p => ["entregue", "cancelado"].includes(p.status) && diaLocal((p.horas || {})[p.status] || p.quando) === hoje).filter(passa);
       let sel = this.sel && E.pedidos.find(p => String(chave(p)) === this.sel);
       if (!sel) this.sel = "";
-      const de = s => ab.filter(p => p.status === s);
-      if (!de(this.aba).length && ab.length && !this.escolheu) this.aba = (RAIAS.find(r => de(r.k).length) || RAIAS[0]).k;
+      const fimOrd = fim.slice().sort((a, b) => (((a.horas || {})[a.status] || a.quando) < ((b.horas || {})[b.status] || b.quando) ? 1 : -1));
+      const de = s => (s === "entregue" ? fimOrd : ab.filter(p => p.status === s));
+      this.vista = "quadro";
+      if (!de(this.aba).length && ab.length && !this.escolheu) this.aba = (RAIAS.find(r => r.k !== "entregue" && de(r.k).length) || RAIAS[0]).k;
       const rolagens = $$(".op-lista", alvo).map(x => x.scrollTop);
       alvo.innerHTML = `<div class="op-corpo${sel ? " com-detalhe" : ""}">
         <div class="op-quadro-area">
           <div class="op-abas" role="tablist">${RAIAS.map(r => `<button type="button" role="tab" data-aba="${r.k}" class="${r.k === this.aba && this.vista === "quadro" ? "on" : ""}" aria-selected="${r.k === this.aba}"><b class="num">${de(r.k).length}</b>${r.nome}</button>`).join("")}</div>
           ${this.vista === "quadro" ? `<div class="op-quadro">${RAIAS.map(r => `<section class="op-raia ${r.k}${r.k === this.aba ? " on" : ""}" data-raia="${r.k}" aria-label="${r.nome}">
               <header class="op-raia-cab"><i aria-hidden="true"></i><h2>${r.nome}</h2><b class="num">${de(r.k).length}</b><small>${r.dica}</small></header>
-              <div class="op-lista">${de(r.k).length ? de(r.k).map(p => cartao(p, this.sel)).join("") : `<p class="op-vazio">${{ recebido: q || this.filtro !== "todos" ? "Nenhum pedido com esse filtro." : "Nenhum pedido esperando. O pedido novo aparece aqui na hora, com som.", producao: "Nada sendo feito agora.", motoboy: "Nada pronto ou na rua." }[r.k]}</p>`}</div>
+              <div class="op-lista">${de(r.k).length ? de(r.k).map(p => (r.k === "entregue" ? cartaoFim(p, this.sel) : cartao(p, this.sel))).join("") : `<p class="op-vazio">${{ recebido: q || this.filtro !== "todos" ? "Nenhum pedido com esse filtro." : "Nenhum pedido esperando. O pedido novo aparece aqui na hora, com som.", producao: "Nada sendo feito agora.", motoboy: "Nada pronto ou na rua.", entregue: "Nenhum pedido concluído hoje ainda." }[r.k]}</p>`}</div>
             </section>`).join("")}</div>`
           : `<section class="op-fins"><h2 class="h2">Concluídos hoje</h2>${fim.length ? `<div class="op-fim-lista">${fim.map(p => `<button type="button" class="op-fim ${p.status}${this.sel === String(chave(p)) ? " sel" : ""}" data-k="${esc(chave(p))}"><b class="num">#${esc(p.numero)}</b><span>${esc(p.nome)}</span><span class="op-fraco">${esc(resumoItens(p))}</span><span class="num">${p.status === "cancelado" ? "cancelado" : hm((p.horas || {}).entregue || p.quando)}</span><b class="num">${brl(p.total)}</b></button>`).join("")}</div>` : `<p class="op-vazio">Nenhum pedido concluído hoje ainda.</p>`}</section>`}
-          <button type="button" class="op-trocar" data-vista>${this.vista === "quadro" ? `Concluídos hoje <b class="num">${fim.length}</b>` : "← Voltar aos pedidos em andamento"}</button>
         </div>
         ${sel ? detalhe(sel) : ""}
       </div>`;

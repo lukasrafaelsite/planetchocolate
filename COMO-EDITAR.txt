@@ -164,6 +164,8 @@ MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; ban
    - "Chamar o motoboy quando o pedido passar para Prontos e na rua" (ligado de início); quanto tempo a Charlun espera
      para mandar o motoboy é configurado lá na Charlun.
    - "Motoboys a caminho" mostra só os pedidos deste sistema; os do iFood vão direto do iFood para a Charlun.
+   - Meus pedidos tem 4 colunas: Em análise, Em produção, Prontos e na rua, Concluídos (entregues e cancelados de hoje).
+     Dá para arrastar o pedido para a coluna seguinte (inclusive para Concluídos = entregue).
      Desligado, cada pedido de entrega tem o botão "Chamar motoboy". Dá para cancelar o motoboy e chamar de novo.
      (Existe também, só pelo banco, "espera" em minutos no pc_config 'entrega': o pedido fica "Motoboy às HH:MM" e a
      página chama na hora marcada. Fica desligado.)
