@@ -349,8 +349,10 @@
         const mb = t.closest("[data-motoboy]");
         if (mb && P.motoboy) { mb.disabled = true; await P.motoboy(p, mb.dataset.motoboy); await tique(); return this.corpo(el); }
         if (t.closest("[data-cancelar]")) {
-          if (!await confirmar({ titulo: `Cancelar o pedido nº ${p.numero}?`, texto: `O cliente ${p.nome} vai ver o pedido como cancelado em “Acompanhar”.`, sim: "Cancelar pedido", perigo: true })) return;
-          if (await mudar(p, "cancelado")) { aviso(`Pedido nº ${p.numero} cancelado`); this.saiu(p, "cancelado"); }
+          const moto = P.entregaCancelavel && P.entregaCancelavel(p);
+          if (!await confirmar({ titulo: `Cancelar o pedido nº ${p.numero}?`, texto: `O cliente ${p.nome} vai ver o pedido como cancelado em “Acompanhar”.${moto ? " O motoboy chamado na Charlun também é cancelado." : ""}`, sim: "Cancelar pedido", perigo: true })) return;
+          if (moto && !await P.cancelarComMotoboy(p)) return this.corpo(el);
+          if (await mudar(p, "cancelado")) { aviso(`Pedido nº ${p.numero} cancelado${moto ? " (e o motoboy na Charlun)" : ""}`); this.saiu(p, "cancelado"); }
           return this.corpo(el);
         }
         if (card.classList.contains("op-card") || card.classList.contains("op-fim")) { this.sel = this.sel === card.dataset.k ? "" : card.dataset.k; this.corpo(el); }

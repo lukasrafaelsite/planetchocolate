@@ -321,7 +321,9 @@
         if (e.target.closest("[data-imprimir]")) return P.imprimir && P.imprimir(p);
         let novo = bs ? bs.dataset.status : e.target.closest("[data-reabrir]") ? "motoboy" : "";
         if (e.target.closest("[data-cancelar]")) {
-          if (!await confirmar({ titulo: `Cancelar o pedido nº ${n}?`, texto: `O cliente ${p.nome} vai ver o pedido como cancelado em “Acompanhar”, e ele sai da soma de vendas.`, sim: "Cancelar pedido", perigo: true })) return;
+          const moto = P.entregaCancelavel && P.entregaCancelavel(p);
+          if (!await confirmar({ titulo: `Cancelar o pedido nº ${n}?`, texto: `O cliente ${p.nome} vai ver o pedido como cancelado em “Acompanhar”, e ele sai da soma de vendas.${moto ? " O motoboy chamado na Charlun também é cancelado." : ""}`, sim: "Cancelar pedido", perigo: true })) return;
+          if (moto && !await P.cancelarComMotoboy(p)) return;
           novo = "cancelado";
         }
         if (!novo) return;

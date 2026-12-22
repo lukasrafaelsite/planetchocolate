@@ -99,9 +99,17 @@
   };
 
   // chamar ou cancelar (pelo servidor do site)
-  P.motoboy = async (p, acao, extra) => {
+  // o pedido tem motoboy chamado que ainda não entregou (cancelar o pedido cancela ele também, na Charlun)
+  P.entregaCancelavel = p => { const e = ent(p); return !!(e && e.status && !LIVRE.includes(e.status) && !FIM.includes(e.status)); };
+  // cancelar o pedido: cancela antes o motoboy na Charlun; se ela recusar, pergunta se cancela o pedido mesmo assim
+  P.cancelarComMotoboy = async p => {
+    if (!P.entregaCancelavel(p)) return true;
+    if (await P.motoboy(p, "cancelar", null, true)) return true;
+    return confirmar({ titulo: "A Charlun não cancelou o motoboy", texto: "Cancelar o pedido mesmo assim? Aí cancele o motoboy lá na Charlun.", sim: "Cancelar o pedido", perigo: true });
+  };
+  P.motoboy = async (p, acao, extra, semPerguntar) => {
     const agendado = (ent(p) || {}).status === "AGENDADO";
-    if (acao === "cancelar" && !agendado && !await confirmar({ titulo: `Cancelar o motoboy do pedido nº ${p.numero}?`, texto: "Se ele já estiver a caminho, a Charlun pode cobrar a corrida.", sim: "Cancelar motoboy", perigo: true })) return false;
+    if (acao === "cancelar" && !agendado && !semPerguntar && !await confirmar({ titulo: `Cancelar o motoboy do pedido nº ${p.numero}?`, texto: "Se ele já estiver a caminho, a Charlun pode cobrar a corrida.", sim: "Cancelar motoboy", perigo: true })) return false;
     try {
       const r = await B.motoboy(acao, chave(p), extra);
       if (r && r.entrega) p.entrega = r.entrega;
