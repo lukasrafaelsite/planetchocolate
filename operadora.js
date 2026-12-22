@@ -215,7 +215,7 @@
   const tentouAceitar = new Map();
   async function aceitarSozinho() {
     if (!B.aceitarSozinho) return;
-    const vencidos = E.pedidos.filter(p => p.status === "recebido" && agoraBanco() - new Date(p.quando) >= AUTO_MIN * 60000 && caixa(p).estado !== "pix"
+    const vencidos = E.pedidos.filter(p => p.status === "recebido" && agoraBanco() - new Date(p.quando) >= autoMin() * 60000 && caixa(p).estado !== "pix"
       && Date.now() - (tentouAceitar.get(String(chave(p))) || 0) > 60000);
     let algum = [];
     for (const p of vencidos) {
@@ -227,7 +227,7 @@
     // foi para produção: pede o motoboy na Charlun (se a área Motoboy estiver assim)
     if (P.entregaAuto) for (const v of algum) { const p = E.pedidos.find(x => String(chave(x)) === String(chave(v))) || v; try { await P.entregaAuto(p); } catch (e) {} }
     try { await ler(false); } catch (e) {}
-    aviso(algum.length === 1 ? `Pedido nº ${algum[0].numero} foi para produção sozinho (5 min sem aceite)` : `${algum.length} pedidos foram para produção sozinhos (5 min sem aceite)`);
+    aviso(algum.length === 1 ? `Pedido nº ${algum[0].numero} foi para produção sozinho (${autoMin()} min sem aceite)` : `${algum.length} pedidos foram para produção sozinhos (${autoMin()} min sem aceite)`);
     pintarMenu(); const t = P.telas[atual]; if (t && t.atualizar) t.atualizar($("#tela"), true);
     depoisDeLer();
   }
@@ -245,11 +245,11 @@
   // =====================================================================
   const resumoItens = p => (p.itens || []).map(x => `${x.qtd}x ${x.nome}`).join(" · ");
   // Em análise: quanto falta para ir sozinho para produção (5 min desde que chegou; Pix pelo site espera o pagamento)
-  const AUTO_MIN = 5;
+  const autoMin = () => (P.aceiteMin ? P.aceiteMin() : 5);   // área Motoboy (padrão 5)
   // (os 5 minutos contam pelo relógio do banco: agoraBanco, lá em cima)
   const autoTxt = (quandoIso, pix) => {
     if (pix) return "Espera o Pix cair para ir para produção";
-    const falta = AUTO_MIN - (agoraBanco() - new Date(quandoIso).getTime()) / 60000;
+    const falta = autoMin() - (agoraBanco() - new Date(quandoIso).getTime()) / 60000;
     return falta >= 1 ? `Vai para produção sozinho em ${Math.ceil(falta)} min` : falta > 0 ? "Vai para produção sozinho em menos de 1 min" : "Indo para produção…";
   };
   function cartao(p, sel) {
@@ -589,6 +589,24 @@
   });
   window.addEventListener("hashchange", () => { const n = location.hash.slice(1); if (n && n !== atual && !$("#painel").hidden) ir(n); });
   // janela escondida (minimizada ou atrás de outra) o Chrome só deixa ler 1 vez por minuto: ao voltar para ela, lê na hora
+  // versão nova publicada: atualiza a página sozinha (a entrada continua feita). Confere a cada 2 min, só quando ninguém
+  // está mexendo (sem janela aberta, sem arrastar, sem digitar)
+  (function versaoNova() {
+    if (location.protocol === "file:") return;
+    const arqs = ["operadora.js", "painel-entregas.js", "painel-impressora.js", "base.js"];
+    const marca = () => Promise.all(arqs.map(a => fetch(a, { method: "HEAD", cache: "no-store" }).then(r => (r.ok ? r.headers.get("etag") || r.headers.get("last-modified") || "" : "")).catch(() => ""))).then(l => l.join("|"));
+    let inicial = null;
+    marca().then(m => { inicial = m; });
+    setInterval(async () => {
+      if (!inicial || inicial.split("|").some(x => !x)) { inicial = await marca(); return; }
+      const agora = await marca();
+      if (!agora || agora.split("|").some(x => !x) || agora === inicial) return;
+      const ocupado = document.querySelector(".janela, .veu") || (P.telas.pedidos && P.telas.pedidos.arrastando) || (document.activeElement && document.activeElement.matches("input, textarea, select"));
+      if (ocupado) return;
+      aviso("Versão nova do sistema: atualizando…");
+      setTimeout(() => location.reload(), 1200);
+    }, 120000);
+  })();
   // aplicativo da loja: o relógio dele chama a leitura (o Windows não consegue segurar) e o botão da barra leva à Impressora
   window.__planetTique = () => { if (!$("#painel").hidden && relogio && !lendo) tique(); };
   if (window.PLANET_APP) {

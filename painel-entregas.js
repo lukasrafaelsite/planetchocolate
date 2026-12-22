@@ -29,6 +29,8 @@
   }
   (P.depoisDeLer = P.depoisDeLer || []).push(() => { lerCfg().catch(() => {}); });
   const ligado = () => !!(cfg && cfg.ligado);
+  // minutos em "Em análise" até ir sozinho para produção (área Motoboy; padrão 5)
+  P.aceiteMin = () => Math.min(60, Math.max(1, +((cfg && cfg.aceite_min) || 5)));
 
   // ---------- o andamento da entrega ----------
   const PASSO = {
@@ -232,6 +234,8 @@
           </div>
           <p class="nota">O pedido do site não pede CEP: a entrega vai com o CEP da loja e a cidade dela.</p>
           <label class="liga imp-auto"><input type="checkbox" data-ent-auto ${c.auto ? "checked" : ""} ${d}><i></i><span>Pedir o motoboy sozinho quando o pedido for para “Em produção”<small>Aceito na mão ou sozinho depois de 5 min, o pedido de entrega vai na hora para a Charlun (quanto tempo ela espera para mandar o motoboy é configurado lá). Quando o motoboy pega, o pedido passa sozinho para “Prontos e na rua”; quando entrega, para “Concluídos”. Desligado, o motoboy é chamado pelo botão “Chamar motoboy” do pedido.</small></span></label>
+          <label class="cp ent-espera"><span>Em análise: vai sozinho para produção depois de</span><select data-ent-aceite ${d}>${[1, 2, 3, 5, 10, 15].map(v => `<option value="${v}"${(+c.aceite_min || 5) === v ? " selected" : ""}>${v} ${v === 1 ? "minuto" : "minutos"}</option>`).join("")}</select>
+            <small>Sem ninguém aceitar nesse tempo, o pedido vai para Em produção (e, se for de entrega, o motoboy é pedido na Charlun).</small></label>
           ${dono ? `<div class="imp-cartao-pe"><button type="button" class="bt cara" data-ent-salvar="coleta">Salvar endereço</button></div>` : ""}
         </section>
       </div>`;
@@ -272,6 +276,7 @@
       };
       el.onchange = e => {
         if (e.target.matches("[data-ent-auto]") && dono) salvar({ auto: e.target.checked }, e.target.checked ? "O motoboy é chamado sozinho ao aceitar" : "O motoboy é chamado pelo botão");
+        if (e.target.matches("[data-ent-aceite]") && dono) { const v = +e.target.value; salvar({ aceite_min: v }, `Em análise vai sozinho para produção depois de ${v} ${v === 1 ? "minuto" : "minutos"}`); }
       };
     },
   };

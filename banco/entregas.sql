@@ -57,6 +57,7 @@ begin
     end if;
     if mudanca ? 'auto' then c := c || jsonb_build_object('auto', coalesce((mudanca->>'auto')::boolean, false)); end if;
     if mudanca ? 'espera' then c := c || jsonb_build_object('espera', least(90, greatest(0, coalesce((mudanca->>'espera')::int, 0)))); end if;
+    if mudanca ? 'aceite_min' then c := c || jsonb_build_object('aceite_min', least(60, greatest(1, coalesce((mudanca->>'aceite_min')::int, 5)))); end if;
     if coalesce(mudanca->>'base_url', '') like 'https://%' then c := c || jsonb_build_object('base_url', rtrim(left(mudanca->>'base_url', 200), '/')); end if;
     if mudanca ? 'client_id' then
       if trim(coalesce(mudanca->>'client_id', '')) = '' then
@@ -135,22 +136,23 @@ begin
   return jsonb_build_object('email', eu.email, 'papel', eu.papel, 'nome', coalesce(nullif(trim(eu.nome), ''), eu.email));
 end $$;
 
--- ---------- Em análise há 5 minutos sem ninguém aceitar: passa sozinho para Em produção ----------
+-- ---------- Em análise há X minutos sem ninguém aceitar (pc_config entrega.aceite_min, padrão 5): passa sozinho para Em produção ----------
 -- Quem chama é a página das operadoras (ou o aplicativo da loja), a cada leitura; o tempo é conferido pelo relógio do banco.
 -- Pedido esperando o Pix pelo site não passa (o cliente ainda pode desistir).
 create or replace function public.pc_aceitar_sozinho(pedido bigint) returns boolean
 language plpgsql security definer set search_path = public as $$
 declare d jsonb; st text; q timestamptz; h jsonb;
+        lim int := least(60, greatest(1, coalesce((select (valor->>'aceite_min')::int from pc_config where chave = 'entrega'), 5)));
 begin
   perform pc_exigir_operacao();
   select dados, status, quando into d, st, q from pc_pedidos where id = pedido for update;
-  if d is null or st <> 'recebido' or q > now() - interval '5 minutes' then return false; end if;
+  if d is null or st <> 'recebido' or q > now() - make_interval(mins => lim) then return false; end if;
   if d->'fin'->>'espera' = 'pix' and coalesce(d->'fin'->>'recebido', '') = '' then return false; end if;
   h := coalesce(d->'horas', '{}'::jsonb);
   h := h || jsonb_build_object('recebido', coalesce(h->>'recebido', pc_iso(q)), 'producao', pc_iso(now()));
   update pc_pedidos
      set status = 'producao',
-         dados = d || jsonb_build_object('horas', h, 'por', (case when jsonb_typeof(d->'por') = 'object' then d->'por' else '{}'::jsonb end) || jsonb_build_object('producao', 'Sozinho (5 min)')),
+         dados = d || jsonb_build_object('horas', h, 'por', (case when jsonb_typeof(d->'por') = 'object' then d->'por' else '{}'::jsonb end) || jsonb_build_object('producao', 'Sozinho (' || lim || ' min)')),
          atualizado = now()
    where id = pedido;
   return true;
