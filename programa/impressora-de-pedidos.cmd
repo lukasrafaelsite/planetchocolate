@@ -1,6 +1,7 @@
 <# :
 @echo off
 set "PC_IMP_ARQ=%~f0"
+set "PC_IMP_INICIO=%~1"
 title Impressora de pedidos - Planet Chocolate
 powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText($env:PC_IMP_ARQ))"
 exit /b
@@ -403,23 +404,46 @@ function Configurar {
   $script:conf['vias'] = PerguntaNum 'Vias por pedido: 1 ou 2 (Enter = 1)' 1 1 2
   $m = Pergunta 'Comandos: 1 = ESC/POS (padrao), 2 = ESC/BEMA (so se o teste sair com simbolos estranhos) (Enter = 1)' '1'
   $script:conf['modo'] = $(if ($m -eq '2') { 'bema' } else { 'escpos' })
+  PerguntarAbrir
   SalvarConf
-  # copia o programa para uma pasta fixa e abre sozinho quando o Windows ligar
-  if (-not $AUTO -and $env:PC_IMP_ARQ) {
-    $fixo = Join-Path $PASTA 'impressora-de-pedidos.cmd'
-    try {
-      if ($env:PC_IMP_ARQ -ne $fixo) { Copy-Item -LiteralPath $env:PC_IMP_ARQ -Destination $fixo -Force }
-      $ws = New-Object -ComObject WScript.Shell
-      $a = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Impressora de pedidos.lnk')); $a.TargetPath = $fixo; $a.WindowStyle = 7; $a.Save()
-      $d = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Impressora de pedidos.lnk')); $d.TargetPath = $fixo; $d.Save()
-      Write-Host 'Pronto: o programa abre sozinho quando o computador ligar, e tem um atalho na Area de Trabalho.' -ForegroundColor Green
-    } catch { Write-Host ('Nao deu para criar o atalho de inicio: ' + $_.Exception.Message) -ForegroundColor Yellow }
-  }
+  Instalar
   Write-Host ''
   Write-Host '4) Teste' -ForegroundColor Cyan
   try { ImprimirPedido (Exemplo) $true; Write-Host 'Teste enviado. Confira: saiu so o cupom e cortou no fim? A regua mostra quantas letras cabem.' -ForegroundColor Green }
   catch { Write-Host ('O teste nao saiu: ' + $_.Exception.Message) -ForegroundColor Red }
   Write-Host ''
+}
+
+# abrir a pagina dos pedidos quando o computador ligar
+function PerguntarAbrir {
+  $r = Pergunta 'Abrir a pagina dos pedidos quando o computador ligar? S ou N (Enter = S)' 'S'
+  $script:conf['abrir'] = -not ($r -match '^[nN]')
+}
+# copia o programa para uma pasta fixa; ele abre sozinho quando o Windows liga (e tem atalho na Area de Trabalho)
+function Instalar {
+  if ($AUTO -or -not $env:PC_IMP_ARQ) { return }
+  $fixo = Join-Path $PASTA 'impressora-de-pedidos.cmd'
+  try {
+    if ($env:PC_IMP_ARQ -ne $fixo) { Copy-Item -LiteralPath $env:PC_IMP_ARQ -Destination $fixo -Force }
+    $ws = New-Object -ComObject WScript.Shell
+    $a = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Impressora de pedidos.lnk')); $a.TargetPath = $fixo; $a.Arguments = '/inicio'; $a.WindowStyle = 7; $a.Save()
+    $d = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Impressora de pedidos.lnk')); $d.TargetPath = $fixo; $d.Save()
+    Write-Host 'Pronto: o programa abre sozinho quando o computador ligar, e tem um atalho na Area de Trabalho.' -ForegroundColor Green
+  } catch { Write-Host ('Nao deu para criar o atalho de inicio: ' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# abre a pagina dos pedidos numa janela propria do Chrome (ou Edge), com o login que ja estiver salvo nele
+function AbrirPagina {
+  $url = 'https://planetchocolate.vercel.app/operadora#pedidos'; if ($env:PC_IMP_PAGINA) { $url = $env:PC_IMP_PAGINA }
+  if ($env:PC_IMP_SO_MOSTRAR) { Anota ('ABRIRIA ' + $url); return }
+  try {
+    $lugares = @()
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) { if ($base) { $lugares += (Join-Path $base 'Google\Chrome\Application\chrome.exe') } }
+    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) { if ($base) { $lugares += (Join-Path $base 'Microsoft\Edge\Application\msedge.exe') } }
+    $nav = $lugares | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($nav) { Start-Process -FilePath $nav -ArgumentList ('--app=' + $url) } else { Start-Process $url }
+    Anota 'Abriu a pagina dos pedidos.'
+  }
+  catch { Anota ('Nao deu para abrir a pagina dos pedidos: ' + $_.Exception.Message) 'Yellow' }
 }
 
 # ---------- partida ----------
@@ -431,6 +455,14 @@ if ($temConf -and -not $AUTO) {
   try { while ((Get-Date) -lt $fim) { if ([Console]::KeyAvailable) { $k = [Console]::ReadKey($true); if ($k.Key -eq 'C') { $quer = $true; break } }; Start-Sleep -Milliseconds 150 } } catch {}
 }
 if (-not $temConf -or $quer) { Configurar }
+elseif (-not $AUTO) {
+  # versao nova aberta pela primeira vez: faz a pergunta nova e atualiza a copia e os atalhos
+  if ($null -eq $script:conf['abrir']) { PerguntarAbrir; SalvarConf }
+  if ($env:PC_IMP_ARQ -ne (Join-Path $PASTA 'impressora-de-pedidos.cmd')) { Instalar }
+}
+if ($AUTO -and $null -eq $script:conf['abrir']) { $script:conf['abrir'] = $true }
+# computador acabou de ligar (atalho de inicio): abre tambem a pagina dos pedidos
+if ($env:PC_IMP_INICIO -eq '/inicio' -and $script:conf['abrir']) { AbrirPagina }
 $script:primeira = -not (LerFeitos)
 $script:inicio = [DateTimeOffset]::UtcNow
 $script:desde = $null; $script:loja = $null; $script:pix = @{}; $script:falhas = @{}

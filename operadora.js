@@ -137,6 +137,13 @@
     const esg = (E.cardapio || []).reduce((s, c) => s + (c.produtos || []).filter(p => p.pausado).length, 0);
     const conta = { pedidos: analise, cozinha: fazendo, esgotados: esg };
     const botoes = ORDEM.filter(n => P.telas[n]).map(n => `<button data-ir="${n}" class="${n === atual ? "on" : ""}"${n === atual ? ' aria-current="page"' : ""}>${P.telas[n].icone}<span>${P.telas[n].rotulo}</span>${conta[n] ? `<b class="conta${n === "pedidos" ? " pulsa" : n === "esgotados" ? " cinza" : " calma"}">${conta[n]}</b>` : ""}</button>`).join("");
+    // botão do programa da loja: mostra quando ele está ligado (o estado vem do painel-impressora.js)
+    const lp = $("#lado-programa");
+    if (lp && P.impProgramaLigado) {
+      const on = P.impProgramaLigado(); lp.classList.toggle("ligado", on);
+      $("b", lp).textContent = on ? "Programa ligado" : "Baixar programa da loja";
+      $("small", lp).textContent = on ? "Imprimindo sozinho. Clique para baixar em outro computador." : "Imprime sozinho e abre os pedidos quando o computador ligar";
+    }
     const baixo = $("#nav-baixo");
     $("#nav-lado").innerHTML = botoes; baixo.innerHTML = botoes;
     document.title = (analise ? `(${analise}) ` : "") + (P.telas[atual] ? P.telas[atual].rotulo : "Pedidos") + " — " + ((E.loja || {}).nome || "Pedidos");

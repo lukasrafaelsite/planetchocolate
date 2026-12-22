@@ -39,7 +39,7 @@
   // ligado = deu sinal nos últimos 90 s (pela hora do banco, não a deste aparelho)
   let programa = null, programaLido = 0;
   const programaLigado = () => !!(programa && programa.visto && new Date(programa.agora || Date.now()) - new Date(programa.visto) < 90000);
-  P.impConf = conf; P.impAtiva = () => ativa() || programaLigado();
+  P.impConf = conf; P.impAtiva = () => ativa() || programaLigado(); P.impProgramaLigado = () => programaLigado();
 
   // ---------- o atalho chega com o cadastro no endereço ----------
   const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -308,10 +308,10 @@
           <p>Manda cada pedido direto para a impressora: sai só a parte impressa e o papel é cortado no fim. Não precisa configurar o Chrome.</p></div></div>
         ${programaEstadoHtml()}
         <ol class="imp-prog-passos">
-          <li><b>Baixe o programa</b> no computador ligado na impressora.<a class="bt cara mini" href="programa/impressora-de-pedidos.cmd" download="Impressora de pedidos.cmd">${ICO.baixar}Baixar o programa</a></li>
+          <li><b>Baixe o programa</b> no computador ligado na impressora.<a class="bt cara mini" href="programa/impressora-de-pedidos.cmd" download="Programa da loja - Planet Chocolate.cmd">${ICO.baixar}Baixar o programa</a></li>
           <li><b>Abra o arquivo</b> com dois cliques. Se o Windows avisar, clique em “Mais informações” e depois em “Executar assim mesmo”.</li>
           <li><b>Responda as perguntas</b>: e-mail e senha de operadora, o número da impressora (Enter = a padrão), a bobina e as vias. Sai um cupom de teste com uma régua.</li>
-          <li><b>Deixe a janela aberta</b> (pode minimizar). Ele abre sozinho quando o computador ligar.</li>
+          <li><b>Deixe a janela aberta</b> (pode minimizar). Quando o computador ligar, ele abre sozinho e abre também a página dos pedidos.</li>
         </ol>
         <p class="imp-prog-nota">Com o programa ligado, o botão Imprimir do painel e da página das operadoras manda o pedido para ele, e o navegador não imprime sozinho (para não sair duas vezes).</p>
       </section>`;

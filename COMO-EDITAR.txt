@@ -150,7 +150,10 @@ RELATÓRIOS (painel > Relatórios)
    "Baixar em PDF" abre a impressão do navegador só com a folha do relatório: escolha "Salvar como PDF".
    O cabeçalho usa o logo do topo, o nome, o endereço, o WhatsApp e o CNPJ que estão em Loja.
 
-PROGRAMA DE IMPRESSÃO (o jeito recomendado; programa/impressora-de-pedidos.cmd, baixado na área Impressora)
+PROGRAMA DA LOJA / DE IMPRESSÃO (o jeito recomendado; programa/impressora-de-pedidos.cmd, baixado na área Impressora
+   ou no botão "Baixar programa da loja" da página das operadoras)
+   Quando o computador liga, ele abre sozinho (atalho na pasta Inicializar do Windows) e abre também a página dos pedidos
+   (/operadora) numa janela do Chrome ou Edge, se na instalação a resposta foi S. O botão mostra "Programa ligado" quando ele está funcionando.
    Roda no computador ligado na impressora e manda cada pedido direto para ela (comandos ESC/POS):
    sai só a parte impressa e o papel é cortado no fim. Não depende do Chrome nem do tamanho de papel do Windows.
    - Na primeira vez pergunta: e-mail e senha da equipe (operadora ou dono), o número da impressora (Enter = a padrão),
