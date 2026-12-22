@@ -284,3 +284,7 @@
 .op-moto-hist li span{flex:none;width:40px;font-weight:700;color:var(--cacau)}
 .op-link{padding:0;font-weight:800;color:var(--cacau);text-decoration:underline;text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){.op-moto-st.espera i{animation:none}}
+.op-moto-eta{margin-top:4px;font-size:15px;font-weight:800;color:var(--cacau)}
+.op-moto-mapa{display:block;width:100%;height:170px;margin:10px 0 4px;border:0;border-radius:14px;background:var(--sup2)}
+.op-moto-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.op-moto-acoes .bt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

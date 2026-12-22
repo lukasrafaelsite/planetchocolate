@@ -26,24 +26,43 @@
 
   // ---------- o andamento da entrega ----------
   const PASSO = {
-    PEDINDO: ["Chamando o motoboy…", "espera"], PENDING: ["Procurando motoboy", "espera"], ACCEPTED: ["Motoboy aceitou", "ok"],
+    AGENDADO: ["Motoboy agendado", "espera"], PEDINDO: ["Chamando o motoboy…", "espera"], PENDING: ["Procurando motoboy", "espera"], ACCEPTED: ["Motoboy aceitou", "ok"],
     PICKUP_ONGOING: ["Motoboy a caminho da loja", "ok"], ARRIVED_AT_MERCHANT: ["Motoboy chegou na loja", "ok"], ORDER_PICKED: ["Motoboy pegou o pedido", "ok"],
     DELIVERY_ONGOING: ["A caminho do cliente", "ok"], ARRIVED_AT_CUSTOMER: ["Chegou no cliente", "ok"], ORDER_DELIVERED: ["Entregue pelo motoboy", "fim"],
     DELIVERY_FINISHED: ["Entrega finalizada", "fim"], RETURNING_TO_MERCHANT: ["Voltando para a loja", "alerta"], RETURNED_TO_MERCHANT: ["Voltou para a loja", "alerta"],
     REJECTED: ["A Charlun recusou", "erro"], CANCELLED: ["Motoboy cancelado", "erro"], ERRO: ["Não deu para chamar", "erro"],
   };
   const LIVRE = ["REJECTED", "CANCELLED", "ERRO"];                  // dá para chamar de novo
-  const CANCELA = ["PEDINDO", "PENDING", "ACCEPTED", "PICKUP_ONGOING", "ARRIVED_AT_MERCHANT"];
+  const CANCELA = ["AGENDADO", "PEDINDO", "PENDING", "ACCEPTED", "PICKUP_ONGOING", "ARRIVED_AT_MERCHANT"];
   const ent = p => (p && p.entrega && typeof p.entrega === "object" ? p.entrega : null);
   const ativa = p => { const e = ent(p); return !!(e && e.status && !LIVRE.includes(e.status)); };
-  const passo = e => PASSO[e.status] || [e.status, "ok"];
+  const passo = e => (e.status === "AGENDADO" && e.chamar_em ? [`Motoboy às ${hm(e.chamar_em)}`, "espera"] : PASSO[e.status] || [e.status, "ok"]);
+  const faltaChamar = e => Math.max(0, Math.ceil((new Date(e.chamar_em).getTime() - Date.now()) / 60000));
   const telLink = t => String(t || "").replace(/\D/g, "");
+  const FIM = ["ORDER_DELIVERED", "DELIVERY_FINISHED"];
+  const emAndamento = p => { const e = ent(p); return !!(e && e.status && !LIVRE.includes(e.status) && !FIM.includes(e.status) && p.status !== "cancelado" && p.status !== "entregue"); };
+  P.entregasAtivas = () => (P.E.pedidos || []).filter(emAndamento).sort((a, b) => (a.quando < b.quando ? -1 : 1));
+  // quanto falta para o motoboy chegar (na loja, enquanto vem buscar; no cliente, depois que pegou)
+  function chegada(e) {
+    const eta = e.eta || {}, vindo = ["ACCEPTED", "PICKUP_ONGOING"].includes(e.status), indo = ["ORDER_PICKED", "DELIVERY_ONGOING"].includes(e.status);
+    if (!vindo && !indo) return null;
+    const dt = vindo ? eta.pickupEtaDatetime : eta.deliveryEtaDatetime, mins = vindo ? eta.pickupEtaInMinutes : eta.deliveryEtaInMinutes;
+    const alvo = dt ? new Date(dt).getTime() : mins != null && e.ultimo_aviso ? new Date(e.ultimo_aviso).getTime() + mins * 60000 : NaN;
+    if (!isFinite(alvo)) return null;
+    return { min: Math.max(0, Math.round((alvo - Date.now()) / 60000)), onde: vindo ? "na loja" : "no cliente" };
+  }
+  const chegadaTxt = c => (c.min <= 1 ? `chegando ${c.onde}` : `chega ${c.onde} em ${c.min} min`);
+  // trilha da entrega
+  const TRILHA = [["Agendado", ["AGENDADO"]], ["Procurando", ["PEDINDO", "PENDING"]], ["Aceitou", ["ACCEPTED"]], ["Vindo buscar", ["PICKUP_ONGOING"]], ["Na loja", ["ARRIVED_AT_MERCHANT"]],
+    ["Levando", ["ORDER_PICKED", "DELIVERY_ONGOING", "ARRIVED_AT_CUSTOMER", "RETURNING_TO_MERCHANT"]], ["Entregue", FIM]];
+  const mapa = (pos, cls) => pos ? `<iframe class="${cls}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Onde está o motoboy" src="https://maps.google.com/maps?q=${encodeURIComponent(pos.lat + "," + pos.lng)}&z=15&output=embed"></iframe>` : "";
 
   // etiqueta no cartão do pedido
   P.entregaChip = p => {
     const e = ent(p); if (!e || !e.status || p.tipo !== "entrega") return "";
-    const [t, c] = passo(e);
-    return `<span class="op-moto ${c}" title="Motoboy · Charlun">${ICO_MOTO}<span>${esc(t)}</span></span>`;
+    const [t, c] = passo(e), ch = chegada(e);
+    const txt = ch ? (ch.onde === "na loja" ? (ch.min <= 1 ? "Motoboy chegando" : `Motoboy chega em ${ch.min} min`) : (ch.min <= 1 ? "Chegando no cliente" : `No cliente em ${ch.min} min`)) : t;
+    return `<span class="op-moto ${c}" title="Motoboy · Charlun">${ICO_MOTO}<span>${esc(txt)}</span></span>`;
   };
 
   // bloco "Motoboy" do pedido aberto
@@ -62,20 +81,27 @@
     const [t, c] = passo(e), m = e.motoboy || {}, evs = (e.eventos || []).slice(-5).reverse();
     return `<section class="op-sec op-moto-sec"><h3>Motoboy · Charlun</h3>
       <p class="op-moto-st ${c}"><i></i><b>${esc(t)}</b>${e.atualizado ? `<span class="num">${hm(e.atualizado)}</span>` : ""}</p>
+      ${chegada(e) ? `<p class="op-moto-eta">${esc(chegadaTxt(chegada(e)))}</p>` : ""}
+      ${emAndamento(p) ? mapa(e.posicao, "op-moto-mapa") : ""}
       ${m.nome ? `<div class="op-moto-quem">${m.foto ? `<img src="${esc(m.foto)}" alt="" loading="lazy">` : `<span class="op-moto-av">${ICO_MOTO}</span>`}<div><b>${esc(m.nome)}</b>${m.telefone ? `<a href="tel:${esc(telLink(m.telefone))}" class="num">${esc(m.telefone)}</a>` : ""}</div></div>` : ""}
       ${e.rastreio ? `<a class="op-mapa" href="${esc(e.rastreio)}" target="_blank" rel="noopener">Acompanhar o motoboy no mapa</a>` : ""}
       ${evs.length ? `<ol class="op-moto-hist">${evs.map(x => `<li><span class="num">${x.em ? hm(x.em) : ""}</span>${esc(x.texto || x.tipo)}${x.obs ? ` · ${esc(x.obs)}` : ""}</li>`).join("")}</ol>` : ""}
-      ${CANCELA.includes(e.status) ? `<button type="button" class="bt fantasma mini" data-motoboy="cancelar">Cancelar motoboy</button>` : ""}
+      ${e.status === "AGENDADO" ? `<p class="op-moto-eta">Vai ser chamado ${faltaChamar(e) <= 1 ? "agora" : `em ${faltaChamar(e)} min`}, às ${hm(e.chamar_em)}</p>
+        <div class="op-moto-acoes"><button type="button" class="bt choc mini" data-motoboy="chamar">${ICO_MOTO}Chamar agora</button><button type="button" class="bt fantasma mini" data-motoboy="cancelar">Não chamar</button></div>`
+        : CANCELA.includes(e.status) ? `<button type="button" class="bt fantasma mini" data-motoboy="cancelar">Cancelar motoboy</button>` : ""}
     </section>`;
   };
 
   // chamar ou cancelar (pelo servidor do site)
-  P.motoboy = async (p, acao) => {
-    if (acao === "cancelar" && !await confirmar({ titulo: `Cancelar o motoboy do pedido nº ${p.numero}?`, texto: "Se ele já estiver a caminho, a Charlun pode cobrar a corrida.", sim: "Cancelar motoboy", perigo: true })) return false;
+  P.motoboy = async (p, acao, extra) => {
+    const agendado = (ent(p) || {}).status === "AGENDADO";
+    if (acao === "cancelar" && !agendado && !await confirmar({ titulo: `Cancelar o motoboy do pedido nº ${p.numero}?`, texto: "Se ele já estiver a caminho, a Charlun pode cobrar a corrida.", sim: "Cancelar motoboy", perigo: true })) return false;
     try {
-      const r = await B.motoboy(acao, chave(p));
+      const r = await B.motoboy(acao, chave(p), extra);
       if (r && r.entrega) p.entrega = r.entrega;
-      aviso(acao === "chamar" ? `Motoboy chamado para o pedido nº ${p.numero}` : `Motoboy do pedido nº ${p.numero} cancelado`);
+      aviso(acao === "chamar" ? `Motoboy chamado para o pedido nº ${p.numero}`
+        : acao === "agendar" ? `Pedido nº ${p.numero}: o motoboy vai ser chamado às ${hm(r.entrega.chamar_em)}`
+        : agendado ? `Pedido nº ${p.numero}: o motoboy não vai ser chamado` : `Motoboy do pedido nº ${p.numero} cancelado`);
       return true;
     } catch (e) {
       if (e.dados && e.dados.entrega) p.entrega = e.dados.entrega;
@@ -87,8 +113,21 @@
   P.entregaAuto = async p => {
     try { await lerCfg(); } catch (e) { return; }
     if (!ligado() || !cfg.auto || p.tipo !== "entrega" || ativa(p)) return;
-    return P.motoboy(p, "chamar");
+    return +cfg.espera > 0 ? P.motoboy(p, "agendar", { minutos: +cfg.espera }) : P.motoboy(p, "chamar");
   };
+  // chegou a hora de um motoboy agendado: chama (a página das operadoras e o aplicativo ficam abertos o dia todo;
+  // se duas telas chamarem juntas, o servidor só deixa passar a primeira)
+  const disparando = new Set();
+  (P.depoisDeLer = P.depoisDeLer || []).push(() => {
+    if (B.modo !== "banco" || !ligado()) return;
+    (P.E.pedidos || []).forEach(p => {
+      const e = ent(p), k = String(chave(p));
+      if (!e || e.status !== "AGENDADO" || !e.chamar_em || new Date(e.chamar_em) > Date.now() || ["cancelado", "entregue"].includes(p.status) || disparando.has(k)) return;
+      disparando.add(k);
+      B.motoboy("chamar", chave(p)).then(r => { if (r && r.entrega) p.entrega = r.entrega; aviso(`Motoboy chamado para o pedido nº ${p.numero}`); })
+        .catch(() => {}).finally(() => setTimeout(() => disparando.delete(k), 60000));
+    });
+  });
 
   // =====================================================================
   // ÁREA "MOTOBOY"
@@ -104,13 +143,41 @@
       lerCfg(true).then(c => { if ($("#ent-tela", el)) this.desenhar(el, c); })
         .catch(() => { const t = $("#ent-tela", el); if (t) t.innerHTML = `<p class="nota">Não deu para ler a configuração. ${B.modo === "banco" ? "Falta rodar o banco/entregas.sql no Supabase, ou a internet caiu." : ""}</p>`; });
     },
-    atualizar() {},
+    // a cada leitura: só a lista dos motoboys (os campos de cima não são redesenhados)
+    atualizar(el) { if ($("#ent-vivo", el)) this.vivo(el); },
+    vivo(el) {
+      const alvo = $("#ent-vivo", el); if (!alvo) return;
+      const lista = P.entregasAtivas();
+      // o mapa só é refeito quando muda algo (posição, passo): o tempo que falta é trocado no lugar
+      const sig = lista.map(p => { const e = ent(p); return [chave(p), e.status, e.atualizado, e.posicao ? e.posicao.lat + "," + e.posicao.lng : ""].join(":"); }).join("|");
+      if (sig === this.vivoSig) { $$("[data-eta]", alvo).forEach(x => { const p = lista.find(y => String(chave(y)) === x.dataset.eta), e = p && ent(p), c = e && chegada(e); x.textContent = e && e.status === "AGENDADO" ? `Chamada às ${hm(e.chamar_em)}` : c ? chegadaTxt(c) : ""; }); return; }
+      this.vivoSig = sig;
+      alvo.innerHTML = `<div class="ent-vivo-cab"><div><span class="olho">Agora</span><h2 class="h2">Motoboys a caminho</h2></div><span class="ent-vivo-n num">${lista.length}</span></div>
+        ${lista.length ? `<div class="ent-vivo-lista">${lista.map(p => {
+          const e = ent(p), [t, c] = passo(e), m = e.motoboy || {}, ch = chegada(e);
+          // "Agendado" só aparece quando o motoboy foi marcado para depois
+          const trilha = TRILHA.filter(([n]) => n !== "Agendado" || e.status === "AGENDADO" || (e.eventos || []).some(x => x.tipo === "AGENDADO")), i = trilha.findIndex(([, ks]) => ks.includes(e.status));
+          return `<article class="ent-vivo-card ${c}">
+            <header><b class="num">#${esc(p.numero)}</b><span class="ent-vivo-cli">${esc(p.nome || "")}${p.endereco && p.endereco.bairro ? ` · ${esc(p.endereco.bairro)}` : ""}</span><span class="ent-vivo-st ${c}">${esc(t)}</span></header>
+            <ol class="ent-trilha">${trilha.map(([n], k) => `<li class="${k < i ? "feito" : k === i ? "agora" : ""}">${n}</li>`).join("")}</ol>
+            <div class="ent-vivo-corpo">
+              <div class="ent-vivo-moto">
+                ${m.nome ? `<div class="op-moto-quem">${m.foto ? `<img src="${esc(m.foto)}" alt="" loading="lazy">` : `<span class="op-moto-av">${ICO_MOTO}</span>`}<div><b>${esc(m.nome)}</b>${m.telefone ? `<a href="tel:${esc(telLink(m.telefone))}" class="num">${esc(m.telefone)}</a>` : ""}</div></div>` : `<p class="nota">${e.status === "AGENDADO" ? "O pedido ainda está sendo feito. O motoboy é chamado sozinho na hora marcada." : "A Charlun ainda está procurando um motoboy."}</p>`}
+                <p class="ent-eta num" data-eta="${esc(chave(p))}">${e.status === "AGENDADO" ? `Chamada às ${hm(e.chamar_em)}` : ch ? esc(chegadaTxt(ch)) : ""}</p>
+                <p class="nota">Atualizado às ${e.atualizado ? hm(e.atualizado) : "—"}${e.rastreio ? ` · <a href="${esc(e.rastreio)}" target="_blank" rel="noopener">acompanhar no mapa da Charlun</a>` : ""}</p>
+              </div>
+              ${e.posicao ? mapa(e.posicao, "ent-mapa") : `<div class="ent-mapa vazio"><span>${ICO_MOTO}</span><small>O mapa aparece quando a Charlun mandar onde o motoboy está.</small></div>`}
+            </div>
+          </article>`; }).join("")}</div>`
+          : `<p class="nota ent-vivo-vazio">Nenhum motoboy chamado agora. Quando um pedido de entrega for aceito, ele aparece aqui com o motoboy, quanto falta para chegar e onde ele está.</p>`}`;
+    },
     desenhar(el, c) {
       const co = c.coleta || {}, dono = !!c.pode_mudar, d = dono ? "" : "disabled";
       const estado = c.ligado
-        ? `<div class="imp-prog-st ok" id="ent-estado"><i></i><span><b>Ligado</b>Client ID terminado em ${esc(c.client_id_fim || "")}. ${c.auto ? "O motoboy é chamado sozinho quando um pedido de entrega é aceito." : "O motoboy é chamado pelo botão de cada pedido."}</span></div>`
+        ? `<div class="imp-prog-st ok" id="ent-estado"><i></i><span><b>Ligado</b>Client ID terminado em ${esc(c.client_id_fim || "")}. ${c.auto ? (+c.espera > 0 ? `O motoboy é chamado sozinho ${+c.espera} min depois que um pedido de entrega é aceito.` : "O motoboy é chamado sozinho na hora que um pedido de entrega é aceito.") : "O motoboy é chamado pelo botão de cada pedido."}</span></div>`
         : `<div class="imp-prog-st parou" id="ent-estado"><i></i><span><b>Falta ligar</b>Mande os dados abaixo para a Charlun e cole aqui o Client ID e o Client Secret que ela devolver.</span></div>`;
-      $("#ent-tela", el).innerHTML = `${faixaDemo()}<div class="ent-grade">
+      this.vivoSig = "";
+      $("#ent-tela", el).innerHTML = `${faixaDemo()}<section class="ent-vivo" id="ent-vivo" aria-live="polite"></section><div class="ent-grade">
         <section class="imp-prog ent-topo">
           <div class="imp-prog-topo"><span class="imp-selo">${ICO_MOTO}</span>
             <div><span class="olho">Charlun · Open Delivery</span><h2 class="h2">Motoboy sem digitar</h2>
@@ -146,11 +213,12 @@
             ${campo("CEP", "cep", co.cep, `inputmode="numeric" placeholder="00000-000" ${d}`)}
           </div>
           <p class="nota">O pedido do site não pede CEP: a entrega vai com o CEP da loja e a cidade dela.</p>
-          <label class="liga imp-auto"><input type="checkbox" data-ent-auto ${c.auto ? "checked" : ""} ${d}><i></i><span>Chamar o motoboy sozinho quando aceitar um pedido de entrega<small>Desligado, o motoboy é chamado pelo botão “Chamar motoboy” de cada pedido.</small></span></label>
+          <label class="liga imp-auto"><input type="checkbox" data-ent-auto ${c.auto ? "checked" : ""} ${d}><i></i><span>Chamar o motoboy sozinho quando aceitar um pedido de entrega<small>Vai para a Charlun na hora que o pedido é aceito; quanto tempo ela espera para mandar o motoboy é configurado lá na Charlun. Desligado, o motoboy é chamado pelo botão “Chamar motoboy” de cada pedido.</small></span></label>
           ${dono ? `<div class="imp-cartao-pe"><button type="button" class="bt cara" data-ent-salvar="coleta">Salvar endereço</button></div>` : ""}
         </section>
       </div>`;
 
+      this.vivo(el);
       const val = n => { const i = $(`[data-ent="${n}"]`, el); return i ? i.value.trim() : ""; };
       const salvar = async (mudanca, ok) => {
         try { cfg = await B.entregaConfig(mudanca); lidoEm = Date.now(); this.desenhar(el, cfg); aviso(ok); U.pintarMenu && U.pintarMenu(); }

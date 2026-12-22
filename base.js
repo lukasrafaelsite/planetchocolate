@@ -344,9 +344,9 @@
     BASE.programaSinal = info => rpcEquipe("pc_programa_sinal", { info: info || {} });
     // motoboy pela Charlun (banco/entregas.sql): a configuração vem do banco; chamar e cancelar passam pelo servidor do site
     BASE.entregaConfig = mudanca => rpcEquipe("pc_entrega_config", { mudanca: mudanca || null });
-    BASE.motoboy = async (acao, pedido) => {
+    BASE.motoboy = async (acao, pedido, extra) => {
       const site = window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : "");
-      const ir = async forcar => fetch(site + "/api/entrega", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await tokenValido(forcar) }, body: JSON.stringify({ acao, pedido: pedido == null ? null : +pedido }) });
+      const ir = async forcar => fetch(site + "/api/entrega", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await tokenValido(forcar) }, body: JSON.stringify(Object.assign({ acao, pedido: pedido == null ? null : +pedido }, extra || {})) });
       let r = await ir(false);
       if (r.status === 401) r = await ir(true);
       const j = await r.json().catch(() => ({}));

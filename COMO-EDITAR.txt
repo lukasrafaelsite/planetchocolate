@@ -157,8 +157,14 @@ MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; ban
      (https://planetchocolate.vercel.app/api/opendelivery/v1/newLogisticEvent) e o nome.
    - A Charlun devolve Client ID e Client Secret: o dono cola na área Motoboy ("Salvar e ligar") e usa "Testar a ligação".
    - Preencha o endereço da loja (com CEP): o pedido do site não pede CEP, então a entrega vai com o CEP e a cidade da loja.
-   - "Chamar o motoboy sozinho quando aceitar um pedido de entrega" (ligado de início). Desligado, cada pedido de entrega
-     tem o botão "Chamar motoboy". Dá para cancelar o motoboy e chamar de novo.
+   - "Chamar o motoboy sozinho quando aceitar um pedido de entrega" (ligado de início): vai para a Charlun na hora do
+     aceite; quanto tempo ela espera para mandar o motoboy é configurado lá na Charlun (escolha do usuário em 22/12).
+     Desligado, cada pedido de entrega tem o botão "Chamar motoboy". Dá para cancelar o motoboy e chamar de novo.
+     (Existe também, só pelo banco, "espera" em minutos no pc_config 'entrega': o pedido fica "Motoboy às HH:MM" e a
+     página chama na hora marcada. Fica desligado.)
+   - "Motoboys a caminho" no topo da área Motoboy: cada entrega em andamento com a trilha (procurando, aceitou, vindo
+     buscar, na loja, levando, entregue), o motoboy, quanto falta para chegar e o mapa com onde ele está (quando a
+     Charlun manda a posição). O menu Motoboy mostra quantos estão a caminho; o cartão do pedido mostra "chega em X min".
    - A Charlun avisa cada passo no webhook (assinado com o Client Secret): o pedido mostra o motoboy, o link para
      acompanhar, e muda sozinho para "saiu para entrega" quando ele pega e para "entregue" quando entrega.
    - Quem fala com a Charlun é o servidor do site (pasta api/, funções da Vercel). Ele prova quem é para o banco com o

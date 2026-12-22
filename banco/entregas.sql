@@ -35,7 +35,7 @@ end $$;
 
 -- ---------- configuração (área Motoboy) ----------
 -- ler: dono e operadora (a operadora só vê se está ligado); mudar: só o dono.
--- mudanca: { coleta: {rua, numero, bairro, cidade, uf, cep, complemento}, auto: bool, base_url,
+-- mudanca: { coleta: {rua, numero, bairro, cidade, uf, cep, complemento}, auto: bool, espera: minutos (0 = na hora), base_url,
 --            client_id, client_secret }  (client_id vazio = desligar e apagar as credenciais)
 create or replace function public.pc_entrega_config(mudanca jsonb default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -56,6 +56,7 @@ begin
         from unnest(array['rua', 'numero', 'bairro', 'cidade', 'uf', 'cep', 'complemento']) k));
     end if;
     if mudanca ? 'auto' then c := c || jsonb_build_object('auto', coalesce((mudanca->>'auto')::boolean, false)); end if;
+    if mudanca ? 'espera' then c := c || jsonb_build_object('espera', least(90, greatest(0, coalesce((mudanca->>'espera')::int, 0)))); end if;
     if coalesce(mudanca->>'base_url', '') like 'https://%' then c := c || jsonb_build_object('base_url', rtrim(left(mudanca->>'base_url', 200), '/')); end if;
     if mudanca ? 'client_id' then
       if trim(coalesce(mudanca->>'client_id', '')) = '' then

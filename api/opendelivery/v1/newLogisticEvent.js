@@ -42,6 +42,9 @@ module.exports = async (req, res) => {
   if (dp && (dp.name || dp.phone)) info.motoboy = { nome: dp.name || "", telefone: dp.phone || "", foto: dp.pictureURL || "" };
   if (ev.externalTrackingURL) info.rastreio = ev.externalTrackingURL;
   if (ev.eta) info.eta = ev.eta;
+  // onde o motoboy está agora (vem junto dos avisos "a caminho")
+  const g = ev.geoLocalization;
+  if (g && isFinite(parseFloat(g.latitude)) && isFinite(parseFloat(g.longitude))) info.posicao = { lat: parseFloat(g.latitude), lng: parseFloat(g.longitude), em: quando };
   if (ev.deliveryPrice) info.preco = ev.deliveryPrice;
   if (tipo === "REJECTED") info.erro = motivo || "A Charlun não conseguiu atender";
   try { await marcar(p.id, info, ETAPA[tipo]); }

@@ -854,3 +854,47 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .ent-passo:last-child{grid-column:1/-1}
 @media (max-width:980px){.ent-grade{grid-template-columns:1fr}.ent-topo,.ent-passo:last-child{grid-column:auto}}
 @media (max-width:560px){.ent-end{grid-template-columns:1fr}}
+
+/* ---------- Motoboys agora (área Motoboy) ---------- */
+.ent-vivo{margin-bottom:34px}
+.ent-vivo-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
+.ent-vivo-cab .h2{margin-top:2px}
+.ent-vivo-n{font-family:var(--serif);font-size:48px;font-weight:700;line-height:.9;color:var(--caramelo)}
+.ent-vivo-vazio{padding:18px 20px;border-radius:20px;background:var(--sup2)}
+.ent-vivo-lista{display:grid;gap:16px}
+.ent-vivo-card{padding:18px 20px 20px;border-radius:26px;background:linear-gradient(180deg,#FFFDF9,var(--sup));box-shadow:inset 0 0 0 1.5px var(--linha),0 24px 44px -34px rgba(42,19,10,.75)}
+.ent-vivo-card header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ent-vivo-card header>b{font-family:var(--serif);font-size:24px;line-height:1;color:var(--choc)}
+.ent-vivo-cli{flex:1;min-width:0;font-weight:600;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ent-vivo-st{padding:5px 13px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap;color:#1B4E6B;background:#D9ECF7}
+.ent-vivo-st.espera{color:#8A4B0B;background:#FCE3C0}
+.ent-vivo-st.fim{color:#1B5E36;background:#D6EEDD}
+.ent-vivo-st.alerta,.ent-vivo-st.erro{color:#8E1D16;background:#F9DAD6}
+.ent-trilha{display:flex;margin:16px 0 14px;padding:0;list-style:none}
+.ent-trilha li{position:relative;flex:1;min-width:0;padding-top:20px;font-size:11.5px;font-weight:700;line-height:1.2;text-align:center;color:var(--txt2)}
+.ent-trilha li::before{content:"";position:absolute;top:5px;left:0;right:0;height:3px;background:var(--sup2)}
+.ent-trilha li:first-child::before{left:50%}.ent-trilha li:last-child::before{right:50%}
+.ent-trilha li::after{content:"";position:absolute;top:0;left:50%;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;background:var(--sup2);box-shadow:0 0 0 3px #FFFDF9}
+.ent-trilha li.feito::before,.ent-trilha li.agora::before{background:var(--caramelo)}
+.ent-trilha li.feito::after{background:var(--caramelo)}
+.ent-trilha li.agora{color:var(--choc)}
+.ent-trilha li.agora::after{background:var(--choc);box-shadow:0 0 0 3px #FFFDF9,0 0 0 7px rgba(227,167,90,.45);animation:ent-pisca 1.6s ease-in-out infinite}
+@keyframes ent-pisca{50%{box-shadow:0 0 0 3px #FFFDF9,0 0 0 10px rgba(227,167,90,.15)}}
+.ent-vivo-corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:stretch}
+.ent-eta{margin:12px 0 4px;font-family:var(--serif);font-size:26px;font-weight:700;line-height:1.1;color:var(--choc)}
+.ent-eta:empty{display:none}
+.ent-vivo-moto .nota a{color:var(--cacau);font-weight:700}
+.ent-mapa{display:block;width:100%;height:100%;min-height:210px;border:0;border-radius:18px;background:var(--sup2)}
+.ent-mapa.vazio{display:grid;place-items:center;align-content:center;gap:8px;padding:18px;text-align:center;font-size:13px;color:var(--txt2)}
+.ent-mapa.vazio svg{width:34px;height:34px;fill:none;stroke:var(--cacau);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
+.ent-espera{margin-top:14px}
+.ent-espera select{max-width:360px}
+/* motoboy (também usado fora da página das operadoras) */
+.op-moto-quem{display:flex;align-items:center;gap:12px;margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:var(--sup2)}
+.op-moto-quem img,.op-moto-av{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover}
+.op-moto-av{display:grid;place-items:center;color:var(--caramelo2);background:var(--choc)}
+.op-moto-av svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.op-moto-quem b{display:block;font-size:15px}
+.op-moto-quem a{font-size:14px;font-weight:700;color:var(--cacau)}
+@media (max-width:760px){.ent-vivo-corpo{grid-template-columns:1fr}.ent-trilha li{font-size:10px}}
+@media (prefers-reduced-motion:reduce){.ent-trilha li.agora::after{animation:none}}

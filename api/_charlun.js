@@ -98,7 +98,8 @@ function pedidoDeEntrega(d, ordem) {
     merchant: { id: c.merchant_id, name: l.nome || "Planet Chocolate" },
     pickupAddress: Object.assign({ country: "BR", state: co.uf || "", city: co.cidade || "", district: co.bairro || "", street: co.rua || "", number: co.numero || "S/N", postalCode: cep, complement: co.complemento || "" },
       isFinite(parseFloat(co.lat)) && isFinite(parseFloat(co.lng)) ? { latitude: parseFloat(co.lat), longitude: parseFloat(co.lng) } : {}),
-    notifyPickup: true, notifyConclusion: true,
+    // a loja não confirma retirada nem entrega pelo sistema: quem confirma é o motoboy, no aplicativo da Charlun
+    notifyReadyForPickup: false, notifyPickup: false, notifyConclusion: false,
     returnToMerchant: false,
     canCombine: true,
     deliveryAddress: { country: "BR", state: co.uf || "", city: co.cidade || "", district: e.bairro || "", street: e.rua || "", number: e.num || "S/N", postalCode: cep, complement: e.comp || "", reference: e.ref || "" },
