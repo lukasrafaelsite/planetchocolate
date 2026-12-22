@@ -646,7 +646,31 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .cab .bt.linha.imp-on{color:var(--choc);background:linear-gradient(180deg,#FBDCA6,#E3A75A);box-shadow:0 10px 22px -12px rgba(227,167,90,.9)}
 .cmd-pe [data-imprimir] svg{width:16px;height:16px}
 /* a área: cadastro/estado e passo a passo à esquerda, o pedido saindo da impressora à direita */
-.imp-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);grid-template-areas:"estado lado" "passos lado";gap:56px 52px;align-items:start}
+.imp-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);grid-template-areas:"programa lado" "estado lado" "passos lado";gap:56px 52px;align-items:start}
+/* programa de impressão: o caminho recomendado, em chocolate */
+.imp-prog{position:relative;overflow:hidden;padding:26px 26px 22px;border-radius:28px;color:var(--creme);
+  background:radial-gradient(80% 120% at 100% 0%,rgba(227,167,90,.3),transparent 60%),linear-gradient(160deg,var(--choc2),var(--choc) 70%);box-shadow:0 34px 60px -38px rgba(42,19,10,.9)}
+.imp-prog::before{content:"";position:absolute;inset:0;opacity:.07;background-image:radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.2px);background-size:14px 14px;pointer-events:none}
+.imp-prog>*{position:relative}
+.imp-prog-topo{display:flex;gap:18px;align-items:flex-start}
+.imp-prog .imp-selo{color:var(--choc);background:linear-gradient(180deg,#FBDCA6,#E3A75A)}
+.imp-prog .olho{color:var(--caramelo)}
+.imp-prog .h2{margin:4px 0 6px;color:var(--creme)}
+.imp-prog-topo p{max-width:54ch;font-size:14.5px;line-height:1.45;color:rgba(255,244,230,.76)}
+.imp-prog-st{display:flex;align-items:center;gap:12px;margin:20px 0 6px;padding:12px 16px;border-radius:16px;font-size:13.5px;line-height:1.35;color:rgba(255,244,230,.8);background:rgba(255,240,220,.07);box-shadow:inset 0 0 0 1px rgba(246,206,142,.2)}
+.imp-prog-st i{flex:none;width:12px;height:12px;border-radius:50%;background:#FF7A6B;box-shadow:0 0 0 4px rgba(255,122,107,.2)}
+.imp-prog-st b{display:block;font-size:15px;color:var(--creme)}
+.imp-prog-st.ok i{background:#5BD98A;box-shadow:0 0 0 4px rgba(91,217,138,.22);animation:imp-vivo 2s ease-in-out infinite}
+.imp-prog-st.falta i{background:var(--caramelo)}
+@keyframes imp-vivo{50%{box-shadow:0 0 0 8px rgba(91,217,138,0)}}
+.imp-prog-passos{display:grid;gap:12px;margin:18px 0 0;padding:0;list-style:none;counter-reset:pp}
+.imp-prog-passos li{position:relative;padding-left:40px;font-size:14.5px;line-height:1.45;color:rgba(255,244,230,.78);counter-increment:pp}
+.imp-prog-passos li b{color:var(--creme)}
+.imp-prog-passos li::before{content:counter(pp);position:absolute;left:0;top:-2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-family:var(--serif);font-size:15px;font-weight:700;color:var(--choc);background:var(--caramelo2)}
+.imp-prog-passos .bt{display:flex;width:max-content;margin-top:10px}
+.imp-prog-passos .bt svg{width:17px;height:17px}
+.imp-prog-nota{margin-top:16px;padding-top:14px;border-top:1px dashed rgba(246,206,142,.3);font-size:13px;line-height:1.45;color:rgba(255,244,230,.62)}
+@media (prefers-reduced-motion:reduce){.imp-prog-st.ok i{animation:none}}
 .imp-lado{position:sticky;top:22px}
 .imp-lado .h2{margin-top:6px}
 .imp-qual{margin-top:16px}
@@ -708,7 +732,7 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .imp-bt-atalho{margin-top:10px}
 .imp-depois{font-style:italic}
 @media (max-width:1180px){
-  .imp-grade{grid-template-columns:1fr;grid-template-areas:"estado" "lado" "passos";gap:48px}
+  .imp-grade{grid-template-columns:1fr;grid-template-areas:"programa" "estado" "lado" "passos";gap:48px}
   .imp-lado{position:static}
 }
 @media (max-width:640px){

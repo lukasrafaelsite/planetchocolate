@@ -150,6 +150,18 @@ RELATÓRIOS (painel > Relatórios)
    "Baixar em PDF" abre a impressão do navegador só com a folha do relatório: escolha "Salvar como PDF".
    O cabeçalho usa o logo do topo, o nome, o endereço, o WhatsApp e o CNPJ que estão em Loja.
 
+PROGRAMA DE IMPRESSÃO (o jeito recomendado; programa/impressora-de-pedidos.cmd, baixado na área Impressora)
+   Roda no computador ligado na impressora e manda cada pedido direto para ela (comandos ESC/POS):
+   sai só a parte impressa e o papel é cortado no fim. Não depende do Chrome nem do tamanho de papel do Windows.
+   - Na primeira vez pergunta: e-mail e senha da equipe (operadora ou dono), o número da impressora (Enter = a padrão),
+     bobina (80/58), letras por linha (42 na MP-4200; o cupom de teste mostra uma régua), vias e o tipo de comando
+     (ESC/POS; ESC/BEMA só se o teste sair com símbolos). Para mudar depois: abrir o programa e apertar C nos primeiros 5 s.
+   - Guarda o login criptografado pelo próprio Windows (a senha não fica guardada) e abre sozinho quando o computador liga.
+   - Imprime pedido novo, pedido com Pix pelo site quando o Pix cai, e o que for pedido pelo botão Imprimir do painel.
+   - Na primeira vez não imprime os pedidos que já estavam esperando. Pasta dele: %LOCALAPPDATA%\PlanetImpressora (registro.txt).
+   - A área Impressora mostra se ele está ligado (sinal a cada 30 s). Com ele ligado, o navegador não imprime sozinho.
+   - Precisa do banco/programa.sql rodado uma vez no Supabase.
+
 IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da Produção)
    Funciona com impressora térmica de cupom (80 mm ou 58 mm), ligada a um computador com Windows.
    A impressora fica cadastrada só no computador onde foi adicionada: o celular e outros computadores não imprimem.

@@ -189,6 +189,10 @@
       }) })), copia(window.CARDAPIO));
     },
 
+    // ---------- PROGRAMA DE IMPRESSÃO (computador da loja): só existe com o banco ----------
+    pedirImpressao: async () => { throw new Error("O programa de impressão só funciona com o banco de dados ligado."); },
+    programaEstado: async () => null,
+
     // ---------- ACESSO AO PAINEL (na demonstração qualquer e-mail e senha entram) ----------
     sessao() { try { return JSON.parse(localStorage.getItem(K_ENTRADA) || "null"); } catch (e) { return null; } },
     async entrar(email, senha) {
@@ -325,6 +329,9 @@
     // página das operadoras (banco/operadoras.sql): sem data = tudo; com data = só o que mudou
     BASE.operacao = aPartir => rpcEquipe("pc_operacao", { a_partir: aPartir || null });
     BASE.pausar = (qual, pausar) => rpcEquipe("pc_pausar", { produto: String(qual), pausar: !!pausar });
+    // programa de impressão (banco/programa.sql): botão Imprimir pede a ele; o painel vê se ele está ligado
+    BASE.pedirImpressao = qual => rpcEquipe("pc_pedir_impressao", { pedido: +qual });
+    BASE.programaEstado = () => rpcEquipe("pc_programa_estado");
     BASE.conferirPix = () => rpcEquipe("pc_pix_conferir").then(n => { if (n) mov.lido = 0; return n || 0; });
     // no site, quem marca é o visitante (saiu / pediu); no painel, a equipe (já falei / tirar da lista)
     BASE.marcarCheckout = (id, mudanca) => (NO_PAINEL

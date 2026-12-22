@@ -8,6 +8,7 @@
 (function () {
   const P = window.PAINEL, U = P.u, E = P.E;
   const { $, $$, esc, brl, hm, dm, quando, telFmt, chave, caixa, aviso, confirmar, cab, faixaDemo, ICO } = U;
+  const B = U.B || window.BASE;
   const CONF = "pc_impressora", FEITOS = "pc_impressos", ATALHO = "pc_imp_atalho", PULAR = "pc_imp_pular";
   const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k) || "null") || padrao; } catch (e) { return padrao; } };
   const guardar = c => localStorage.setItem(CONF, JSON.stringify(c));
@@ -34,7 +35,11 @@
   const nomeDe = c => c.nome || (MODELOS[c.modelo] || MODELOS.outra).nome;
   const noAtalho = () => sessao(ATALHO) === "1";
   const ativa = (c = conf()) => cadastrada(c) && c.auto && (noAtalho() || c.aqui);
-  P.impConf = conf; P.impAtiva = () => ativa();
+  // ---------- programa de impressão (computador da loja, banco/programa.sql) ----------
+  // ligado = deu sinal nos últimos 90 s (pela hora do banco, não a deste aparelho)
+  let programa = null, programaLido = 0;
+  const programaLigado = () => !!(programa && programa.visto && new Date(programa.agora || Date.now()) - new Date(programa.visto) < 90000);
+  P.impConf = conf; P.impAtiva = () => ativa() || programaLigado();
 
   // ---------- o atalho chega com o cadastro no endereço ----------
   const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -155,12 +160,30 @@
     if (!teste) { marcar(chave(p)); const u = $("#imp-ultimo"); if (u) u.innerHTML = textoUltimo(); }
     fila.push({ p, teste }); andar();
   }
-  P.imprimir = p => { imprimir(p); aviso(`Imprimindo o pedido nº ${p.numero}`); };
+  // botão "Imprimir": com o programa ligado (ou sem impressora neste navegador), quem imprime é o programa
+  P.imprimir = async p => {
+    if (programaLigado() || !cadastrada(conf())) {
+      try {
+        await B.pedirImpressao(chave(p));
+        return aviso(programaLigado() ? `Pedido nº ${p.numero} foi para a impressora` : `Pedido nº ${p.numero} enviado, mas o programa de impressão não está ligado no computador da loja`);
+      } catch (e) { if (B.modo === "banco") return aviso("Não deu para mandar para a impressora. Confira a internet e tente de novo."); }
+    }
+    imprimir(p); aviso(`Imprimindo o pedido nº ${p.numero}`);
+  };
+  async function lerPrograma(forcar) {
+    if (!forcar && Date.now() - programaLido < 15000) return;
+    programaLido = Date.now();
+    const antes = programaLigado();
+    try { programa = await B.programaEstado(); } catch (e) { programa = e && e.status === 404 ? { faltaSql: true } : programa; }
+    const st = $("#imp-prog-estado"); if (st) st.outerHTML = programaEstadoHtml();
+    if (antes !== programaLigado()) U.pintarMenu();
+  }
+  (P.depoisDeLer = P.depoisDeLer || []).push(() => { lerPrograma(); });
 
   // depois de cada leitura do banco: o que chegou e ainda não saiu no papel
   function conferir() {
     if (sessao(PULAR)) { sessaoPor(PULAR, null); pularFila(); return; }
-    if (!ativa()) return;
+    if (!ativa() || programaLigado()) return;   // com o programa ligado, quem imprime é ele
     const m = ler(FEITOS, {});
     const novos = naFila().filter(p => !m[chave(p)]).sort((a, b) => (a.quando < b.quando ? -1 : 1));
     if (!novos.length) return;
@@ -207,9 +230,16 @@
   const est = (tipo, ic, titulo, texto, fim = "", id = "") => `<li class="${tipo}"><span class="ic">${ic}</span><div><b>${titulo}</b><span class="t"${id ? ` id="${id}"` : ""}>${texto}</span></div>${fim}</li>`;
   const seg = (nome, campo, atual, ops) => `<div class="cp"><span>${nome}</span><div class="seg" role="group" aria-label="${nome}">${ops.map(([v, t]) => `<button type="button" data-${campo}="${v}" class="${v === atual ? "on" : ""}" aria-pressed="${v === atual}">${t}</button>`).join("")}</div></div>`;
 
+  function programaEstadoHtml() {
+    if (programa && programa.faltaSql) return `<div class="imp-prog-st falta" id="imp-prog-estado"><i></i><span><b>Falta atualizar o banco</b>Rode o banco/programa.sql no Supabase para o painel ver o programa.</span></div>`;
+    if (programaLigado()) return `<div class="imp-prog-st ok" id="imp-prog-estado"><i></i><span><b>Ligado</b>Impressora: ${esc(programa.impressora || "—")}${programa.ultimo ? ` · último pedido nº ${esc(programa.ultimo)}` : ""}${programa.erro ? ` · último erro: ${esc(programa.erro)}` : ""}</span></div>`;
+    return `<div class="imp-prog-st" id="imp-prog-estado"><i></i><span><b>Desligado</b>${programa && programa.visto ? `Último sinal ${esc(quando(programa.visto))}.` : "Nenhum computador com o programa ainda."}</span></div>`;
+  }
+
   P.telas.impressora = {
     rotulo: "Impressora", icone: ICO.impressora, editando: false, f: null, ver: "",
     montar(el) {
+      lerPrograma();
       const c = conf(), reg = cadastrada(c), form = !reg || this.editando;
       if (form && !this.f) this.f = reg ? { modelo: c.modelo, nome: c.nome, largura: c.largura, papel: papelDe(c), vias: c.vias, auto: c.auto } : { modelo: "mp4200", nome: "", largura: 80, papel: null, vias: 1, auto: true };
       if (!form) this.f = null;
@@ -218,6 +248,7 @@
         olho: "Neste computador", titulo: "Impressora",
         texto: "Cada pedido novo sai no papel assim que chega. Pedido com Pix pelo site sai quando o pagamento cair.",
       }) + `<div class="miolo">${faixaDemo()}<div class="imp-grade">
+        ${this.programaHtml()}
         ${form ? this.formHtml(d, reg) : this.estadoHtml(c)}
         ${this.ladoHtml(d)}
         ${this.passosHtml(d, reg)}
@@ -269,6 +300,23 @@
     // novo pedido chegou: atualiza o "último impresso" e a prévia, mas não mexe no formulário aberto
     atualizar(el, mudou) { if (mudou && !this.f) this.montar(el); },
 
+    // cartão do programa de impressão (o jeito recomendado: só a parte impressa, com corte)
+    programaHtml() {
+      return `<section class="imp-prog" style="grid-area:programa">
+        <div class="imp-prog-topo"><span class="imp-selo">${ICO.impressora}</span>
+          <div><span class="olho">Recomendado · no computador da impressora</span><h2 class="h2">Programa de impressão</h2>
+          <p>Manda cada pedido direto para a impressora: sai só a parte impressa e o papel é cortado no fim. Não precisa configurar o Chrome.</p></div></div>
+        ${programaEstadoHtml()}
+        <ol class="imp-prog-passos">
+          <li><b>Baixe o programa</b> no computador ligado na impressora.<a class="bt cara mini" href="programa/impressora-de-pedidos.cmd" download="Impressora de pedidos.cmd">${ICO.baixar}Baixar o programa</a></li>
+          <li><b>Abra o arquivo</b> com dois cliques. Se o Windows avisar, clique em “Mais informações” e depois em “Executar assim mesmo”.</li>
+          <li><b>Responda as perguntas</b>: e-mail e senha de operadora, o número da impressora (Enter = a padrão), a bobina e as vias. Sai um cupom de teste com uma régua.</li>
+          <li><b>Deixe a janela aberta</b> (pode minimizar). Ele abre sozinho quando o computador ligar.</li>
+        </ol>
+        <p class="imp-prog-nota">Com o programa ligado, o botão Imprimir do painel e da página das operadoras manda o pedido para ele, e o navegador não imprime sozinho (para não sair duas vezes).</p>
+      </section>`;
+    },
+
     salvar(el) {
       const f = this.f, antes = conf(), era = cadastrada(antes);
       const novo = Object.assign(limpo({ modelo: f.modelo, nome: (f.nome || "").trim(), largura: f.largura, papel: papelDe(f), vias: f.vias, auto: f.auto, t: Date.now() }), { aqui: !!antes.aqui });
@@ -279,7 +327,7 @@
 
     formHtml(d, reg) {
       return `<section class="imp-form" style="grid-area:estado">
-        <span class="olho">${reg ? "Editar a impressora" : "Nenhuma impressora neste computador"}</span>
+        <span class="olho">${reg ? "Editar a impressora" : "Sem o programa: imprimir pelo navegador"}</span>
         <h2 class="h2">${reg ? "Ajustar a impressora" : "Adicionar impressora"}</h2>
         <p class="nota imp-form-sub">Faça isso no computador que está ligado na impressora. O cadastro fica só nele.</p>
         <div class="imp-modelos" role="radiogroup" aria-label="Modelo da impressora">${Object.entries(MODELOS).map(([k, m]) => `
@@ -307,7 +355,9 @@
 
     estadoHtml(c) {
       const m = MODELOS[c.modelo], at = noAtalho();
-      const auto = c.auto
+      const auto = programaLigado()
+        ? est("ok", ok, "Quem imprime é o programa", "O programa de impressão está ligado, então este navegador não imprime sozinho (para não sair duas vezes).")
+        : c.auto
         ? est("ok", ok, "Imprime sozinho", "Cada pedido novo sai no papel assim que chega.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto" checked><i></i></label>`)
         : est("alerta", alerta, "Impressão sozinha desligada", "Os pedidos só saem quando você aperta Imprimir na comanda.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto"><i></i></label>`);
       const janela = at
@@ -363,8 +413,8 @@
         `<b>Aperte “Imprimir um teste” na janela do atalho.</b>${sobra}`,
       ];
       return `<section class="imp-passos" style="grid-area:passos">
-        <span class="olho">Uma vez só, no computador da impressora</span>
-        <h2 class="h2">Deixar a ${mp ? "MP-4200" : "impressora"} pronta</h2>
+        <span class="olho">Sem o programa · uma vez só, no computador da impressora</span>
+        <h2 class="h2">Imprimir pelo navegador</h2>
         <ol>${itens.map(t => `<li>${t}</li>`).join("")}</ol>
         <p class="nota">Sem o atalho também imprime: cada pedido abre a janela de impressão e é só apertar <b>Imprimir</b>.</p>
       </section>`;
