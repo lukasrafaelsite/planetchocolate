@@ -428,19 +428,27 @@ function Instalar {
     $ws = New-Object -ComObject WScript.Shell
     $a = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'Impressora de pedidos.lnk')); $a.TargetPath = $fixo; $a.Arguments = '/inicio'; $a.WindowStyle = 7; $a.Save()
     $d = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Impressora de pedidos.lnk')); $d.TargetPath = $fixo; $d.Save()
+    $nav = AcharNavegador
+    if ($nav) { $j = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Pedidos da loja.lnk')); $j.TargetPath = $nav; $j.Arguments = (OpcoesJanela); $j.Save() }
     Write-Host 'Pronto: o programa abre sozinho quando o computador ligar, e tem um atalho na Area de Trabalho.' -ForegroundColor Green
   } catch { Write-Host ('Nao deu para criar o atalho de inicio: ' + $_.Exception.Message) -ForegroundColor Yellow }
 }
-# abre a pagina dos pedidos numa janela propria do Chrome (ou Edge), com o login que ja estiver salvo nele
+# abre a pagina dos pedidos numa janela so dela (Chrome ou Edge, perfil proprio): atras de outras janelas ela continua
+# lendo os pedidos a cada 5 s (sem isso o Chrome so deixa ler 1 vez por minuto). Na primeira vez pede o login da operadora.
+function UrlPedidos { $u = 'https://planetchocolate.vercel.app/operadora#pedidos'; if ($env:PC_IMP_PAGINA) { $u = $env:PC_IMP_PAGINA }; return $u }
+function OpcoesJanela { return '--app=' + (UrlPedidos) + ' --user-data-dir="' + (Join-Path $PASTA 'janela-dos-pedidos') + '" --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows' }
+function AcharNavegador {
+  $lugares = @()
+  foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) { if ($base) { $lugares += (Join-Path $base 'Google\Chrome\Application\chrome.exe') } }
+  foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) { if ($base) { $lugares += (Join-Path $base 'Microsoft\Edge\Application\msedge.exe') } }
+  return ($lugares | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1)
+}
 function AbrirPagina {
-  $url = 'https://planetchocolate.vercel.app/operadora#pedidos'; if ($env:PC_IMP_PAGINA) { $url = $env:PC_IMP_PAGINA }
-  if ($env:PC_IMP_SO_MOSTRAR) { Anota ('ABRIRIA ' + $url); return }
+  $opcoes = OpcoesJanela
+  if ($env:PC_IMP_SO_MOSTRAR) { Anota ('ABRIRIA ' + $opcoes); return }
   try {
-    $lugares = @()
-    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) { if ($base) { $lugares += (Join-Path $base 'Google\Chrome\Application\chrome.exe') } }
-    foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) { if ($base) { $lugares += (Join-Path $base 'Microsoft\Edge\Application\msedge.exe') } }
-    $nav = $lugares | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if ($nav) { Start-Process -FilePath $nav -ArgumentList ('--app=' + $url) } else { Start-Process $url }
+    $nav = AcharNavegador
+    if ($nav) { Start-Process -FilePath $nav -ArgumentList $opcoes } else { Start-Process (UrlPedidos) }
     Anota 'Abriu a pagina dos pedidos.'
   }
   catch { Anota ('Nao deu para abrir a pagina dos pedidos: ' + $_.Exception.Message) 'Yellow' }
@@ -454,12 +462,14 @@ if ($temConf -and -not $AUTO) {
   $fim = (Get-Date).AddSeconds(5)
   try { while ((Get-Date) -lt $fim) { if ([Console]::KeyAvailable) { $k = [Console]::ReadKey($true); if ($k.Key -eq 'C') { $quer = $true; break } }; Start-Sleep -Milliseconds 150 } } catch {}
 }
-if (-not $temConf -or $quer) { Configurar }
+$instalou = $false
+if (-not $temConf -or $quer) { Configurar; $instalou = $true }
 elseif (-not $AUTO) {
   # versao nova aberta pela primeira vez: faz a pergunta nova e atualiza a copia e os atalhos
   if ($null -eq $script:conf['abrir']) { PerguntarAbrir; SalvarConf }
-  if ($env:PC_IMP_ARQ -ne (Join-Path $PASTA 'impressora-de-pedidos.cmd')) { Instalar }
+  if ($env:PC_IMP_ARQ -ne (Join-Path $PASTA 'impressora-de-pedidos.cmd')) { Instalar; $instalou = $true }
 }
+if ($instalou -and -not $AUTO -and $script:conf['abrir'] -and $env:PC_IMP_INICIO -ne '/inicio') { AbrirPagina }
 if ($AUTO -and $null -eq $script:conf['abrir']) { $script:conf['abrir'] = $true }
 # computador acabou de ligar (atalho de inicio): abre tambem a pagina dos pedidos
 if ($env:PC_IMP_INICIO -eq '/inicio' -and $script:conf['abrir']) { AbrirPagina }

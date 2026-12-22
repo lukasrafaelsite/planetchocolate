@@ -478,6 +478,10 @@
     if (e.key === "Escape" && atual === "pedidos" && P.telas.pedidos.sel && !$("#camada").children.length) { P.telas.pedidos.sel = ""; P.telas.pedidos.corpo($("#tela")); }
   });
   window.addEventListener("hashchange", () => { const n = location.hash.slice(1); if (n && n !== atual && !$("#painel").hidden) ir(n); });
+  // janela escondida (minimizada ou atrás de outra) o Chrome só deixa ler 1 vez por minuto: ao voltar para ela, lê na hora
+  const voltou = () => { if (document.visibilityState === "visible" && !$("#painel").hidden && relogio) tique(); };
+  document.addEventListener("visibilitychange", voltou);
+  window.addEventListener("focus", voltou);
   window.addEventListener("unhandledrejection", e => {
     if (B.modo !== "banco" || $("#painel").hidden || (e.reason && e.reason.avisado)) return;
     aviso(e.reason && e.reason.status === 403 ? "Seu acesso não permite essa ação." : "Não deu para concluir. Confira a internet e tente de novo.");
