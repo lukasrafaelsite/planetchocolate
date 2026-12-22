@@ -2,7 +2,8 @@
 -- PLANET CHOCOLATE: banco de dados do cardápio e do painel (Supabase)
 -- Cole tudo no SQL Editor e clique em Run. Pode rodar mais de uma vez:
 -- não apaga nada do que já foi salvo.
--- Depois deste, rode também o banco/financeiro.sql (Financeiro, Pix pelo site e Relatórios).
+-- Depois deste, rode também o banco/financeiro.sql (Financeiro, Pix pelo site e Relatórios)
+-- e o banco/operadoras.sql (login das operadoras, página /operadora).
 -- =====================================================================
 
 -- Envio dos eventos do pixel pelo servidor (API de Conversões da Meta)
@@ -20,6 +21,13 @@ create table if not exists public.pc_segredos (
 create table if not exists public.pc_equipe (
   user_id uuid primary key references auth.users (id) on delete cascade,
   email text, desde timestamptz not null default now());
+-- papel: "dono" entra no painel do administrador; "operadora" só na página /operadora (pedidos)
+alter table public.pc_equipe add column if not exists papel text not null default 'dono';
+alter table public.pc_equipe add column if not exists nome text;
+do $$ begin
+  alter table public.pc_equipe add constraint pc_equipe_papel check (papel in ('dono', 'operadora'));
+exception when duplicate_object then null;
+end $$;
 create table if not exists public.pc_pedidos (
   id bigint generated always as identity primary key,
   ref text unique,
@@ -75,10 +83,25 @@ language sql immutable as $$
   select encode(sha256(convert_to(t, 'UTF8')), 'hex');
 $$;
 
+-- painel do administrador: só o dono
 create or replace function public.pc_eh_equipe() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from pc_equipe where user_id = auth.uid() and papel = 'dono');
+$$;
+
+-- operação (pedidos): dono e operadora
+create or replace function public.pc_eh_operacao() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from pc_equipe where user_id = auth.uid());
 $$;
+
+create or replace function public.pc_exigir_operacao() returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not pc_eh_operacao() then
+    raise exception 'sem_acesso' using errcode = '42501';
+  end if;
+end $$;
 
 create or replace function public.pc_exigir_equipe() returns void
 language plpgsql stable security definer set search_path = public as $$
@@ -253,12 +276,12 @@ begin
   on conflict (chave) do update set valor = excluded.valor, atualizado = now();
 end $$;
 
--- Muda a etapa do pedido (ou cancela). Voltar uma etapa apaga os horários das seguintes.
+-- Muda a etapa do pedido (ou cancela): dono e operadora. Voltar uma etapa apaga os horários das seguintes; "por" guarda quem mudou.
 create or replace function public.pc_status(pedido bigint, novo text) returns void
 language plpgsql security definer set search_path = public as $$
-declare etapas text[] := array['recebido', 'producao', 'motoboy', 'entregue']; d jsonb; antigas jsonb; h jsonb; ate int; i int; agora text := pc_iso(now());
+declare etapas text[] := array['recebido', 'producao', 'motoboy', 'entregue']; d jsonb; antigas jsonb; h jsonb; ate int; i int; agora text := pc_iso(now()); quem text;
 begin
-  perform pc_exigir_equipe();
+  perform pc_exigir_operacao();
   select dados into d from pc_pedidos where id = pedido for update;
   if d is null then raise exception 'pedido_nao_encontrado'; end if;
   antigas := coalesce(d->'horas', '{}'::jsonb);
@@ -272,7 +295,12 @@ begin
       h := h || jsonb_build_object(etapas[i], coalesce(antigas->>etapas[i], agora));
     end loop;
   end if;
-  update pc_pedidos set status = novo, dados = d || jsonb_build_object('horas', h), atualizado = now() where id = pedido;
+  select coalesce(nullif(trim(nome), ''), email) into quem from pc_equipe where user_id = auth.uid();
+  update pc_pedidos
+     set status = novo,
+         dados = d || jsonb_build_object('horas', h, 'por', (case when jsonb_typeof(d->'por') = 'object' then d->'por' else '{}'::jsonb end) || jsonb_build_object(novo, left(coalesce(quem, ''), 80))),
+         atualizado = now()
+   where id = pedido;
 end $$;
 
 -- Token da API de Conversões e código de teste. null = não mexe; '' = apaga.
@@ -334,7 +362,7 @@ revoke execute on function public.pc_meta_sincronizar() from public, anon, authe
 grant execute on function public.pc_site(), public.pc_pedido_novo(jsonb), public.pc_pedidos_do_telefone(text), public.pc_checkout(jsonb),
   public.pc_checkout_marcar(text, jsonb), public.pc_evento(text, numeric, text, jsonb) to anon, authenticated;
 grant execute on function public.pc_painel(), public.pc_salvar(text, jsonb), public.pc_status(bigint, text),
-  public.pc_meta_token(text, text), public.pc_movimento(timestamptz), public.pc_eh_equipe() to authenticated;
+  public.pc_meta_token(text, text), public.pc_movimento(timestamptz), public.pc_eh_equipe(), public.pc_eh_operacao() to authenticated;
 
 -- ---------- fotos enviadas pelo painel ----------
 do $$ begin
@@ -356,5 +384,5 @@ end $$;
 
 notify pgrst, 'reload schema';
 
-select coalesce(string_agg(email, ', '), 'NINGUEM AINDA: crie o usuario em Authentication > Users e rode este SQL de novo') as "quem entra no painel"
+select coalesce(string_agg(email || ' (' || papel || ')', ', '), 'NINGUEM AINDA: crie o usuario em Authentication > Users e rode este SQL de novo') as "quem entra no painel"
 from public.pc_equipe;

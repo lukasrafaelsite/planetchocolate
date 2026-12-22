@@ -1,39 +1,96 @@
-/* Painel da loja — impressora de cupom (térmica 80 mm ou 58 mm).
-   Cada computador escolhe se imprime sozinho: a escolha fica só nele (localStorage).
-   Pedido novo sai na hora; pedido com "Pix pelo site" sai quando o pagamento cair.
-   Sem janela nenhuma só quando o painel é aberto pelo atalho (Chrome/Edge com --kiosk-printing);
-   fora dele, cada pedido abre a janela de impressão e é só apertar Imprimir. */
+/* Painel da loja — área "Impressora": cadastro da impressora de cupom e impressão de cada pedido novo.
+   A impressora fica cadastrada no computador em que foi adicionada (localStorage).
+   O atalho do Windows abre o painel numa janela só dele (Chrome/Edge com --kiosk-printing): ali o pedido sai direto,
+   sem a janela de imprimir. O atalho leva junto o cadastro (?imp=...), porque a janela dele tem memória separada.
+   Para o mesmo pedido não sair duas vezes, a impressão sozinha roda só na janela do atalho,
+   a não ser que a pessoa ligue "Imprimir também nesta janela".
+   Pedido com "Pix pelo site" sai quando o pagamento cair. */
 (function () {
   const P = window.PAINEL, U = P.u, E = P.E;
-  const { $, $$, esc, brl, hm, dm, telFmt, chave, caixa, gaveta, aviso } = U;
-  const CONF = "pc_impressora", FEITOS = "pc_impressos";
+  const { $, $$, esc, brl, hm, dm, quando, telFmt, chave, caixa, aviso, confirmar, cab, faixaDemo, ICO } = U;
+  const CONF = "pc_impressora", FEITOS = "pc_impressos", ATALHO = "pc_imp_atalho", PULAR = "pc_imp_pular";
   const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k) || "null") || padrao; } catch (e) { return padrao; } };
-  const conf = () => Object.assign({ auto: false, largura: 80, vias: 1 }, ler(CONF, {}));
   const guardar = c => localStorage.setItem(CONF, JSON.stringify(c));
-  P.impConf = conf;
+  const sessao = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const sessaoPor = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
 
-  // pedidos já impressos neste computador (guarda os 400 mais novos)
-  function marcar(k) {
-    const m = ler(FEITOS, {}); m[k] = Date.now();
-    const ks = Object.keys(m); if (ks.length > 400) ks.sort((a, b) => m[a] - m[b]).slice(0, ks.length - 400).forEach(x => delete m[x]);
+  // Modelos com o tamanho de folha que o programa (driver) de cada um usa.
+  const MODELOS = {
+    mp4200: {
+      nome: "Bematech MP-4200 TH", sub: "Térmica, USB, bobina de 80 ou 58 mm. O painel já sabe o tamanho do papel dela.",
+      // o programa da Bematech trabalha com folhas de 30 cm ("Print width 80mm 30cm" / "Print width 48mm 30cm"):
+      // a página tem o mesmo tamanho, o programa tira o papel em branco do fim ("Remove Empty Lines" = "End Of Page")
+      // e pedido maior que 30 cm continua na folha seguinte, sem encolher a letra
+      folha: l => (l === 58 ? { w: 48, h: 300, cls: " l58 l48" } : { w: 80, h: 300, cls: "" }),
+    },
+    outra: {
+      nome: "Outra impressora térmica", sub: "Qualquer impressora de cupom instalada no Windows (Elgin, Epson, Daruma…).",
+      // folha da altura do pedido: a térmica corta logo depois, sem papel em branco
+      folha: l => ({ w: l, h: 0, cls: l === 58 ? " l58" : "" }),
+    },
+  };
+  function conf() {
+    const c = Object.assign({ modelo: "", nome: "", auto: false, largura: 80, vias: 1, aqui: false, t: 0 }, ler(CONF, {}));
+    if (!c.modelo && c.auto) c.modelo = "outra";   // ligada na versão anterior, que não tinha modelo
+    return c;
+  }
+  const cadastrada = c => !!MODELOS[c.modelo];
+  const nomeDe = c => c.nome || (MODELOS[c.modelo] || MODELOS.outra).nome;
+  const noAtalho = () => sessao(ATALHO) === "1";
+  const ativa = (c = conf()) => cadastrada(c) && c.auto && (noAtalho() || c.aqui);
+  P.impConf = conf; P.impAtiva = () => ativa();
+
+  // ---------- o atalho chega com o cadastro no endereço ----------
+  const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const deB64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), x => x.charCodeAt(0)));
+  const limpo = c => ({ modelo: MODELOS[c.modelo] ? c.modelo : "outra", nome: String(c.nome || "").slice(0, 40), largura: +c.largura === 58 ? 58 : 80, vias: +c.vias === 2 ? 2 : 1, auto: !!c.auto, t: +c.t || 0 });
+  (function lerDoAtalho() {
+    const q = new URLSearchParams(location.search), v = q.get("imp");
+    if (v === null) return;
+    sessaoPor(ATALHO, "1");
+    try {
+      const veio = JSON.parse(deB64(v)), tem = ler(CONF, {});
+      // só vale se for mais novo que o que já está guardado na janela do atalho (mudança feita nela mesma ganha)
+      if (veio && MODELOS[veio.modelo] && (+veio.t || 0) > (+tem.t || 0)) {
+        guardar(Object.assign(limpo(veio), { aqui: !!tem.aqui }));
+        if (veio.auto) sessaoPor(PULAR, "1");   // primeira vez: o que já estava na fila não sai de uma vez
+      }
+    } catch (e) {}
+    q.delete("imp");
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+  })();
+
+  // ---------- pedidos que já saíram (ou foram pulados) neste computador; guarda os 400 mais novos ----------
+  function marcar(k, pulado) {
+    const m = ler(FEITOS, {}); m[k] = pulado ? -Date.now() : Date.now();
+    const ks = Object.keys(m); if (ks.length > 400) ks.sort((a, b) => Math.abs(m[a]) - Math.abs(m[b])).slice(0, ks.length - 400).forEach(x => delete m[x]);
     localStorage.setItem(FEITOS, JSON.stringify(m));
   }
   // vai para a impressora: chegou e ninguém começou ainda, das últimas 2 horas, e não está esperando o Pix
   const pronto = p => !p.manual && p.status === "recebido" && Date.now() - new Date(p.quando) < 2 * 36e5 && caixa(p).estado !== "pix";
   const naFila = () => E.pedidos.filter(pronto);
+  const pularFila = () => naFila().forEach(p => marcar(chave(p), true));
+  function ultimoImpresso() {
+    const m = ler(FEITOS, {}); let k = "", t = 0;
+    Object.keys(m).forEach(x => { if (m[x] > t) { t = m[x]; k = x; } });
+    if (!t) return null;
+    const p = E.pedidos.find(x => String(chave(x)) === k);
+    return { numero: p ? p.numero : "", t };
+  }
+  const textoUltimo = () => { const u = ultimoImpresso(); return u ? `${u.numero ? `Pedido nº ${esc(u.numero)} · ` : ""}${quando(u.t)}` : "Nenhum ainda neste computador."; };
 
   // ---------- o cupom ----------
   const TIPO = { entrega: "ENTREGA", retirada: "RETIRADA NO BALCÃO", local: "NA MESA" };
   const grupo = t => { const r = String(t).replace(/[:\s]+$/, "").replace(/^escolha\s+((o|a|os|as|seu|sua|seus|suas)\s+)?/i, ""); return r.charAt(0).toUpperCase() + r.slice(1); };
   const linha = (a, b, cls = "") => `<div class="c-linha${cls ? " " + cls : ""}"><span>${a}</span><span>${b}</span></div>`;
-  function cupom(p, c, via, teste) {
+  function cupom(p, c, via, teste, cls) {
     const L = E.loja || {}, e = p.endereco, cx = caixa(p), pago = cx.estado === "recebido" && !cx.auto;
     const itens = (p.itens || []).map(x => `<div class="c-it">
         ${linha(`<b>${esc(x.qtd)}x</b> ${esc(x.nome)}`, brl((x.unit || 0) * x.qtd))}
         ${(x.resumo || []).map(r => `<div class="c-comp">${esc(grupo(r.grupo))}: ${esc(r.itens.map(t => t.replace(/^1x /, "")).join(", "))}</div>`).join("")}
         ${x.obs ? `<div class="c-obs">OBS: ${esc(x.obs)}</div>` : ""}</div>`).join("");
     const sub = p.subtotal ?? (p.itens || []).reduce((s, x) => s + (x.unit || 0) * x.qtd, 0);
-    return `<div class="cupom${c.largura === 58 ? " l58" : ""}">
+    return `<div class="cupom${cls ?? (c.largura === 58 ? " l58" : "")}">
       <div class="c-loja">${esc(L.nome || "Pedido")}</div>
       ${teste ? `<div class="c-teste">TESTE DA IMPRESSORA</div>` : ""}
       <div class="c-num"><b>Nº ${esc(p.numero)}</b><span>${dm(p.quando)}<br>${hm(p.quando)}</span></div>
@@ -66,15 +123,17 @@
   // ---------- impressão (uma de cada vez) ----------
   const fila = []; let ocupado = false;
   function preparar(p, teste) {
-    const c = conf(), raiz = document.documentElement;
+    const c = conf(), f = (MODELOS[c.modelo] || MODELOS.outra).folha(c.largura), raiz = document.documentElement;
     let area = $("#cupom-imp"); if (!area) { area = document.createElement("div"); area.id = "cupom-imp"; document.body.appendChild(area); }
-    area.innerHTML = Array.from({ length: c.vias }, (_, i) => cupom(p, c, i + 1, teste)).join("");
-    area.classList.add("medir");
-    const alto = Math.max(...$$(".cupom", area).map(x => x.getBoundingClientRect().height));
-    area.classList.remove("medir");
-    // a página tem a altura do cupom: a térmica corta logo depois, sem papel em branco
+    area.innerHTML = Array.from({ length: c.vias }, (_, i) => cupom(p, c, i + 1, teste, f.cls)).join("");
+    let alto = f.h;
+    if (!alto) {
+      area.classList.add("medir");
+      alto = Math.ceil(Math.max(...$$(".cupom", area).map(x => x.getBoundingClientRect().height)) * 25.4 / 96) + 3;
+      area.classList.remove("medir");
+    }
     let pg = $("#cupom-pagina"); if (!pg) { pg = document.createElement("style"); pg.id = "cupom-pagina"; document.head.appendChild(pg); }
-    pg.textContent = `@page{size:${c.largura}mm ${Math.ceil(alto * 25.4 / 96) + 3}mm;margin:0}`;
+    pg.textContent = `@page{size:${f.w}mm ${alto}mm;margin:0}`;
     const titulo = document.title; document.title = `Pedido ${p.numero}`;
     raiz.classList.add("imprimindo-cupom");
     return () => { raiz.classList.remove("imprimindo-cupom"); pg.textContent = ""; area.innerHTML = ""; document.title = titulo; };
@@ -92,12 +151,16 @@
     setTimeout(() => { try { window.print(); } catch (x) {} setTimeout(fim, 300); }, 80);
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") andar(); });
-  function imprimir(p, teste) { if (!teste) marcar(chave(p)); fila.push({ p, teste }); andar(); }
+  function imprimir(p, teste) {
+    if (!teste) { marcar(chave(p)); const u = $("#imp-ultimo"); if (u) u.innerHTML = textoUltimo(); }
+    fila.push({ p, teste }); andar();
+  }
   P.imprimir = p => { imprimir(p); aviso(`Imprimindo o pedido nº ${p.numero}`); };
 
   // depois de cada leitura do banco: o que chegou e ainda não saiu no papel
   function conferir() {
-    if (!conf().auto) return;
+    if (sessao(PULAR)) { sessaoPor(PULAR, null); pularFila(); return; }
+    if (!ativa()) return;
     const m = ler(FEITOS, {});
     const novos = naFila().filter(p => !m[chave(p)]).sort((a, b) => (a.quando < b.quando ? -1 : 1));
     if (!novos.length) return;
@@ -108,11 +171,14 @@
 
   // ---------- atalho do Windows: abre o painel imprimindo direto, sem janela ----------
   function baixarAtalho() {
-    const site = location.protocol === "file:" ? "https://planetchocolate.vercel.app/painel" : location.origin + location.pathname;
+    const c = conf(), site = location.protocol === "file:" ? "https://planetchocolate.vercel.app/painel" : location.origin + location.pathname;
+    const cadastro = b64(JSON.stringify(limpo(Object.assign({}, c, { t: c.t || Date.now() }))));
     const bat = [
       "@echo off",
       "rem Abre o painel da loja imprimindo os pedidos direto na impressora padrao do Windows.",
-      `set "PAINEL=${site}#producao"`,
+      // só letras e números no comentário: & | > < % e ! têm efeito em arquivo .bat
+      `rem Impressora: ${nomeDe(c).normalize("NFD").replace(/[^A-Za-z0-9 .,-]/g, "")}, papel ${c.largura} mm`,
+      `set "PAINEL=${site}?imp=${cadastro}#producao"`,
       'set "PERFIL=%LOCALAPPDATA%\\PainelLojaImpressora"',
       'set "NAV="',
       'for %%N in ("%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe" "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe") do if not defined NAV if exist "%%~N" set "NAV=%%~N"',
@@ -131,52 +197,158 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  // ---------- gaveta "Impressora" ----------
-  P.abrirImpressora = function () {
-    const c = conf();
-    const g = gaveta({
-      olho: "Neste computador", titulo: "Impressora de pedidos",
-      corpo: `<div class="imp-palco" aria-hidden="true"><div class="imp-boca"></div><div class="imp-papel" id="imp-papel"></div></div>
-        <label class="liga imp-auto"><input type="checkbox" id="imp-auto" ${c.auto ? "checked" : ""}><i></i><span>Imprimir sozinho cada pedido novo<small>Vale só para este computador. Pedido com Pix pelo site sai quando o pagamento cair.</small></span></label>
-        <div class="imp-op">
-          <div class="cp"><span>Papel</span><div class="seg" id="imp-larg" role="group" aria-label="Largura do papel"><button type="button" data-l="80">80 mm</button><button type="button" data-l="58">58 mm</button></div></div>
-          <div class="cp"><span>Vias por pedido</span><div class="seg" id="imp-vias" role="group" aria-label="Vias por pedido"><button type="button" data-v="1">1 via</button><button type="button" data-v="2">2 vias</button></div></div>
+  // =====================================================================
+  // ÁREA "IMPRESSORA"
+  // =====================================================================
+  const ok = ICO.certo, alerta = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 16.6v.4"/></svg>`;
+  const est = (tipo, ic, titulo, texto, fim = "", id = "") => `<li class="${tipo}"><span class="ic">${ic}</span><div><b>${titulo}</b><span class="t"${id ? ` id="${id}"` : ""}>${texto}</span></div>${fim}</li>`;
+  const seg = (nome, campo, atual, ops) => `<div class="cp"><span>${nome}</span><div class="seg" role="group" aria-label="${nome}">${ops.map(([v, t]) => `<button type="button" data-${campo}="${v}" class="${v === atual ? "on" : ""}" aria-pressed="${v === atual}">${t}</button>`).join("")}</div></div>`;
+
+  P.telas.impressora = {
+    rotulo: "Impressora", icone: ICO.impressora, editando: false, f: null, ver: "",
+    montar(el) {
+      const c = conf(), reg = cadastrada(c), form = !reg || this.editando;
+      if (form && !this.f) this.f = reg ? { modelo: c.modelo, nome: c.nome, largura: c.largura, vias: c.vias, auto: c.auto } : { modelo: "mp4200", nome: "", largura: 80, vias: 1, auto: true };
+      if (!form) this.f = null;
+      const d = form ? this.f : c;
+      el.innerHTML = cab({
+        olho: "Neste computador", titulo: "Impressora",
+        texto: "Cada pedido novo sai no papel assim que chega. Pedido com Pix pelo site sai quando o pagamento cair.",
+      }) + `<div class="miolo">${faixaDemo()}<div class="imp-grade">
+        ${form ? this.formHtml(d, reg) : this.estadoHtml(c)}
+        ${this.ladoHtml(d)}
+        ${this.passosHtml(d, reg)}
+      </div></div>`;
+
+      el.onclick = async e => {
+        const t = e.target, f = this.f;
+        const modelo = t.closest("[data-modelo]"), l = t.closest("[data-larg]"), v = t.closest("[data-vias]"), ver = t.closest("[data-ver]");
+        if (modelo && f) { f.modelo = modelo.dataset.modelo; return this.montar(el); }
+        if (l && f) { f.largura = +l.dataset.larg; return this.montar(el); }
+        if (v && f) { f.vias = +v.dataset.vias; return this.montar(el); }
+        if (ver) { this.ver = ver.dataset.ver; return this.montar(el); }
+        if (t.closest("[data-salvar]")) return this.salvar(el);
+        if (t.closest("[data-desistir]")) { this.editando = false; this.f = null; return this.montar(el); }
+        if (t.closest("[data-editar]")) { this.editando = true; this.f = null; return this.montar(el); }
+        if (t.closest("[data-atalho]")) { baixarAtalho(); return aviso("Atalho baixado: abra o arquivo no computador da impressora"); }
+        if (t.closest("[data-teste]")) {
+          const pa = $("#imp-papel", el); if (pa) { pa.classList.remove("sai"); void pa.offsetWidth; pa.classList.add("sai"); }
+          imprimir(exemplo(), true); return aviso("Imprimindo um teste");
+        }
+        if (t.closest("[data-remover]")) {
+          if (!await confirmar({ titulo: `Remover a ${nomeDe(conf())}?`, texto: "Este computador para de imprimir os pedidos sozinho. Dá para adicionar de novo quando quiser.", sim: "Remover", perigo: true })) return;
+          localStorage.removeItem(CONF); this.editando = false; this.f = null; this.montar(el); aviso("Impressora removida deste computador");
+        }
+      };
+      el.oninput = e => { if (e.target.matches("[data-nome]") && this.f) this.f.nome = e.target.value; };
+      el.onchange = e => {
+        const i = e.target;
+        if (i.matches("[data-fauto]") && this.f) { this.f.auto = i.checked; return; }
+        if (!i.matches("[data-liga]")) return;
+        const k = conf();
+        if (i.dataset.liga === "auto") { k.auto = i.checked; k.t = Date.now(); }
+        else k.aqui = i.checked;
+        // ao ligar, o que já estava esperando não sai de uma vez (dá para imprimir pelo botão de cada comanda)
+        if (i.checked) pularFila();
+        guardar(k); this.montar(el); U.pintarMenu();
+        aviso(i.dataset.liga === "auto" ? (k.auto ? "Impressão sozinha ligada" : "Impressão sozinha desligada") : (k.aqui ? "Esta janela também imprime" : "Esta janela não imprime mais sozinha"));
+      };
+    },
+    // novo pedido chegou: atualiza o "último impresso" e a prévia, mas não mexe no formulário aberto
+    atualizar(el, mudou) { if (mudou && !this.f) this.montar(el); },
+
+    salvar(el) {
+      const f = this.f, antes = conf(), era = cadastrada(antes);
+      const novo = Object.assign(limpo({ modelo: f.modelo, nome: (f.nome || "").trim(), largura: f.largura, vias: f.vias, auto: f.auto, t: Date.now() }), { aqui: !!antes.aqui });
+      if (novo.auto && !(era && antes.auto)) pularFila();
+      guardar(novo); this.editando = false; this.f = null; this.montar(el);
+      aviso(!era ? "Impressora adicionada neste computador" : noAtalho() ? "Impressora salva" : "Salvo. Baixe o atalho de novo para a janela dele usar o que mudou");
+    },
+
+    formHtml(d, reg) {
+      return `<section class="imp-form" style="grid-area:estado">
+        <span class="olho">${reg ? "Editar a impressora" : "Nenhuma impressora neste computador"}</span>
+        <h2 class="h2">${reg ? "Ajustar a impressora" : "Adicionar impressora"}</h2>
+        <p class="nota imp-form-sub">Faça isso no computador que está ligado na impressora. O cadastro fica só nele.</p>
+        <div class="imp-modelos" role="radiogroup" aria-label="Modelo da impressora">${Object.entries(MODELOS).map(([k, m]) => `
+          <button type="button" role="radio" aria-checked="${k === d.modelo}" class="imp-modelo${k === d.modelo ? " on" : ""}" data-modelo="${k}">
+            <span class="ic">${ICO.impressora}</span><b>${m.nome}</b><small>${m.sub}</small></button>`).join("")}</div>
+        <div class="imp-campos">
+          <label class="cp"><span>Nome</span><input data-nome value="${esc(d.nome)}" maxlength="40" placeholder="${esc(MODELOS[d.modelo].nome)}"><small>Só para você reconhecer. Ex.: Balcão.</small></label>
+          ${seg("Papel", "larg", d.largura, [[80, "80 mm"], [58, "58 mm"]])}
+          ${seg("Vias por pedido", "vias", d.vias, [[1, "1 via"], [2, "2 vias"]])}
         </div>
-        <section class="imp-passos">
-          <span class="olho">Para sair sem a janela de imprimir</span>
-          <ol>
-            <li><b>Instale a impressora no Windows</b> com o programa do fabricante e deixe ela como <b>impressora padrão</b>.<small>Em Configurações → Impressoras, desligue “Permitir que o Windows gerencie a impressora padrão”.</small></li>
-            <li><b>Baixe o atalho</b> e abra o painel sempre por ele. Na primeira vez, entre com seu e-mail e senha.</li>
-            <li><b>Deixe a janela aberta</b> na Produção, sem minimizar. Cada pedido novo sai na hora.</li>
-          </ol>
-          <button type="button" class="bt linha mini" data-atalho>Baixar atalho do painel</button>
-          <p class="nota">Sem o atalho também imprime: cada pedido abre a janela de impressão e é só apertar <b>Imprimir</b>.</p>
-        </section>`,
-      pe: `<button class="bt cara" data-teste>Imprimir um teste</button><button class="bt fantasma" data-fechar>Fechar</button>`,
-    });
-    const pintar = anima => {
-      const k = conf(), papel = $("#imp-papel", g.el);
-      papel.className = "imp-papel" + (k.largura === 58 ? " l58" : "") + (anima ? " sai" : "");
-      papel.innerHTML = cupom(exemplo(), Object.assign({}, k, { vias: 1 }), 1, true);
-      $$("#imp-larg [data-l]", g.el).forEach(b => { const on = +b.dataset.l === k.largura; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-      $$("#imp-vias [data-v]", g.el).forEach(b => { const on = +b.dataset.v === k.vias; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    };
-    pintar();
-    $("#imp-auto", g.el).onchange = e => {
-      const k = conf(); k.auto = e.target.checked; guardar(k);
-      // ao ligar, o que já estava na tela não sai de novo (dá para imprimir pelo botão de cada comanda)
-      if (k.auto) naFila().forEach(p => marcar(chave(p)));
-      aviso(k.auto ? "Impressão automática ligada neste computador" : "Impressão automática desligada");
-      U.remontar();
-    };
-    g.el.addEventListener("click", e => {
-      const l = e.target.closest("[data-l]"), v = e.target.closest("[data-v]"), k = conf();
-      if (l) { k.largura = +l.dataset.l; guardar(k); pintar(true); U.remontar(); }
-      else if (v) { k.vias = +v.dataset.v; guardar(k); pintar(); }
-      else if (e.target.closest("[data-atalho]")) { baixarAtalho(); aviso("Atalho baixado: abra o arquivo para entrar no painel"); }
-      else if (e.target.closest("[data-teste]")) { pintar(true); imprimir(exemplo(), true); }
-    });
+        <label class="liga imp-auto"><input type="checkbox" data-fauto ${d.auto ? "checked" : ""}><i></i><span>Imprimir sozinho cada pedido novo<small>Sai assim que o pedido chega. Pedido com Pix pelo site sai quando o pagamento cair.</small></span></label>
+        <div class="imp-form-pe"><button type="button" class="bt cara grande" data-salvar>${reg ? "Salvar" : `${ICO.mais}Adicionar impressora`}</button>${reg ? `<button type="button" class="bt fantasma" data-desistir>Cancelar</button>` : ""}</div>
+      </section>`;
+    },
+
+    estadoHtml(c) {
+      const m = MODELOS[c.modelo], at = noAtalho();
+      const auto = c.auto
+        ? est("ok", ok, "Imprime sozinho", "Cada pedido novo sai no papel assim que chega.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto" checked><i></i></label>`)
+        : est("alerta", alerta, "Impressão sozinha desligada", "Os pedidos só saem quando você aperta Imprimir na comanda.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto"><i></i></label>`);
+      const janela = at
+        ? est("ok", ok, "Esta é a janela do atalho", "O pedido sai direto, sem a janela de imprimir.")
+        : est("alerta", alerta, "Esta janela não é a do atalho", c.auto && c.aqui ? "Aqui cada pedido abre a janela de impressão e é só apertar Imprimir." : "Os pedidos saem sozinhos na janela do atalho, no computador da impressora.", `<button type="button" class="bt linha mini" data-atalho>${ICO.baixar}Atalho</button>`);
+      return `<section class="imp-cartao" style="grid-area:estado">
+        <div class="imp-cartao-topo"><span class="imp-selo">${ICO.impressora}</span>
+          <div><span class="olho">${esc(m.nome)}</span><h2 class="h2">${esc(nomeDe(c))}</h2><p class="nota">Papel de ${c.largura} mm · ${c.vias === 2 ? "2 vias" : "1 via"} por pedido</p></div></div>
+        <ul class="imp-estado">
+          ${auto}${janela}
+          ${est("", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg>`, "Último pedido impresso", textoUltimo(), "", "imp-ultimo")}
+        </ul>
+        ${!at && c.auto ? `<label class="liga imp-aqui"><input type="checkbox" data-liga="aqui" ${c.aqui ? "checked" : ""}><i></i><span>Imprimir também nesta janela<small>Só se não for usar o atalho. Cada pedido abre a janela de impressão. Não ligue nas duas janelas, senão o pedido sai duas vezes.</small></span></label>` : ""}
+        <div class="imp-cartao-pe"><button type="button" class="bt cara" data-teste>${ICO.impressora}Imprimir um teste</button><button type="button" class="bt linha" data-editar>${ICO.lapis}Editar</button><button type="button" class="bt perigo" data-remover>Remover</button></div>
+      </section>`;
+    },
+
+    ladoHtml(d) {
+      const recentes = E.pedidos.filter(p => p.status !== "cancelado" && !p.manual).slice().sort((a, b) => (a.quando < b.quando ? 1 : -1)).slice(0, 3);
+      const real = this.ver ? recentes.find(p => String(chave(p)) === this.ver) : null;
+      const p = real || exemplo(), cls = d.largura === 58 ? " l58" : "";
+      return `<aside class="imp-lado" style="grid-area:lado" aria-label="Como vai sair o pedido">
+        <span class="olho">Como vai sair o pedido</span>
+        <h2 class="h2">No papel, em tamanho real</h2>
+        ${recentes.length ? `<div class="seg rola imp-qual" role="group" aria-label="Ver qual pedido"><button type="button" data-ver="" class="${real ? "" : "on"}" aria-pressed="${!real}">Exemplo</button>${recentes.map(x => { const on = real === x; return `<button type="button" data-ver="${esc(chave(x))}" class="${on ? "on" : ""}" aria-pressed="${on}">nº ${esc(x.numero)}</button>`; }).join("")}</div>` : ""}
+        <div class="imp-palco inteiro">
+          <div class="imp-regua" style="width:${d.largura}mm" aria-hidden="true"><i></i><span>${d.largura} mm</span><i></i></div>
+          <div class="imp-boca"></div>
+          <div class="imp-papel" id="imp-papel">${cupom(p, d, 1, false, cls)}</div>
+        </div>
+        <p class="nota imp-legenda">${d.vias === 2 ? "Com 2 vias, o mesmo pedido sai duas vezes, um embaixo do outro. " : ""}Tudo em preto e negrito, que é o que a térmica imprime bem.</p>
+      </aside>`;
+    },
+
+    passosHtml(d, reg) {
+      const mp = d.modelo === "mp4200", w = d.largura;
+      const padrao = `<b>Deixe a ${mp ? "Bematech MP-4200 TH" : "impressora"} como impressora padrão.</b><small>Configurações do Windows → Impressoras e scanners: desligue “Permitir que o Windows gerencie a impressora padrão” e defina ela como padrão.</small>`;
+      const atalho = `<b>Baixe o atalho do painel e abra o painel sempre por ele</b>, no computador da impressora. Na primeira vez, entre com seu e-mail e senha.<small>O atalho abre o painel numa janela só dele, que manda o pedido direto para a impressora padrão. Pode deixar ela atrás de outras janelas, só não minimize.</small>
+        ${reg ? `<button type="button" class="bt linha mini imp-bt-atalho" data-atalho>${ICO.baixar}Baixar atalho do painel</button>` : `<small class="imp-depois">O botão do atalho aparece depois de adicionar a impressora.</small>`}`;
+      const itens = mp ? [
+        `<b>Instale o programa da Bematech</b> (driver “Spooler” para Windows, no site da Bematech) e ligue a impressora no USB.${w === 58 ? `<small>Bobina de 58 mm: coloque o espaçador dentro da impressora e escolha a largura no “Software do Usuário” da Bematech.</small>` : ""}`,
+        padrao,
+        `<b>Acerte o papel no programa da impressora.</b> No Painel de Controle → Dispositivos e Impressoras, clique com o botão direito na Bematech → Propriedades da impressora → aba Configurações do Dispositivo:
+          <span class="imp-cfg"><span>Atribuição de Formulário a Bandeja</span><code>Print width ${w === 58 ? 48 : 80}mm 30cm</code><span>Remove Empty Lines</span><code>End Of Page</code></span>
+          <small>A primeira deixa o pedido na largura certa, sem cortar o lado direito. A segunda tira o papel em branco que sobraria depois do pedido.</small>`,
+        atalho,
+        `<b>Aperte “Imprimir um teste”.</b><small>Saiu cortado ou sobrou papel em branco? Confira o passo 3.</small>`,
+      ] : [
+        `<b>Instale a impressora</b> com o programa do fabricante e ligue no USB.`,
+        padrao,
+        `<b>Acerte o papel</b> nas Preferências de impressão: bobina (rolo) de ${w} mm.<small>Se tiver opção de cortar ou de tirar o espaço em branco no fim, deixe ligada.</small>`,
+        atalho,
+        `<b>Aperte “Imprimir um teste”.</b><small>Saiu cortado? Confira a largura do papel no passo 3.</small>`,
+      ];
+      return `<section class="imp-passos" style="grid-area:passos">
+        <span class="olho">Uma vez só, no computador da impressora</span>
+        <h2 class="h2">Deixar a ${mp ? "MP-4200" : "impressora"} pronta</h2>
+        <ol>${itens.map(t => `<li>${t}</li>`).join("")}</ol>
+        <p class="nota">Sem o atalho também imprime: cada pedido abre a janela de impressão e é só apertar <b>Imprimir</b>.</p>
+      </section>`;
+    },
   };
+
   // para os testes automáticos
-  P.imp = { cupom, preparar, exemplo, conf, naFila };
+  P.imp = { cupom, preparar, exemplo, conf, naFila, MODELOS, b64, deB64, ultimoImpresso, ativa };
 })();

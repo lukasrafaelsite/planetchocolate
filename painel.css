@@ -645,20 +645,77 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 /* ===== IMPRESSORA DE CUPOM (térmica 80/58 mm) ===== */
 .cab .bt.linha.imp-on{color:var(--choc);background:linear-gradient(180deg,#FBDCA6,#E3A75A);box-shadow:0 10px 22px -12px rgba(227,167,90,.9)}
 .cmd-pe [data-imprimir] svg{width:16px;height:16px}
-.imp-palco{position:relative;display:flex;flex-direction:column;align-items:center;height:290px;margin:-14px 0 22px;padding:22px 14px 0;overflow:hidden;border-radius:22px;background:radial-gradient(120% 90% at 50% 0%,#5E2E18 0%,#2A130A 72%)}
-.imp-palco::after{content:"";position:absolute;inset:auto 0 0;height:84px;background:linear-gradient(rgba(42,19,10,0),#2A130A);pointer-events:none}
+/* a área: cadastro/estado e passo a passo à esquerda, o pedido saindo da impressora à direita */
+.imp-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);grid-template-areas:"estado lado" "passos lado";gap:56px 52px;align-items:start}
+.imp-lado{position:sticky;top:22px}
+.imp-lado .h2{margin-top:6px}
+.imp-qual{margin-top:16px}
+.imp-legenda{margin-top:12px;max-width:44ch}
+/* o palco: a boca da impressora e o papel saindo dela, no tamanho real */
+.imp-palco{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:16px;padding:18px 14px 34px;overflow:hidden;border-radius:26px;background:radial-gradient(120% 70% at 50% 0%,#5E2E18 0%,#2A130A 70%);box-shadow:0 34px 60px -40px rgba(42,19,10,.95)}
+.imp-palco::before{content:"";position:absolute;inset:0;opacity:.07;background-image:radial-gradient(rgba(255,255,255,.9) 1px,transparent 1.2px);background-size:12px 12px;pointer-events:none}
+.imp-regua{position:relative;z-index:2;display:flex;align-items:center;gap:8px;max-width:100%;height:16px;margin-bottom:10px;border-left:1.5px solid var(--caramelo);border-right:1.5px solid var(--caramelo)}
+.imp-regua i{flex:1;border-top:1.5px dashed rgba(227,167,90,.55)}
+.imp-regua span{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--caramelo2);white-space:nowrap}
 .imp-boca{position:relative;z-index:2;flex:none;width:min(100%,336px);height:18px;border-radius:9px;background:linear-gradient(#120703,#3A1C0E);box-shadow:inset 0 2px 5px rgba(0,0,0,.8),0 1px 0 rgba(246,206,142,.28)}
-.imp-papel{position:relative;z-index:1;margin-top:-9px;box-shadow:0 22px 34px -16px rgba(0,0,0,.75)}
+.imp-papel{position:relative;z-index:1;max-width:100%;margin-top:-9px;box-shadow:0 22px 34px -16px rgba(0,0,0,.75)}
+.imp-papel .cupom{max-width:100%}
 .imp-papel.sai{animation:imp-sai .75s cubic-bezier(.2,.7,.2,1)}
 @keyframes imp-sai{from{transform:translateY(-62%)}}
 @media (prefers-reduced-motion:reduce){.imp-papel.sai{animation:none}}
-.imp-auto{padding:14px 16px;border-radius:18px;background:var(--sup);box-shadow:inset 0 0 0 1.5px var(--linha)}
-.imp-op{display:flex;flex-wrap:wrap;gap:16px 26px;margin:22px 0 4px}
-.imp-passos{margin-top:26px;padding-top:22px;border-top:1px solid var(--linha)}
-.imp-passos ol{display:grid;gap:13px;margin:13px 0 16px;padding:0;list-style:none;counter-reset:passo}
-.imp-passos li{position:relative;padding-left:40px;font-size:14.5px;line-height:1.42;counter-increment:passo}
-.imp-passos li::before{content:counter(passo);position:absolute;left:0;top:-2px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-family:var(--serif);font-size:15px;font-weight:700;color:var(--caramelo2);background:var(--choc)}
-.imp-passos li small{display:block;margin-top:3px;font-size:12.5px;color:var(--txt2)}
+/* cadastro */
+.imp-form-sub{margin-top:8px;max-width:52ch}
+.imp-modelos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0 24px}
+.imp-modelo{display:grid;grid-template-columns:46px minmax(0,1fr);gap:3px 14px;align-content:start;padding:18px;border-radius:22px;text-align:left;background:var(--sup);box-shadow:inset 0 0 0 1.5px var(--linha);transition:transform .15s ease-out,box-shadow .15s ease-out,background .15s}
+.imp-modelo:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1.5px rgba(227,167,90,.7)}
+.imp-modelo .ic{grid-row:span 2;display:grid;place-items:center;width:46px;height:46px;border-radius:15px;color:var(--cacau);background:var(--sup2);transition:background .15s,color .15s}
+.imp-modelo b{font-size:16.5px;line-height:1.2}
+.imp-modelo small{font-size:13px;line-height:1.35;color:var(--txt2)}
+.imp-modelo.on{background:linear-gradient(160deg,#FFF3E0,var(--sup) 70%);box-shadow:inset 0 0 0 2px var(--caramelo),0 18px 32px -22px rgba(227,167,90,1)}
+.imp-modelo.on .ic{color:var(--caramelo2);background:linear-gradient(160deg,var(--choc2),var(--choc))}
+.imp-campos{display:grid;grid-template-columns:minmax(0,1.3fr) auto auto;gap:18px 26px;align-items:start}
+.imp-auto{margin-top:22px;padding:14px 16px;border-radius:18px;background:var(--sup);box-shadow:inset 0 0 0 1.5px var(--linha)}
+.imp-form-pe{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
+/* impressora cadastrada: cartão com o estado de agora */
+.imp-cartao{position:relative;padding:26px 26px 22px;border-radius:28px;border:1.5px solid transparent;overflow:hidden;
+  background:linear-gradient(var(--sup),var(--sup)) padding-box,linear-gradient(135deg,#E3A75A,rgba(123,63,30,.18) 50%,#E3A75A) border-box;box-shadow:0 34px 60px -40px rgba(75,36,20,.6)}
+.imp-cartao::before{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(227,167,90,.32),transparent 68%);pointer-events:none}
+.imp-cartao>*{position:relative}
+.imp-cartao-topo{display:flex;align-items:center;gap:18px}
+.imp-cartao-topo .h2{margin:4px 0 2px;overflow-wrap:anywhere}
+.imp-selo{flex:none;display:grid;place-items:center;width:66px;height:66px;border-radius:22px;color:var(--caramelo2);background:linear-gradient(160deg,var(--choc2),var(--choc));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 16px 26px -14px rgba(42,19,10,.85)}
+.imp-selo svg{width:32px;height:32px}
+.imp-estado{display:grid;margin-top:20px;list-style:none}
+.imp-estado li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 0;border-top:var(--tracejado)}
+.imp-estado .ic{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--txt2);background:var(--sup2)}
+.imp-estado .ic svg{width:16px;height:16px;stroke-width:2.4}
+.imp-estado .ok .ic{color:var(--verde);background:rgba(42,123,75,.14)}
+.imp-estado .alerta .ic{color:#9A5B12;background:rgba(227,167,90,.3)}
+.imp-estado b{display:block;font-size:15.5px;line-height:1.25}
+.imp-estado .t{display:block;font-size:13.5px;line-height:1.35;color:var(--txt2)}
+.imp-aqui{margin-top:4px;padding:12px 14px;border-radius:16px;background:rgba(227,167,90,.14)}
+.imp-cartao-pe{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.imp-cartao-pe svg{width:17px;height:17px}
+/* passo a passo */
+.imp-passos ol{display:grid;gap:18px;margin:20px 0 18px;padding:0;list-style:none;counter-reset:passo}
+.imp-passos li{position:relative;padding-left:46px;font-size:15px;line-height:1.45;counter-increment:passo}
+.imp-passos li::before{content:counter(passo);position:absolute;left:0;top:-3px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-family:var(--serif);font-size:16px;font-weight:700;color:var(--caramelo2);background:var(--choc)}
+.imp-passos li small{display:block;margin-top:4px;font-size:13px;color:var(--txt2)}
+.imp-cfg{display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px 12px;align-items:center;margin:10px 0 2px;padding:12px 14px;border-radius:16px;background:var(--sup2)}
+.imp-cfg>span{font-size:13.5px;color:var(--txt2)}
+.imp-cfg code{justify-self:start;padding:3px 9px;border-radius:9px;font:800 13.5px/1.3 ui-monospace,Consolas,monospace;color:var(--creme);background:var(--choc)}
+.imp-bt-atalho{margin-top:10px}
+.imp-depois{font-style:italic}
+@media (max-width:1180px){
+  .imp-grade{grid-template-columns:1fr;grid-template-areas:"estado" "lado" "passos";gap:48px}
+  .imp-lado{position:static}
+}
+@media (max-width:640px){
+  .imp-modelos,.imp-campos{grid-template-columns:1fr}
+  .imp-cartao{padding:22px 18px 18px}
+  .imp-cfg{grid-template-columns:1fr}
+  .imp-palco{margin-left:-6px;margin-right:-6px;padding-left:6px;padding-right:6px}
+}
 #cupom-imp{display:none}
 #cupom-imp.medir{display:block;position:absolute;left:-10000px;top:0;visibility:hidden}
 /* o cupom: só preto, tudo em negrito (térmica não tem cinza), medidas em mm */
@@ -686,6 +743,7 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .cupom.l58 .c-tipo{font-size:10pt}
 .cupom.l58 .c-total{font-size:11.5pt}
 .cupom.l58 .c-comp{font-size:8.2pt}
+.cupom.l48{width:48mm;padding:3mm .5mm 5mm}
 
 @media print{
   @page{size:A4;margin:0}

@@ -1073,3 +1073,6 @@ html.escuro .pag-op.agora.marcado{box-shadow:inset 0 0 0 2px var(--caramelo)}
 .card-pedido .rod-btns .btn-borda{white-space:nowrap}
 .pagar-pix{width:100%;justify-content:center;height:46px;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.pix-espera i,.pix-esq i,.pix-esq b,.pix-esq u,.pix-ok,.pix-cartao{animation:none}}
+
+/* partes que só aparecem no computador (pc.css) */
+.pc-so{display:none}

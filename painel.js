@@ -49,7 +49,7 @@
   // no banco os eventos chegam somados (n = quantos); na demonstração, um por linha
   const qtdEv = e => e.n || 1;
   const P = window.PAINEL = { telas: {}, E };
-  const ORDEM = ["inicio", "producao", "financeiro", "relatorios", "cardapio", "clientes", "meta", "loja"];
+  const ORDEM = ["inicio", "producao", "financeiro", "relatorios", "cardapio", "clientes", "meta", "loja", "impressora"];
   let atual = "", novosAgora = new Set(), relogioTique = 0, pixVisto = 0;
 
   // ---------- contas usadas em mais de uma área ----------
@@ -296,12 +296,12 @@
     montar(el) {
       const ab = emAberto().sort((a, b) => a.quando < b.quando ? -1 : 1), hoje = diaLocal(Date.now());
       const fim = E.pedidos.filter(p => !p.manual && ["entregue", "cancelado"].includes(p.status) && diaLocal(p.horas[p.status] || p.quando) === hoje);
-      const de = s => ab.filter(p => p.status === s), imp = P.impConf ? P.impConf() : {};
+      const de = s => ab.filter(p => p.status === s), imp = P.impAtiva ? P.impAtiva() : false;
       if (!de(this.aba).length && ab.length && !this.escolheu) this.aba = (COLUNAS.find(c => de(c[0]).length) || COLUNAS[0])[0];
       el.innerHTML = cab({
         olho: "Cozinha · atualiza sozinho", titulo: "Produção",
         texto: ab.length ? `${ab.length} ${ab.length === 1 ? "pedido em andamento" : "pedidos em andamento"}. O mais antigo fica em cima. Cada toque aqui muda o que o cliente vê em “Acompanhar”.` : "Nenhum pedido em andamento agora. Quando alguém confirmar um pedido no site, ele aparece aqui na hora, com aviso sonoro.",
-        acoes: `<span class="relogio num" id="relogio">${hm(Date.now())}</span><button class="bt linha" data-acao="som" aria-pressed="${somLigado}">${somLigado ? ICO.som + "Som ligado" : ICO.mudo + "Som desligado"}</button>${P.abrirImpressora ? `<button class="bt linha${imp.auto ? " imp-on" : ""}" data-acao="impressora">${ICO.impressora}${imp.auto ? `Imprime sozinho · ${imp.largura} mm` : "Impressora"}</button>` : ""}`,
+        acoes: `<span class="relogio num" id="relogio">${hm(Date.now())}</span><button class="bt linha" data-acao="som" aria-pressed="${somLigado}">${somLigado ? ICO.som + "Som ligado" : ICO.mudo + "Som desligado"}</button>${P.impAtiva ? `<button class="bt linha${imp ? " imp-on" : ""}" data-ir="impressora">${ICO.impressora}${imp ? "Imprimindo sozinho" : "Impressora"}</button>` : ""}`,
       }) + `<div class="miolo">${faixaDemo()}
         <div class="etapas-abas" role="tablist">${COLUNAS.map(([s, , curto]) => `<button role="tab" data-aba="${s}" class="${s === this.aba ? "on" : ""}" aria-selected="${s === this.aba}"><b class="num">${de(s).length}</b>${curto}</button>`).join("")}</div>
         <div class="trilho${this.quieto ? " quieto" : ""}">${COLUNAS.map(([s, nome]) => `<section class="col${s === this.aba ? " on" : ""}" data-col="${s}">
@@ -439,7 +439,6 @@
     const a = e.target.closest("[data-acao]"); if (!a) return;
     if (a.dataset.acao === "sair") { clearInterval(relogioTique); B.sair(); mostrarEntrada(); }
     else if (a.dataset.acao === "apagar-exemplos") apagarExemplos();
-    else if (a.dataset.acao === "impressora") { if (P.abrirImpressora) P.abrirImpressora(); }
     else if (a.dataset.acao === "som") { somLigado = !somLigado; localStorage.setItem("pc_painel_som", somLigado ? "sim" : "nao"); if (somLigado) tocar(); remontar(); }
   });
   window.addEventListener("hashchange", () => { const n = location.hash.slice(1); if (n && n !== atual && !$("#painel").hidden) ir(n); });

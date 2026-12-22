@@ -108,6 +108,21 @@
   function badge() {
     const n = carrinho.reduce((s, l) => s + l.qtd, 0), b = $("#badge-carrinho");
     b.hidden = !n; b.textContent = n;
+    cestaPc(n);
+  }
+  // computador: carrinho na barra de cima e o pedido sempre à vista do lado
+  function cestaPc(n) {
+    const el = $("#pc-cesta"), cn = $("#pc-carrinho-n"), cv = $("#pc-carrinho-v"), v = subtotal();
+    if (cn) { cn.hidden = !n; cn.textContent = n; }
+    if (cv) cv.textContent = n ? brl(v) : "";
+    if (!el) return;
+    const seta = `<svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>`;
+    el.innerHTML = `<div class="pc-cesta-cab"><span class="pc-olho">Seu pedido</span><h3>${n ? `${n} ${n === 1 ? "item" : "itens"}` : "Ainda vazio"}</h3></div>
+      ${n ? `<ul class="pc-cesta-lista">${carrinho.map(l => `<li><b class="num">${l.qtd}x</b><span>${esc(String(l.nome).trim())}${(l.resumo || []).length ? `<small>${esc(l.resumo.map(r => (r.itens || []).map(t => String(t).replace(/^1x /, "")).join(", ")).filter(Boolean).join(" · "))}</small>` : ""}</span><em class="num">${brl(l.unit * l.qtd)}</em></li>`).join("")}</ul>
+        <div class="pc-cesta-tot"><span>Subtotal</span><b class="num">${brl(v)}</b></div>
+        <button class="btn-pedir" data-aba="carrinho">Finalizar pedido ${seta}</button>
+        <p class="pc-cesta-nota">A taxa de entrega aparece quando você escolhe o bairro.</p>`
+      : `<div class="pc-cesta-vazia"><span class="pc-cesta-pote" aria-hidden="true"></span><p>Escolha um doce no cardápio: ele aparece aqui, com o total.</p></div>`}`;
   }
 
   // ============ PIXEL DA META ============
@@ -204,7 +219,7 @@
   function pxComprou(numero, total, cli, forma) {
     const p = pxPendente();
     if (B && p && p.id) pxFichaGravada.then(() => B.marcarCheckout(p.id, { pedido: numero }));
-    pixel("Purchase", comForma({ ...pxCarrinho(total), order_id: numero }, forma), `pedido-${numero}-${Date.now().toString(36)}`, cli);
+    pixel("Purchase", comForma({ ...pxCarrinho(total), order_id: numero }, forma), `Purchase-${numero}-${Date.now().toString(36)}`, cli);
     localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); sessionStorage.removeItem(PX_PAG); pxForma = ""; // o próximo pedido conta de novo
   }
   if (PIXELS.length) {
@@ -259,6 +274,8 @@
   }
   const voltar = (cb) => { if (typeof cb === "function") depois = cb; history.back(); };
   window.addEventListener("popstate", fecharTopo);
+  // computador: as telas abrem na lateral; clicar no fundo escuro fecha a de cima
+  $("#camadas").addEventListener("click", e => { if (e.target.id === "camadas" && pilha.length) voltar(); });
   function fecharTudo(cb) { const n = pilha.length; if (typeof cb === "function") depois = cb; if (n) history.go(-n); else if (depois) { const f = depois; depois = null; f(); } }
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2600); }
   const svgVoltar = `<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>`;
@@ -283,6 +300,7 @@
     if (L.logo) { const f = document.createElement("link"); f.rel = "icon"; f.href = L.logo; document.head.appendChild(f); }
     const st = statusLoja(), sEl = $("#status-aberto");
     sEl.textContent = st.txt; sEl.className = st.aberto ? "aberto" : "fechado";
+    montarPc(st);
     montarPromo();
 
     // abas
@@ -319,6 +337,28 @@
     $("#rodape").textContent = L.descricao || "";
     espiarRolagem();
   }
+  // ---------- computador: barra de cima e vitrine ao lado da promoção ----------
+  function montarPc(st) {
+    const marca = $("#pc-marca"), status = $("#pc-status"), vit = $("#pc-vitrine");
+    if (marca) marca.innerHTML = L.logo_topo ? `<img src="${esc(L.logo_topo)}" alt="${esc(L.nome)}">` : `<b>${esc(L.nome)}</b>`;
+    if (status) { status.textContent = st.txt; status.className = "pc-status " + (st.aberto ? "aberto" : "fechado"); }
+    if (!vit) return;
+    const ic = {
+      moto: `<svg viewBox="0 0 24 24"><circle cx="6" cy="16.5" r="3"/><circle cx="18" cy="16.5" r="3"/><path d="M9 16.5h5l2-6h-4M13 6.5h3l2 4"/></svg>`,
+      sacola: `<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>`,
+      moeda: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.5-2.6-1.5M12 6.5V8M12 16v1.5"/></svg>`,
+    };
+    const inf = [];
+    if (L.aceita_entrega !== false && L.tempo_entrega) inf.push(["moto", "Entrega", L.tempo_entrega]);
+    if (L.aceita_retirada !== false && L.tempo_retirada) inf.push(["sacola", "Retirar na loja", L.tempo_retirada]);
+    if (L.pedido_minimo) inf.push(["moeda", "Pedido mínimo", brl(L.pedido_minimo)]);
+    vit.innerHTML = `<span class="pc-olho">Cardápio digital</span>
+      <h2 class="pc-frase">${esc(L.descricao || L.nome)}</h2>
+      <p class="pc-sub">Monte o seu pedido aqui e acompanhe cada etapa, da produção até chegar em você.</p>
+      ${inf.length ? `<div class="pc-infos">${inf.map(([k, t, v]) => `<span class="pc-info">${ic[k]}<small>${t}</small><b>${esc(v)}</b></span>`).join("")}</div>` : ""}
+      <div class="pc-acoes"><button class="btn-pedir" data-cat="0">Ver o cardápio <svg viewBox="0 0 24 24"><path d="M12 5v13M6 13l6 6 6-6"/></svg></button><button class="pc-link" data-aba="acompanhar">Acompanhar meu pedido</button></div>`;
+  }
+
   // ---------- retângulo de promoções (dados.js > promocoes) ----------
   let promos = [], promoAtual = 0, promoTimer;
   function montarPromo() {
@@ -423,7 +463,10 @@
   }
   function irCategoria(i) {
     const s = $("#cat-" + i); if (!s) return;
-    window.scrollTo({ top: s.getBoundingClientRect().top + scrollY - 48, behavior: "smooth" });
+    // no computador a barra de cima e as categorias ficam presas no topo: desconta a altura das duas
+    const topo = window.innerWidth >= 1024 ? (($("#pc-barra") || {}).offsetHeight || 0) + $("#abas").offsetHeight + 14 : 48;
+    if ($("#home").hidden) trocarAba("home");
+    window.scrollTo({ top: s.getBoundingClientRect().top + scrollY - topo, behavior: "smooth" });
   }
 
   // ============ PRODUTO ============
@@ -1148,7 +1191,7 @@
   function trocarAba(aba) {
     if (aba === "carrinho") return abrirCarrinho();
     if (aba === "acompanhar") return abrirAcompanhar();
-    document.querySelectorAll(".nav-baixo button").forEach(b => b.classList.toggle("ativo", b.dataset.aba === aba));
+    document.querySelectorAll(".nav-baixo button, .pc-menu button").forEach(b => b.classList.toggle("ativo", b.dataset.aba === aba));
     ["home", "tela-pedidos", "tela-promos"].forEach(id => $("#" + id).hidden = id !== aba);
     if (aba === "tela-pedidos") renderPedidos();
     if (aba === "tela-promos") renderPromos();
@@ -1168,7 +1211,7 @@
     if (t.dataset.prod) {
       return abrirProduto(porId(t.dataset.prod));
     }
-    if (t.dataset.aba) { pingoMenu(t, true); return trocarAba(t.dataset.aba); }
+    if (t.dataset.aba) { if (t.closest(".nav-baixo")) pingoMenu(t, true); return trocarAba(t.dataset.aba); }
     if (t.dataset.cat !== undefined) return irCategoria(t.dataset.cat);
     if (t.dataset.repetir !== undefined) {
       const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.repetir];

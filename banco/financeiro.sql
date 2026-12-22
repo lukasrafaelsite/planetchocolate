@@ -1,6 +1,7 @@
 -- =====================================================================
 -- PLANET CHOCOLATE: Financeiro, Pix pelo site (Asaas) e Relatórios
 -- Rode DEPOIS do instalar.sql. Cole tudo no SQL Editor e clique em Run.
+-- Depois dele, rode o banco/operadoras.sql (login das operadoras).
 -- Pode rodar mais de uma vez: não apaga nada do que já foi salvo.
 -- =====================================================================
 
@@ -303,12 +304,12 @@ begin
   return pc_pix_avancar(p, 5);
 end $$;
 
--- PAINEL: confere os Pix que ainda não caíram (para quando o cliente fecha o site antes de confirmar).
+-- PAINEL e página das operadoras: confere os Pix que ainda não caíram (para quando o cliente fecha o site antes de confirmar).
 create or replace function public.pc_pix_conferir() returns int
 language plpgsql security definer set search_path = public as $$
 declare x record; n int := 0;
 begin
-  perform pc_exigir_equipe();
+  perform pc_exigir_operacao();
   for x in select pedido from pc_pix where pago_em is null and erro is null and criado > now() - interval '3 hours' order by criado desc limit 20 loop
     perform pc_pix_avancar(x.pedido, 15);
     n := n + 1;

@@ -36,7 +36,11 @@
   const aleatorio = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const dig = t => { let d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.startsWith("55")) d = d.slice(2); return d; };
   const ETAPAS = ["recebido", "producao", "motoboy", "entregue"];
-  const NO_PAINEL = /painel/i.test(location.pathname);
+  // página das operadoras (/operadora): login próprio, só pedidos e esgotados
+  const NA_OPERACAO = /operadora/i.test(location.pathname);
+  const NO_PAINEL = /painel/i.test(location.pathname) || NA_OPERACAO;
+  // cada página guarda a sua entrada: sair de uma não derruba a outra
+  const K_ENTRADA = NA_OPERACAO ? "pc_operadora_sessao" : "pc_painel_sessao";
 
   // De qual anúncio a visita veio: o link do anúncio termina com ?an=nome-do-anuncio. Vale por 7 dias.
   function lerOrigem() {
@@ -170,14 +174,29 @@
       });
     },
 
+    // ---------- PÁGINA DAS OPERADORAS: pedidos dos últimos 3 dias, loja e cardápio ----------
+    async operacao() {
+      const s = BASE.sessao() || {}, limite = Date.now() - 3 * 864e5;
+      const [loja, cardapio, pedidos] = await Promise.all([BASE.loja(), BASE.cardapio(), ler("pedidos", [])]);
+      return { agora: agoraIso(), quem: { email: s.email || "", papel: "operadora", nome: "" }, loja, cardapio,
+        pedidos: pedidos.filter(p => !p.manual && new Date(p.quando).getTime() > limite) };
+    },
+    // produto esgotado: some do site até voltar; "qual" é o código do produto (ou o nome, se não tiver código)
+    pausar(qual, pausar) {
+      return mudar("cardapio", c => c.map(cat => Object.assign({}, cat, { produtos: cat.produtos.map(p => {
+        if (!(p.id ? p.id === qual : p.nome === qual)) return p;
+        const n = Object.assign({}, p); if (pausar) n.pausado = true; else delete n.pausado; return n;
+      }) })), copia(window.CARDAPIO));
+    },
+
     // ---------- ACESSO AO PAINEL (na demonstração qualquer e-mail e senha entram) ----------
-    sessao() { try { return JSON.parse(localStorage.getItem("pc_painel_sessao") || "null"); } catch (e) { return null; } },
+    sessao() { try { return JSON.parse(localStorage.getItem(K_ENTRADA) || "null"); } catch (e) { return null; } },
     async entrar(email, senha) {
       if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Digite um e-mail válido.");
       if (!senha) throw new Error("Digite a senha.");
-      const s = { email, desde: agoraIso() }; localStorage.setItem("pc_painel_sessao", JSON.stringify(s)); return s;
+      const s = { email, desde: agoraIso() }; localStorage.setItem(K_ENTRADA, JSON.stringify(s)); return s;
     },
-    sair() { localStorage.removeItem("pc_painel_sessao"); },
+    sair() { localStorage.removeItem(K_ENTRADA); },
 
     // ---------- só para os dados de exemplo da demonstração ----------
     _ler: ler, _gravar: gravar, _mudar: mudar,
@@ -192,7 +211,7 @@
   if (CFG.url && CFG.chave) ligarBanco(String(CFG.url).trim().replace(/\/+$/, ""), String(CFG.chave).trim());
 
   function ligarBanco(URL_B, CHAVE_B) {
-    const K_SESSAO = "pc_painel_sessao", K_SITE = "pc_site_cache", K_FILA = "pc_pedidos_fila";
+    const K_SESSAO = K_ENTRADA, K_SITE = "pc_site_cache", K_FILA = "pc_pedidos_fila";
     const espera = ms => new Promise(r => setTimeout(r, ms));
     const lerSessao = () => { try { const s = JSON.parse(localStorage.getItem(K_SESSAO) || "null"); return s && s.refresh_token ? s : null; } catch (e) { return null; } };
     const guardarSessao = r => {
@@ -303,6 +322,9 @@
     BASE.mudarStatus = (qual, status) => rpcEquipe("pc_status", { pedido: +qual, novo: status }).then(() => { mov.lido = 0; });
     BASE.vendaManual = v => rpcEquipe("pc_venda_manual", { v }).then(r => { mov.lido = 0; return r; });
     BASE.baixa = (qual, m) => rpcEquipe("pc_baixa", { pedido: +qual, mudanca: m }).then(() => { mov.lido = 0; });
+    // página das operadoras (banco/operadoras.sql): sem data = tudo; com data = só o que mudou
+    BASE.operacao = aPartir => rpcEquipe("pc_operacao", { a_partir: aPartir || null });
+    BASE.pausar = (qual, pausar) => rpcEquipe("pc_pausar", { produto: String(qual), pausar: !!pausar });
     BASE.conferirPix = () => rpcEquipe("pc_pix_conferir").then(n => { if (n) mov.lido = 0; return n || 0; });
     // no site, quem marca é o visitante (saiu / pediu); no painel, a equipe (já falei / tirar da lista)
     BASE.marcarCheckout = (id, mudanca) => (NO_PAINEL
@@ -334,10 +356,11 @@
         throw new Error("Não deu para falar com o servidor. Confira a internet e tente de novo.");
       }
       guardarSessao(r); geral = null; zerarMovimento();
-      try { await lerGeral(); }
+      // o painel do administrador só abre para o dono; a página das operadoras, para o dono e as operadoras
+      try { await (NA_OPERACAO ? BASE.operacao(new Date().toISOString()) : lerGeral()); }
       catch (e) {
         localStorage.removeItem(K_SESSAO);
-        throw new Error(e.status === 401 || e.status === 403 ? "Este e-mail não está liberado para o painel desta loja." : "Entrou, mas não deu para abrir os dados. Tente de novo.");
+        throw new Error(e.status === 401 || e.status === 403 ? (NA_OPERACAO ? "Este e-mail não está liberado para os pedidos desta loja." : "Este e-mail não está liberado para o painel desta loja.") : "Entrou, mas não deu para abrir os dados. Tente de novo.");
       }
       return lerSessao();
     };
