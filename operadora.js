@@ -148,8 +148,9 @@
     } else if (lp && P.impProgramaLigado) {
       const on = P.impProgramaLigado(), parou = !on && !!(P.impProgramaParou && P.impProgramaParou());
       lp.classList.toggle("ligado", on); lp.classList.toggle("parou", parou);
-      $("b", lp).textContent = on ? "Impressão ligada" : parou ? "A impressão parou" : "Baixar o aplicativo da loja";
-      $("small", lp).textContent = on ? "O computador da impressora está imprimindo. Clique para baixar o aplicativo em outro computador." : parou ? "Os pedidos não estão saindo no papel. Abra o aplicativo Pedidos Planet Chocolate no computador da impressora." : "Os pedidos com impressão automática, num programa no computador";
+      // o botão sempre diz que baixa o aplicativo; o estado da impressão vai embaixo
+      $("b", lp).textContent = parou ? "A impressão parou" : "Baixar o aplicativo da loja";
+      $("small", lp).textContent = on ? "Pedidos Planet Chocolate · impressão ligada agora" : parou ? "Clique para baixar o aplicativo Pedidos Planet Chocolate e abrir no computador da impressora." : "Pedidos Planet Chocolate · imprime cada pedido sozinho";
     }
     const baixo = $("#nav-baixo");
     $("#nav-lado").innerHTML = botoes; baixo.innerHTML = botoes;
