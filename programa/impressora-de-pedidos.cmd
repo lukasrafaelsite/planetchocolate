@@ -17,7 +17,7 @@ exit /b
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.Web.Extensions
-$VERSAO = '1.0'
+$VERSAO = '1.1'
 $URL = 'https://kbsnyvtygsonvvmtjous.supabase.co'; if ($env:PC_IMP_URL) { $URL = $env:PC_IMP_URL }
 $CHAVE = 'sb_publishable_kIEuSoKzOnGJ4kuC7K9lZA_i6-adYsd'; if ($env:PC_IMP_CHAVE) { $CHAVE = $env:PC_IMP_CHAVE }
 $PASTA = Join-Path $env:LOCALAPPDATA 'PlanetImpressora'; if ($env:PC_IMP_PASTA) { $PASTA = $env:PC_IMP_PASTA }
@@ -75,9 +75,24 @@ public static class PlanetRaw {
     } finally { ClosePrinter(h); }
     return "";
   }
+  // tira o "modo de selecao" da janela preta: com ele, um clique dentro da janela congela o programa
+  // (para de ler e de imprimir os pedidos) ate alguem apertar uma tecla
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern IntPtr GetStdHandle(int nStdHandle);
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool GetConsoleMode(IntPtr hConsoleHandle, out uint lpMode);
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool SetConsoleMode(IntPtr hConsoleHandle, uint dwMode);
+  public static bool SemSelecao() {
+    IntPtr h = GetStdHandle(-10);
+    uint m;
+    if (!GetConsoleMode(h, out m)) return false;
+    return SetConsoleMode(h, (m & ~0x40u) | 0x80u);
+  }
 }
 '@
 }
+try { [void][PlanetRaw]::SemSelecao() } catch {}
 
 # so para teste: confere a parte que fala com o Windows e sai
 if ($env:PC_IMP_SO_RAW) { Write-Output ('RAW: ' + [PlanetRaw]::Enviar('Impressora que nao existe 123', [byte[]](27, 64), 'teste')); return }
@@ -478,7 +493,8 @@ $script:inicio = [DateTimeOffset]::UtcNow
 $script:desde = $null; $script:loja = $null; $script:pix = @{}; $script:falhas = @{}
 $script:ultimo = ''; $script:erro = ''; $script:sinal = [datetime]::MinValue; $script:pixVisto = [datetime]::MinValue; $script:avisouSinal = $false
 Write-Host ''
-Anota ('Impressora ligada em "' + $script:conf['impressora'] + '" - ' + $script:conf['colunas'] + ' letras por linha - ' + $script:conf['vias'] + ' via(s). Deixe esta janela aberta (pode minimizar).') 'Cyan'
+Anota ('Impressora ligada em "' + $script:conf['impressora'] + '" - ' + $script:conf['colunas'] + ' letras por linha - ' + $script:conf['vias'] + ' via(s). Deixe esta janela aberta (pode minimizar).') 'Cyan'
+Write-Host 'Nao precisa clicar aqui dentro: os pedidos saem sozinhos.' -ForegroundColor DarkGray
 
 function Imprime($p, [string]$porque) {
   $id = [string](V $p 'id'); $nr = Limpo (V $p 'numero')

@@ -140,9 +140,10 @@
     // botão do programa da loja: mostra quando ele está ligado (o estado vem do painel-impressora.js)
     const lp = $("#lado-programa");
     if (lp && P.impProgramaLigado) {
-      const on = P.impProgramaLigado(); lp.classList.toggle("ligado", on);
-      $("b", lp).textContent = on ? "Programa ligado" : "Baixar programa da loja";
-      $("small", lp).textContent = on ? "Imprimindo sozinho. Clique para baixar em outro computador." : "Imprime sozinho e abre os pedidos quando o computador ligar";
+      const on = P.impProgramaLigado(), parou = !on && !!(P.impProgramaParou && P.impProgramaParou());
+      lp.classList.toggle("ligado", on); lp.classList.toggle("parou", parou);
+      $("b", lp).textContent = on ? "Programa ligado" : parou ? "Programa de impressão parou" : "Baixar programa da loja";
+      $("small", lp).textContent = on ? "Imprimindo sozinho. Clique para baixar em outro computador." : parou ? "Os pedidos não estão saindo no papel. Abra “Impressora de pedidos” na Área de Trabalho." : "Imprime sozinho e abre os pedidos quando o computador ligar";
     }
     const baixo = $("#nav-baixo");
     $("#nav-lado").innerHTML = botoes; baixo.innerHTML = botoes;

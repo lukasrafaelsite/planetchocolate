@@ -37,9 +37,17 @@
   const ativa = (c = conf()) => cadastrada(c) && c.auto && (noAtalho() || c.aqui);
   // ---------- programa de impressão (computador da loja, banco/programa.sql) ----------
   // ligado = deu sinal nos últimos 90 s (pela hora do banco, não a deste aparelho)
-  let programa = null, programaLido = 0;
-  const programaLigado = () => !!(programa && programa.visto && new Date(programa.agora || Date.now()) - new Date(programa.visto) < 90000);
-  P.impConf = conf; P.impAtiva = () => ativa() || programaLigado(); P.impProgramaLigado = () => programaLigado();
+  // programaSabido = já leu o estado pelo menos uma vez (antes disso o navegador não imprime nada sozinho)
+  let programa = null, programaLido = 0, programaSabido = false;
+  const sinalHa = () => (programa && programa.visto ? new Date(programa.agora || Date.now()) - new Date(programa.visto) : Infinity);
+  const programaLigado = () => sinalHa() < 90000;
+  // a loja imprime pelo programa (deu sinal nos últimos 3 dias): aí o navegador nunca imprime sozinho,
+  // porque fora do atalho ele abriria a janela de imprimir. Programa parado = aviso na tela, não janela.
+  const usaPrograma = () => sinalHa() < 3 * 864e5;
+  const programaParou = () => usaPrograma() && !programaLigado();
+  const estadoPrograma = () => (programaLigado() ? "ligado" : programaParou() ? "parou" : "");
+  P.impConf = conf; P.impAtiva = () => programaLigado() || (!usaPrograma() && ativa());
+  P.impProgramaLigado = () => programaLigado(); P.impProgramaParou = () => programaParou();
 
   // ---------- o atalho chega com o cadastro no endereço ----------
   const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -173,24 +181,36 @@
   async function lerPrograma(forcar) {
     if (!forcar && Date.now() - programaLido < 15000) return;
     programaLido = Date.now();
-    const antes = programaLigado();
-    try { programa = await B.programaEstado(); } catch (e) { programa = e && e.status === 404 ? { faltaSql: true } : programa; }
+    const antes = estadoPrograma();
+    try { programa = await B.programaEstado(); programaSabido = true; }
+    catch (e) { if (e && e.status === 404) { programa = { faltaSql: true }; programaSabido = true; } }
     const st = $("#imp-prog-estado"); if (st) st.outerHTML = programaEstadoHtml();
-    if (antes !== programaLigado()) U.pintarMenu();
+    if (antes !== estadoPrograma()) U.pintarMenu();
   }
-  (P.depoisDeLer = P.depoisDeLer || []).push(() => { lerPrograma(); });
 
   // depois de cada leitura do banco: o que chegou e ainda não saiu no papel
+  const avisados = new Set();
   function conferir() {
     if (sessao(PULAR)) { sessaoPor(PULAR, null); pularFila(); return; }
-    if (!ativa() || programaLigado()) return;   // com o programa ligado, quem imprime é ele
+    if (!programaSabido) return;   // ainda não sabe se o programa está ligado: confere na próxima leitura
+    if (usaPrograma()) {
+      // quem imprime é o programa. O que ele já pegou fica marcado aqui também, para nunca sair de novo pelo navegador.
+      if (programaLigado()) return pularFila();
+      const novos = naFila().filter(p => !avisados.has(chave(p)));
+      if (!novos.length) return;
+      novos.forEach(p => avisados.add(chave(p)));
+      return aviso("O programa de impressão está desligado: o pedido não saiu no papel. Abra “Impressora de pedidos” na Área de Trabalho.");
+    }
+    if (!ativa()) return;
     const m = ler(FEITOS, {});
     const novos = naFila().filter(p => !m[chave(p)]).sort((a, b) => (a.quando < b.quando ? -1 : 1));
     if (!novos.length) return;
     novos.forEach(p => imprimir(p));
     aviso(novos.length === 1 ? `Imprimindo o pedido nº ${novos[0].numero}` : `Imprimindo ${novos.length} pedidos`);
   }
-  (P.depoisDeLer = P.depoisDeLer || []).push(conferir);
+  // primeiro o estado do programa, depois a conferência (antes as duas corriam juntas e, ao abrir a página,
+  // o navegador imprimia achando que o programa estava desligado)
+  (P.depoisDeLer = P.depoisDeLer || []).push(async () => { try { await lerPrograma(); conferir(); } catch (e) {} });
 
   // ---------- atalho do Windows: abre o painel imprimindo direto, sem janela ----------
   // ajuste = mesma janela (mesmo perfil do Chrome), mas mostrando a janela de impressão: o que for escolhido nela
@@ -233,6 +253,7 @@
   function programaEstadoHtml() {
     if (programa && programa.faltaSql) return `<div class="imp-prog-st falta" id="imp-prog-estado"><i></i><span><b>Falta atualizar o banco</b>Rode o banco/programa.sql no Supabase para o painel ver o programa.</span></div>`;
     if (programaLigado()) return `<div class="imp-prog-st ok" id="imp-prog-estado"><i></i><span><b>Ligado</b>Impressora: ${esc(programa.impressora || "—")}${programa.ultimo ? ` · último pedido nº ${esc(programa.ultimo)}` : ""}${programa.erro ? ` · último erro: ${esc(programa.erro)}` : ""}</span></div>`;
+    if (programaParou()) return `<div class="imp-prog-st parou" id="imp-prog-estado"><i></i><span><b>Parou</b>Último sinal ${esc(quando(programa.visto))}. Os pedidos não saem no papel até ele ligar de novo: abra “Impressora de pedidos” na Área de Trabalho.</span></div>`;
     return `<div class="imp-prog-st" id="imp-prog-estado"><i></i><span><b>Desligado</b>${programa && programa.visto ? `Último sinal ${esc(quando(programa.visto))}.` : "Nenhum computador com o programa ainda."}</span></div>`;
   }
 
@@ -357,6 +378,8 @@
       const m = MODELOS[c.modelo], at = noAtalho();
       const auto = programaLigado()
         ? est("ok", ok, "Quem imprime é o programa", "O programa de impressão está ligado, então este navegador não imprime sozinho (para não sair duas vezes).")
+        : programaParou()
+        ? est("alerta", alerta, "O programa de impressão parou", "Esta loja imprime pelo programa, então o navegador não imprime sozinho. Abra “Impressora de pedidos” na Área de Trabalho do computador da impressora.")
         : c.auto
         ? est("ok", ok, "Imprime sozinho", "Cada pedido novo sai no papel assim que chega.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto" checked><i></i></label>`)
         : est("alerta", alerta, "Impressão sozinha desligada", "Os pedidos só saem quando você aperta Imprimir na comanda.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto"><i></i></label>`);

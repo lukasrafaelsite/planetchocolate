@@ -662,6 +662,9 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .imp-prog-st b{display:block;font-size:15px;color:var(--creme)}
 .imp-prog-st.ok i{background:#5BD98A;box-shadow:0 0 0 4px rgba(91,217,138,.22);animation:imp-vivo 2s ease-in-out infinite}
 .imp-prog-st.falta i{background:var(--caramelo)}
+.imp-prog-st.parou{color:#FFE1DA;background:rgba(190,52,36,.2);box-shadow:inset 0 0 0 1px rgba(255,122,107,.45)}
+.imp-prog-st.parou b{color:#FFB4A6}
+.imp-prog-st.parou i{animation:imp-vivo 1.2s ease-in-out infinite}
 @keyframes imp-vivo{50%{box-shadow:0 0 0 8px rgba(91,217,138,0)}}
 .imp-prog-passos{display:grid;gap:12px;margin:18px 0 0;padding:0;list-style:none;counter-reset:pp}
 .imp-prog-passos li{position:relative;padding-left:40px;font-size:14.5px;line-height:1.45;color:rgba(255,244,230,.78);counter-increment:pp}
@@ -670,7 +673,7 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .imp-prog-passos .bt{display:flex;width:max-content;margin-top:10px}
 .imp-prog-passos .bt svg{width:17px;height:17px}
 .imp-prog-nota{margin-top:16px;padding-top:14px;border-top:1px dashed rgba(246,206,142,.3);font-size:13px;line-height:1.45;color:rgba(255,244,230,.62)}
-@media (prefers-reduced-motion:reduce){.imp-prog-st.ok i{animation:none}}
+@media (prefers-reduced-motion:reduce){.imp-prog-st.ok i,.imp-prog-st.parou i{animation:none}}
 .imp-lado{position:sticky;top:22px}
 .imp-lado .h2{margin-top:6px}
 .imp-qual{margin-top:16px}

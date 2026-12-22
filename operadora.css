@@ -12,6 +12,12 @@
 .lado-programa.ligado{color:#C9F2D6;background:rgba(42,123,75,.28);box-shadow:inset 0 0 0 1px rgba(120,220,160,.35)}
 .lado-programa.ligado small{color:rgba(201,242,214,.75)}
 .lado-programa.ligado svg{stroke:#5BD98A}
+/* a loja imprime pelo programa e ele parou: os pedidos não estão saindo no papel */
+.lado-programa.parou{color:#FFE1DA;background:rgba(190,52,36,.34);box-shadow:inset 0 0 0 1px rgba(255,122,107,.55),0 10px 26px -14px rgba(255,90,70,.7);animation:lado-parou 1.6s ease-in-out infinite}
+.lado-programa.parou small{color:rgba(255,225,218,.82)}
+.lado-programa.parou svg{stroke:#FF8A78}
+@keyframes lado-parou{50%{box-shadow:inset 0 0 0 1px rgba(255,122,107,.9),0 10px 30px -10px rgba(255,90,70,.95)}}
+@media (prefers-reduced-motion:reduce){.lado-programa.parou{animation:none}}
 
 /* ---------- cabeçalho compacto: a operação precisa de altura para os pedidos ---------- */
 .op-cab{padding:22px 30px 26px}

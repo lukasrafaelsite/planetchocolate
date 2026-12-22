@@ -162,7 +162,10 @@ PROGRAMA DA LOJA / DE IMPRESSÃO (o jeito recomendado; programa/impressora-de-pe
    - Guarda o login criptografado pelo próprio Windows (a senha não fica guardada) e abre sozinho quando o computador liga.
    - Imprime pedido novo, pedido com Pix pelo site quando o Pix cai, e o que for pedido pelo botão Imprimir do painel.
    - Na primeira vez não imprime os pedidos que já estavam esperando. Pasta dele: %LOCALAPPDATA%\PlanetImpressora (registro.txt).
-   - A área Impressora mostra se ele está ligado (sinal a cada 30 s). Com ele ligado, o navegador não imprime sozinho.
+   - A área Impressora mostra se ele está ligado (sinal a cada 30 s). Loja que usa o programa (sinal nos últimos 3 dias):
+     o navegador NUNCA imprime sozinho, nem com impressora cadastrada nele (fora do atalho abriria a janela de imprimir).
+     Se o programa parar, a página das operadoras mostra "Programa de impressão parou" em vermelho e avisa a cada pedido.
+   - A janela preta não congela com clique (versão 1.1 desliga o modo de seleção do Windows).
    - Precisa do banco/programa.sql rodado uma vez no Supabase.
 
 IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da Produção)
