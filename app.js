@@ -924,8 +924,12 @@
   let exemplo = "producao";
   async function buscarPedidos(tel) { return B ? B.pedidosDoTelefone(tel) : []; }
 
+  // motoboy da Charlun chamado, mas ainda não pegou o pedido: para o cliente, o pedido ainda não saiu
+  const ESPERA_MOTO = ["AGENDADO", "PEDINDO", "PENDING", "ACCEPTED", "PICKUP_ONGOING", "ARRIVED_AT_MERCHANT"];
+  const esperandoMoto = p => p.tipo === "entrega" && p.status === "motoboy" && !!p.moto && ESPERA_MOTO.includes(p.moto.status);
   function frasePedido(p) {
     if (p.status === "cancelado") return "Este pedido foi cancelado. Se tiver alguma dúvida, fale com a loja pelo WhatsApp.";
+    if (esperandoMoto(p)) return p.moto.status === "ARRIVED_AT_MERCHANT" ? "Seu pedido está pronto e o motoboy já chegou na loja para buscar." : "Seu pedido está pronto. Assim que o motoboy pegar, aparece aqui “Saiu com o motoboy”.";
     return {
       recebido: "A loja recebeu seu pedido e já vai começar a preparar.",
       producao: "Seu pedido está sendo preparado agora.",
@@ -944,17 +948,20 @@
   }
   function cartaoPedido(p, i) {
     const nomes = NOMES_ETAPA[p.tipo] || NOMES_ETAPA.entrega, cancel = p.status === "cancelado", fim = p.status === "entregue";
-    const atual = ETAPAS.indexOf(p.status), prev = previsao(p), n = p.itens.reduce((s, x) => s + x.qtd, 0);
+    const espera = esperandoMoto(p);
+    // "Saiu com o motoboy": a hora em que o motoboy da Charlun pegou (sem Charlun, a hora em que a loja marcou)
+    const horas = Object.assign({}, p.horas, p.moto && p.moto.pegou ? { motoboy: p.moto.pegou } : {}, espera ? { motoboy: null } : {});
+    const atual = espera ? ETAPAS.indexOf("producao") : ETAPAS.indexOf(p.status), prev = previsao(p), n = p.itens.reduce((s, x) => s + x.qtd, 0);
     const icone = e => ICONES[e === "motoboy" && p.tipo !== "entrega" ? "pronto" : e];
     let etapas = ETAPAS.map((e, j) => {
-      const h = p.horas[e], cls = cancel ? "feito" : j < atual || (fim && j === atual) ? "feito" + (j === atual ? " atual" : "") : j === atual ? "atual" : "";
+      const h = horas[e], cls = cancel ? "feito" : j < atual || (fim && j === atual) ? "feito" + (j === atual ? " atual" : "") : j === atual ? "atual" : "";
       return (!cancel || h) ? `<li class="${cls}"><i>${icone(e)}</i><span>${nomes[j]}</span><time class="num">${h ? hm(h) : "--:--"}</time></li>` : "";
     }).join("");
     if (cancel) etapas += `<li class="cancel"><i>${ICONES.cancelado}</i><span>Cancelado</span><time class="num">${hm(p.horas.cancelado)}</time></li>`;
     const ate = (fim || cancel) ? new Date(p.horas[fim ? "entregue" : "cancelado"]).getTime() + 2 * 36e5 : 0;
     return `<article class="comanda aco-ped${fim ? " fim" : ""}${cancel ? " cancelado" : ""}" style="--i:${i}">
       <span class="eyebrow">Pedido nº ${esc(p.numero)} · ${quando(p.horas.recebido)}</span>
-      <h3>${cancel ? "Pedido cancelado" : esc(nomes[atual])}</h3>
+      <h3>${cancel ? "Pedido cancelado" : espera ? "Pronto, esperando o motoboy" : esc(nomes[atual])}</h3>
       <p class="aco-frase">${esc(frasePedido(p))}</p>
       ${prev ? `<div class="aco-prev"><span>${prev.rot}</span><b class="num">${prev.txt}</b></div>` : ""}
       <ol class="aco-linha">${etapas}</ol>

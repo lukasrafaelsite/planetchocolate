@@ -121,8 +121,9 @@
   ];
   const AVANCA = {
     recebido: () => "Aceitar pedido",
-    producao: p => (p.tipo === "entrega" ? (P.entregaChamaNaRua && P.entregaChamaNaRua(p) ? "Chamar motoboy" : "Saiu para entrega") : "Pronto para retirar"),
-    motoboy: p => (p.tipo === "entrega" ? "Entregue" : "Cliente retirou"),
+    producao: p => (p.tipo === "entrega" ? (P.entregaCancelavel && P.entregaCancelavel(p) ? null : P.entregaPodeChamar && P.entregaPodeChamar(p) ? "Chamar motoboy" : "Saiu para entrega") : "Pronto para retirar"),
+    // com o motoboy da Charlun, quem conclui é ele (no aplicativo dele): o cartão não tem botão
+    motoboy: p => (p.tipo === "entrega" ? (P.entregaCancelavel && P.entregaCancelavel(p) ? null : "Entregue ao cliente") : "Cliente retirou"),
   };
   const ESTADO = { recebido: "Em análise", producao: "Em produção", motoboy: "Pronto", entregue: "Concluído", cancelado: "Cancelado" };
   const emAberto = () => E.pedidos.filter(p => ["recebido", "producao", "motoboy"].includes(p.status) && agoraBanco() - new Date(p.quando) < 24 * 36e5);
@@ -223,6 +224,9 @@
     }
     if (!algum.length) return;
     try { await ler(false); } catch (e) {}
+    // foi para produção: pede o motoboy na Charlun (se a área Motoboy estiver assim)
+    if (P.entregaAuto) for (const v of algum) { const p = E.pedidos.find(x => String(chave(x)) === String(chave(v))) || v; try { await P.entregaAuto(p); } catch (e) {} }
+    try { await ler(false); } catch (e) {}
     aviso(algum.length === 1 ? `Pedido nº ${algum[0].numero} foi para produção sozinho (5 min sem aceite)` : `${algum.length} pedidos foram para produção sozinhos (5 min sem aceite)`);
     pintarMenu(); const t = P.telas[atual]; if (t && t.atualizar) t.atualizar($("#tela"), true);
     depoisDeLer();
@@ -257,7 +261,12 @@
       <div class="op-card-pe"><span class="op-pag ${pg.c}">${esc(pg.t)}</span><b class="num">${brl(p.total)}</b></div>
       ${P.entregaChip ? P.entregaChip(p) : ""}
       ${p.status === "recebido" ? `<p class="op-auto" data-auto="${esc(p.quando)}"${caixa(p).estado === "pix" ? ' data-pix="1"' : ""}>${esc(autoTxt(p.quando, caixa(p).estado === "pix"))}</p>` : ""}
-      <button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${p.status === "producao" && P.entregaChamaNaRua && P.entregaChamaNaRua(p) ? ICO.moto : ""}${AVANCA[p.status](p)}</button>
+      ${(() => {
+        const rot = AVANCA[p.status](p);
+        if (rot === "Chamar motoboy") return `<button type="button" class="bt choc op-avanca" data-motoboy="chamar">${ICO.moto}Chamar motoboy</button>`;
+        if (rot) return `<button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${rot}</button>`;
+        return `<p class="op-moto-info">${p.status === "producao" ? "Vai para Prontos e na rua quando o motoboy pegar" : "Vai para Concluídos quando o motoboy entregar"}</p>`;
+      })()}
       <i class="op-tempo" style="--f:${Math.min(1, m / lim).toFixed(3)}" aria-hidden="true"></i>
     </article>`;
   }
@@ -312,7 +321,14 @@
         </section>
       </div>
       <footer class="op-det-pe">
-        ${aberto ? `<button type="button" class="bt cara grande" data-status="${B.ETAPAS[i + 1]}">${AVANCA[p.status](p)}</button>` : p.status === "entregue" ? `<button type="button" class="bt linha" data-status="motoboy">${ICO.voltar}Reabrir</button>` : ""}
+        ${aberto ? (() => {
+          const rot = AVANCA[p.status](p);
+          if (rot === "Chamar motoboy") return `<button type="button" class="bt cara grande" data-motoboy="chamar">${ICO.moto}Chamar motoboy</button><button type="button" class="bt fantasma" data-status="motoboy">Saiu para entrega (sem Charlun)</button>`;
+          if (rot) return `<button type="button" class="bt cara grande" data-status="${B.ETAPAS[i + 1]}">${rot}</button>`;
+          return p.status === "producao"
+            ? `<p class="op-moto-info">Passa sozinho para Prontos e na rua quando o motoboy da Charlun pegar o pedido.</p><button type="button" class="bt fantasma" data-status="motoboy">Passar à mão</button>`
+            : `<p class="op-moto-info">O motoboy da Charlun conclui a entrega no aplicativo dele.</p><button type="button" class="bt fantasma" data-status="entregue">Concluir à mão</button>`;
+        })() : p.status === "entregue" ? `<button type="button" class="bt linha" data-status="motoboy">${ICO.voltar}Reabrir</button>` : ""}
         <div class="op-det-mais">
           ${aberto && i > 0 ? `<button type="button" class="bt fantasma" data-status="${B.ETAPAS[i - 1]}">Voltar etapa</button>` : ""}
           <button type="button" class="bt fantasma" data-imprimir>${ICO.impressora}Imprimir</button>
@@ -375,7 +391,7 @@
       };
     },
     // aceitou um pedido de entrega: chama o motoboy sozinho, se a área Motoboy estiver assim
-    motoboyAuto(p, novo, el) { if (novo === "motoboy" && P.entregaAuto) P.entregaAuto(p).then(async ok => { if (ok) { await tique(); this.corpo(el); } }); },
+    motoboyAuto(p, novo, el) { if (novo === "producao" && P.entregaAuto) P.entregaAuto(p).then(async ok => { if (ok) { await tique(); this.corpo(el); } }); },
     // arrastar o pedido para a coluna seguinte = apertar o botão do pedido (só para a frente)
     arrastar(el) {
       const alvo = $("#op-corpo", el); if (!alvo || alvo.dataset.arrasto) return;

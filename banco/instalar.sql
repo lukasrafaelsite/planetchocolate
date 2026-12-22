@@ -142,6 +142,11 @@ create or replace function public.pc_pedidos_do_telefone(tel text) returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
       'numero', numero, 'tipo', dados->>'tipo', 'status', status, 'horas', dados->'horas', 'total', dados->'total',
+      -- motoboy da Charlun: só o passo e a hora em que pegou o pedido (sem nome nem telefone dele)
+      'moto', case when jsonb_typeof(dados->'entrega') = 'object' then jsonb_strip_nulls(jsonb_build_object(
+        'status', dados->'entrega'->>'status',
+        'pegou', (select min(e->>'em') from jsonb_array_elements(coalesce(dados->'entrega'->'eventos', '[]'::jsonb)) e
+                  where e->>'tipo' in ('ORDER_PICKED', 'DELIVERY_ONGOING', 'ARRIVED_AT_CUSTOMER', 'ORDER_DELIVERED', 'DELIVERY_FINISHED')))) end,
       'itens', (select coalesce(jsonb_agg(jsonb_build_object('qtd', i->'qtd', 'nome', i->'nome')), '[]'::jsonb) from jsonb_array_elements(dados->'itens') i))
     order by quando desc), '[]'::jsonb)
   from pc_pedidos

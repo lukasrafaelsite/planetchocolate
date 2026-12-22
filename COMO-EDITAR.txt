@@ -157,12 +157,14 @@ MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; ban
      (https://planetchocolate.vercel.app/api/opendelivery/v1/newLogisticEvent) e o nome.
    - A Charlun devolve Client ID e Client Secret: o dono cola na área Motoboy ("Salvar e ligar") e usa "Testar a ligação".
    - Preencha o endereço da loja (com CEP): o pedido do site não pede CEP, então a entrega vai com o CEP e a cidade da loja.
-   - Fluxo (pedido do usuário em 22/12): chega em "Em análise"; sem aceite em 5 min, passa sozinho para "Em produção"
-     (banco/entregas.sql, pc_aceitar_sozinho: o banco confere os 5 min; Pix pelo site esperando não passa; quem chama é
-     a página das operadoras/aplicativo). Em produção, o botão do pedido de entrega vira "Chamar motoboy" (ou arrasta o
-     cartão para "Prontos e na rua"): só aí vai para a Charlun. Quando o motoboy marca entregue, vai para Concluídos.
-   - "Chamar o motoboy quando o pedido passar para Prontos e na rua" (ligado de início); quanto tempo a Charlun espera
-     para mandar o motoboy é configurado lá na Charlun.
+   - Fluxo (decisão do usuário em 22/12): chega em "Em análise"; aceito na mão ou sem aceite em 5 min (vai sozinho,
+     banco/entregas.sql pc_aceitar_sozinho, contado pelo relógio do banco) vai para "Em produção" e NA HORA o pedido de
+     entrega é pedido na Charlun (que espera o tempo configurado lá: vira "programada"). Quando o motoboy pega (aviso
+     ORDER_PICKED), passa sozinho para "Prontos e na rua"; quando entrega, para "Concluídos". Com motoboy da Charlun os
+     cartões não têm botão (no pedido aberto: "Passar à mão" / "Concluir à mão"). Sem Charlun: "Saiu para entrega" e
+     "Entregue ao cliente". Se a chamada falhar, o cartão mostra "Chamar motoboy".
+   - "Pedir o motoboy sozinho quando o pedido for para Em produção" (ligado de início).
+   - Acompanhar pedido (site): "Saiu com o motoboy" só quando o motoboy pega (pc_pedidos_do_telefone devolve 'moto').
    - "Motoboys a caminho" mostra só os pedidos deste sistema; os do iFood vão direto do iFood para a Charlun.
    - Meus pedidos tem 4 colunas: Em análise, Em produção, Prontos e na rua, Concluídos (entregues e cancelados de hoje).
      Dá para arrastar o pedido para a coluna seguinte (inclusive para Concluídos = entregue).

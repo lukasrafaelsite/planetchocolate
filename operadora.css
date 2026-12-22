@@ -307,3 +307,7 @@
 /* Em análise: quanto falta para ir sozinho para produção */
 .op-auto{margin-top:-2px;font-size:12.5px;font-weight:700;color:var(--txt2)}
 .op-auto[data-pix]{color:#8A4B0B}
+
+/* Prontos e na rua com motoboy da Charlun: sem botão "Entregue" (quem conclui é o motoboy) */
+.op-moto-info{padding:10px 12px;border-radius:14px;font-size:13px;font-weight:700;line-height:1.3;text-align:center;color:var(--txt2);background:var(--sup2)}
+.op-det-pe .op-moto-info{margin-bottom:8px}
