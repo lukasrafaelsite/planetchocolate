@@ -18,9 +18,11 @@
   const MODELOS = {
     mp4200: {
       nome: "Bematech MP-4200 TH", sub: "Térmica, USB, bobina de 80 ou 58 mm. O painel já sabe o tamanho do papel dela.",
-      // a página tem só a altura do pedido (gasta só o papel que foi impresso); o programa da Bematech usa folhas de 30 cm
-      // ("Print width 80mm 30cm" / "Print width 48mm 30cm"): pedido maior que isso continua na folha seguinte, sem encolher a letra
-      folha: l => (l === 58 ? { w: 48, h: 0, max: 297, cls: " l58 l48" } : { w: 80, h: 0, max: 297, cls: "" }),
+      // a página tem o tamanho exato da folha do programa da Bematech ("Print width 80mm 30cm" / "Print width 48mm 30cm"):
+      // página menor que o papel o Chrome centraliza (sobra branco em cima) e ainda põe data e endereço nas pontas.
+      // Com o mesmo tamanho, o cupom fica no topo e o "Remove Empty Lines = End Of Page" corta o branco do fim.
+      // Pedido maior que 30 cm continua na folha seguinte, sem encolher a letra.
+      folha: l => (l === 58 ? { w: 48, h: 300, cls: " l58 l48" } : { w: 80, h: 300, cls: "" }),
     },
     outra: {
       nome: "Outra impressora térmica", sub: "Qualquer impressora de cupom instalada no Windows (Elgin, Epson, Daruma…).",
@@ -46,9 +48,10 @@
   (function lerDoAtalho() {
     const q = new URLSearchParams(location.search), v = q.get("imp");
     if (v === null) return;
-    sessaoPor(ATALHO, "1");
     try {
       const veio = JSON.parse(deB64(v)), tem = ler(CONF, {});
+      // atalho de ajuste (veio.a): abre a mesma janela sem imprimir sozinho, só para acertar a janela de impressão
+      if (!veio || !veio.a) sessaoPor(ATALHO, "1");
       // só vale se for mais novo que o que já está guardado na janela do atalho (mudança feita nela mesma ganha)
       if (veio && MODELOS[veio.modelo] && (+veio.t || 0) > (+tem.t || 0)) {
         guardar(Object.assign(limpo(veio), { aqui: !!tem.aqui }));
@@ -170,15 +173,18 @@
   (P.depoisDeLer = P.depoisDeLer || []).push(conferir);
 
   // ---------- atalho do Windows: abre o painel imprimindo direto, sem janela ----------
-  function baixarAtalho() {
+  // ajuste = mesma janela (mesmo perfil do Chrome), mas mostrando a janela de impressão: o que for escolhido nela
+  // (papel, margens Nenhuma, sem cabeçalhos e rodapés) fica valendo para o atalho que imprime direto
+  function baixarAtalho(ajuste) {
     const c = conf(), site = location.protocol === "file:" ? "https://planetchocolate.vercel.app/painel" : location.origin + location.pathname;
-    const cadastro = b64(JSON.stringify(limpo(Object.assign({}, c, { t: c.t || Date.now() }))));
+    const cadastro = b64(JSON.stringify(Object.assign(limpo(Object.assign({}, c, { t: c.t || Date.now() })), ajuste ? { a: 1 } : {})));
     const bat = [
       "@echo off",
-      "rem Abre o painel da loja imprimindo os pedidos direto na impressora padrao do Windows.",
+      ajuste ? "rem Abre a janela do painel SEM imprimir direto, para acertar uma vez a janela de impressao (papel, margens, cabecalhos)."
+        : "rem Abre o painel da loja imprimindo os pedidos direto na impressora padrao do Windows.",
       // só letras e números no comentário: & | > < % e ! têm efeito em arquivo .bat
       `rem Impressora: ${nomeDe(c).normalize("NFD").replace(/[^A-Za-z0-9 .,-]/g, "")}, papel ${c.largura} mm`,
-      `set "PAINEL=${site}?imp=${cadastro}#producao"`,
+      `set "PAINEL=${site}?imp=${cadastro}#${ajuste ? "impressora" : "producao"}"`,
       'set "PERFIL=%LOCALAPPDATA%\\PainelLojaImpressora"',
       'set "NAV="',
       'for %%N in ("%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe" "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe") do if not defined NAV if exist "%%~N" set "NAV=%%~N"',
@@ -187,12 +193,12 @@
       "  pause",
       "  exit /b 1",
       ")",
-      'start "" "%NAV%" --kiosk-printing --user-data-dir="%PERFIL%" --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --app="%PAINEL%"',
+      'start "" "%NAV%" ' + (ajuste ? "" : "--kiosk-printing ") + '--user-data-dir="%PERFIL%" --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --app="%PAINEL%"',
       "",
     ].join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([bat], { type: "application/octet-stream" }));
-    a.download = "Painel da loja (impressora).bat";
+    a.download = ajuste ? "Ajustar a impressao (uma vez).bat" : "Painel da loja (impressora).bat";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
@@ -230,6 +236,7 @@
         if (t.closest("[data-salvar]")) return this.salvar(el);
         if (t.closest("[data-desistir]")) { this.editando = false; this.f = null; return this.montar(el); }
         if (t.closest("[data-editar]")) { this.editando = true; this.f = null; return this.montar(el); }
+        if (t.closest("[data-ajuste]")) { baixarAtalho(true); return aviso("Atalho de ajuste baixado: use uma vez, no computador da impressora"); }
         if (t.closest("[data-atalho]")) { baixarAtalho(); return aviso("Atalho baixado: abra o arquivo no computador da impressora"); }
         if (t.closest("[data-teste]")) {
           const pa = $("#imp-papel", el); if (pa) { pa.classList.remove("sai"); void pa.offsetWidth; pa.classList.add("sai"); }
@@ -325,20 +332,28 @@
       const padrao = `<b>Deixe a ${mp ? "Bematech MP-4200 TH" : "impressora"} como impressora padrão.</b><small>Configurações do Windows → Impressoras e scanners: desligue “Permitir que o Windows gerencie a impressora padrão” e defina ela como padrão.</small>`;
       const atalho = `<b>Baixe o atalho do painel e abra o painel sempre por ele</b>, no computador da impressora. Na primeira vez, entre com seu e-mail e senha.<small>O atalho abre o painel numa janela só dele, que manda o pedido direto para a impressora padrão. Pode deixar ela atrás de outras janelas, só não minimize.</small>
         ${reg ? `<button type="button" class="bt linha mini imp-bt-atalho" data-atalho>${ICO.baixar}Baixar atalho do painel</button>` : `<small class="imp-depois">O botão do atalho aparece depois de adicionar a impressora.</small>`}`;
+      // janela de impressão do Chrome: o que for escolhido nela uma vez fica valendo para o atalho que imprime direto
+      const papel = mp ? `Print width ${w === 58 ? 48 : 80}mm 30cm` : `bobina de ${w} mm`;
+      const janela = `<b>Acerte a janela de impressão do Chrome (uma vez só).</b> Baixe o atalho de ajuste, abra, aperte <b>Imprimir um teste</b> e, na janela de impressão, em “Mais definições”, escolha:
+          <span class="imp-cfg"><span>Destino</span><code>${mp ? "Bematech MP-4200 TH" : "a sua impressora"}</code><span>Tamanho do papel</span><code>${papel}</code><span>Margens</span><code>Nenhuma</code><span>Cabeçalhos e rodapés</span><code>desmarcado</code><span>Escala</span><code>Padrão</code></span>
+          <small>Clique em Imprimir e feche essa janela. Sem isso, o Chrome põe data e endereço nas pontas e o cupom sai no meio do papel, com branco em cima e embaixo.</small>
+          ${reg ? `<button type="button" class="bt linha mini imp-bt-atalho" data-ajuste>${ICO.baixar}Baixar atalho de ajuste</button>` : ""}`;
       const itens = mp ? [
         `<b>Instale o programa da Bematech</b> (driver “Spooler” para Windows, no site da Bematech) e ligue a impressora no USB.${w === 58 ? `<small>Bobina de 58 mm: coloque o espaçador dentro da impressora e escolha a largura no “Software do Usuário” da Bematech.</small>` : ""}`,
         padrao,
         `<b>Acerte o papel no programa da impressora.</b> No Painel de Controle → Dispositivos e Impressoras, clique com o botão direito na Bematech → Propriedades da impressora → aba Configurações do Dispositivo:
-          <span class="imp-cfg"><span>Atribuição de Formulário a Bandeja</span><code>Print width ${w === 58 ? 48 : 80}mm 30cm</code><span>Remove Empty Lines</span><code>End Of Page</code></span>
-          <small>A primeira deixa o pedido na largura certa, sem cortar o lado direito. A segunda é a que impede papel em branco: sem ela, o programa da Bematech completa cada pedido até 30 cm.</small>`,
+          <span class="imp-cfg"><span>Atribuição de Formulário a Bandeja</span><code>${papel}</code><span>Remove Empty Lines</span><code>End Of Page</code></span>
+          <small>A primeira deixa o pedido na largura certa, sem cortar o lado direito. A segunda corta o papel em branco depois do pedido: sem ela, cada pedido gasta 30 cm.</small>`,
+        janela,
         atalho,
-        `<b>Aperte “Imprimir um teste”.</b><small>Saiu cortado ou sobrou papel em branco? Confira o passo 3.</small>`,
+        `<b>Aperte “Imprimir um teste” na janela do atalho.</b><small>Saiu com data e endereço nas pontas ou com branco em cima? Refaça o passo 4. Sobrou branco só embaixo? Confira o passo 3.</small>`,
       ] : [
         `<b>Instale a impressora</b> com o programa do fabricante e ligue no USB.`,
         padrao,
         `<b>Acerte o papel</b> nas Preferências de impressão: bobina (rolo) de ${w} mm.<small>Se tiver opção de cortar ou de tirar o espaço em branco no fim, deixe ligada.</small>`,
+        janela,
         atalho,
-        `<b>Aperte “Imprimir um teste”.</b><small>Saiu cortado? Confira a largura do papel no passo 3.</small>`,
+        `<b>Aperte “Imprimir um teste” na janela do atalho.</b><small>Saiu cortado ou com data e endereço nas pontas? Confira os passos 3 e 4.</small>`,
       ];
       return `<section class="imp-passos" style="grid-area:passos">
         <span class="olho">Uma vez só, no computador da impressora</span>

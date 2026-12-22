@@ -167,6 +167,10 @@ IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da P
       Propriedades da impressora > aba Configurações do Dispositivo:
         Atribuição de Formulário a Bandeja = Print width 80mm 30cm (bobina de 58: Print width 48mm 30cm)
         Remove Empty Lines = End Of Page (tira o papel em branco depois do pedido)
+   2b) Janela de impressão do Chrome (uma vez): na área Impressora, "Baixar atalho de ajuste", abrir, apertar
+      "Imprimir um teste" e escolher Destino Bematech, Tamanho do papel "Print width 80mm 30cm", Margens Nenhuma,
+      Cabeçalhos e rodapés desmarcado, Escala Padrão. Imprimir e fechar: o atalho do painel passa a usar isso.
+      (Página menor que o papel o Chrome centraliza e põe data/endereço nas pontas: por isso a página tem 80 x 300 mm.)
    3) Na área Impressora, clique em "Baixar atalho do painel" e abra o painel sempre por esse arquivo
       (na primeira vez, entre com e-mail e senha). Se o Windows avisar, clique em "Mais informações > Executar assim mesmo".
       O atalho leva o cadastro da impressora junto. Mudou a impressora fora da janela do atalho? Baixe o atalho de novo.
