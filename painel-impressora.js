@@ -18,10 +18,9 @@
   const MODELOS = {
     mp4200: {
       nome: "Bematech MP-4200 TH", sub: "Térmica, USB, bobina de 80 ou 58 mm. O painel já sabe o tamanho do papel dela.",
-      // o programa da Bematech trabalha com folhas de 30 cm ("Print width 80mm 30cm" / "Print width 48mm 30cm"):
-      // a página tem o mesmo tamanho, o programa tira o papel em branco do fim ("Remove Empty Lines" = "End Of Page")
-      // e pedido maior que 30 cm continua na folha seguinte, sem encolher a letra
-      folha: l => (l === 58 ? { w: 48, h: 300, cls: " l58 l48" } : { w: 80, h: 300, cls: "" }),
+      // a página tem só a altura do pedido (gasta só o papel que foi impresso); o programa da Bematech usa folhas de 30 cm
+      // ("Print width 80mm 30cm" / "Print width 48mm 30cm"): pedido maior que isso continua na folha seguinte, sem encolher a letra
+      folha: l => (l === 58 ? { w: 48, h: 0, max: 297, cls: " l58 l48" } : { w: 80, h: 0, max: 297, cls: "" }),
     },
     outra: {
       nome: "Outra impressora térmica", sub: "Qualquer impressora de cupom instalada no Windows (Elgin, Epson, Daruma…).",
@@ -129,9 +128,10 @@
     let alto = f.h;
     if (!alto) {
       area.classList.add("medir");
-      alto = Math.ceil(Math.max(...$$(".cupom", area).map(x => x.getBoundingClientRect().height)) * 25.4 / 96) + 3;
+      alto = Math.ceil(Math.max(...$$(".cupom", area).map(x => x.getBoundingClientRect().height)) * 25.4 / 96) + 2;
       area.classList.remove("medir");
     }
+    if (f.max && alto > f.max) alto = f.max;
     let pg = $("#cupom-pagina"); if (!pg) { pg = document.createElement("style"); pg.id = "cupom-pagina"; document.head.appendChild(pg); }
     pg.textContent = `@page{size:${f.w}mm ${alto}mm;margin:0}`;
     const titulo = document.title; document.title = `Pedido ${p.numero}`;
@@ -330,7 +330,7 @@
         padrao,
         `<b>Acerte o papel no programa da impressora.</b> No Painel de Controle → Dispositivos e Impressoras, clique com o botão direito na Bematech → Propriedades da impressora → aba Configurações do Dispositivo:
           <span class="imp-cfg"><span>Atribuição de Formulário a Bandeja</span><code>Print width ${w === 58 ? 48 : 80}mm 30cm</code><span>Remove Empty Lines</span><code>End Of Page</code></span>
-          <small>A primeira deixa o pedido na largura certa, sem cortar o lado direito. A segunda tira o papel em branco que sobraria depois do pedido.</small>`,
+          <small>A primeira deixa o pedido na largura certa, sem cortar o lado direito. A segunda é a que impede papel em branco: sem ela, o programa da Bematech completa cada pedido até 30 cm.</small>`,
         atalho,
         `<b>Aperte “Imprimir um teste”.</b><small>Saiu cortado ou sobrou papel em branco? Confira o passo 3.</small>`,
       ] : [

@@ -12,6 +12,10 @@ declare
   v_id uuid;
 begin
   perform set_config('search_path', 'public, extensions', true);
+  -- os valores de exemplo ficam no GitHub público: nunca viram login de verdade
+  if v_email = 'operadora@email.com' or v_senha = 'troque-esta-senha' then
+    raise exception 'Troque o e-mail e a senha de exemplo pelos da operadora antes de rodar.';
+  end if;
   if v_email !~ '^\S+@\S+\.\S+$' then raise exception 'E-mail invalido: %', v_email; end if;
   if length(v_senha) < 6 then raise exception 'A senha precisa ter pelo menos 6 letras ou numeros'; end if;
   select id into v_id from auth.users where lower(email) = v_email limit 1;
