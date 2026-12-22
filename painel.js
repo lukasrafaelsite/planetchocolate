@@ -49,7 +49,7 @@
   // no banco os eventos chegam somados (n = quantos); na demonstração, um por linha
   const qtdEv = e => e.n || 1;
   const P = window.PAINEL = { telas: {}, E };
-  const ORDEM = ["inicio", "producao", "financeiro", "relatorios", "cardapio", "clientes", "meta", "loja", "impressora"];
+  const ORDEM = ["inicio", "producao", "financeiro", "relatorios", "cardapio", "clientes", "meta", "loja", "entregas", "impressora"];
   let atual = "", novosAgora = new Set(), relogioTique = 0, pixVisto = 0;
 
   // ---------- contas usadas em mais de uma área ----------

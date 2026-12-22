@@ -833,3 +833,24 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .app-cupom .a{display:inline-block;margin:.3em 0;transform:scaleY(1.75);transform-origin:50% 60%}
 .app-cupom .i{color:#fffdf8;background:#1d1410}
 @media (max-width:980px){.app-grade{grid-template-areas:"programa" "estado" "lado"}}
+
+/* ---------- área Motoboy (Charlun): painel-entregas.js ---------- */
+.ent-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;align-items:start}
+.ent-topo{grid-column:1/-1}
+.ent-acoes{margin-top:12px}
+.ent-acoes .bt{color:var(--creme);box-shadow:inset 0 0 0 1.5px rgba(246,206,142,.5)}
+.ent-acoes .bt:hover{background:rgba(255,240,220,.08)}
+.ent-passo{position:relative;padding-top:30px}
+.ent-n{position:absolute;right:22px;top:16px;font-family:var(--serif);font-size:54px;font-weight:700;line-height:1;color:rgba(227,167,90,.28)}
+.ent-passo>.nota{margin:4px 0 14px}
+.ent-copia{padding:12px 0;border-top:var(--tracejado)}
+.ent-rot{display:block;margin-bottom:6px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--cacau)}
+.ent-valor{display:flex;align-items:center;gap:10px;min-width:0}
+.ent-valor code{flex:1;min-width:0;padding:10px 12px;border-radius:12px;overflow-wrap:anywhere;font:600 13.5px/1.35 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--choc);background:var(--sup2)}
+.ent-valor .bt{flex:none}
+.ent-valor .bt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+.ent-copia small{display:block;margin-top:6px;font-size:13px;color:var(--txt2)}
+.ent-end{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ent-passo:last-child{grid-column:1/-1}
+@media (max-width:980px){.ent-grade{grid-template-columns:1fr}.ent-topo,.ent-passo:last-child{grid-column:auto}}
+@media (max-width:560px){.ent-end{grid-template-columns:1fr}}

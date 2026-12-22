@@ -150,6 +150,20 @@ RELATÓRIOS (painel > Relatórios)
    "Baixar em PDF" abre a impressão do navegador só com a folha do relatório: escolha "Salvar como PDF".
    O cabeçalho usa o logo do topo, o nome, o endereço, o WhatsApp e o CNPJ que estão em Loja.
 
+MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; banco/entregas.sql)
+   A Charlun roda na plataforma Machine, que aceita pedidos no padrão Open Delivery – Logística (igual a Anota AI fazia).
+   - Na Charlun: Configurações > Integrações > aba Open Delivery > Integrar nova loja (se estiver "Desabilitada", a central
+     da Charlun habilita). Cadastre lá os 3 dados da área Motoboy: ID da plataforma (Merchant ID), URL do Webhook
+     (https://planetchocolate.vercel.app/api/opendelivery/v1/newLogisticEvent) e o nome.
+   - A Charlun devolve Client ID e Client Secret: o dono cola na área Motoboy ("Salvar e ligar") e usa "Testar a ligação".
+   - Preencha o endereço da loja (com CEP): o pedido do site não pede CEP, então a entrega vai com o CEP e a cidade da loja.
+   - "Chamar o motoboy sozinho quando aceitar um pedido de entrega" (ligado de início). Desligado, cada pedido de entrega
+     tem o botão "Chamar motoboy". Dá para cancelar o motoboy e chamar de novo.
+   - A Charlun avisa cada passo no webhook (assinado com o Client Secret): o pedido mostra o motoboy, o link para
+     acompanhar, e muda sozinho para "saiu para entrega" quando ele pega e para "entregue" quando entrega.
+   - Quem fala com a Charlun é o servidor do site (pasta api/, funções da Vercel). Ele prova quem é para o banco com o
+     segredo PC_SERVIDOR (variável na Vercel); o banco guarda só o hash. O Client Secret nunca vai para o navegador.
+
 APLICATIVO DA LOJA (o jeito recomendado desde 22/12; aplicativo/pedidos-planet-chocolate.exe)
    Botão "Baixar o aplicativo da loja" na barra da página das operadoras e na área Impressora.
    É a página das operadoras (/operadora) num programa do Windows, que manda cada pedido direto para a impressora

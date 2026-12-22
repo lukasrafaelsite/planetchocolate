@@ -40,7 +40,7 @@
   const E = { loja: null, cardapio: [], pedidos: [], exemplos: "" };
   const chave = p => p.id || p.numero;
   const P = window.PAINEL = { telas: {}, E, depoisDeLer: [] };
-  const ORDEM = ["pedidos", "cozinha", "esgotados", "impressora"];
+  const ORDEM = ["pedidos", "cozinha", "esgotados", "entregas", "impressora"];
   const ALIAS = { producao: "pedidos", "": "pedidos" };
   let atual = "", quem = null, desde = null, novosAgora = new Set(), relogio = 0, pixVisto = 0, lendo = false;
   const mapa = new Map();
@@ -168,7 +168,7 @@
   P.u = { B, $, $$, esc, r2, brl, p2, diaLocal, hm, dm, ha, quando, minutosDesde, telFmt, zap, CALDA, ICO, cab, faixaDemo, aviso, janela, confirmar, pintarMenu, remontar, ir, chave, caixa, formaDoPedido };
 
   // ---------- leitura ----------
-  const assinatura = () => E.pedidos.length + "|" + E.pedidos.slice(0, 120).map(p => chave(p) + p.status + ((p.fin || {}).recebido ? "r" : (p.fin || {}).espera ? "e" : "")).join() + "|" + JSON.stringify((E.cardapio || []).map(c => (c.produtos || []).filter(p => p.pausado).length));
+  const assinatura = () => E.pedidos.length + "|" + E.pedidos.slice(0, 120).map(p => chave(p) + p.status + ((p.fin || {}).recebido ? "r" : (p.fin || {}).espera ? "e" : "") + (p.entrega ? ":" + (p.entrega.status || "") + (p.entrega.atualizado || "") : "")).join() + "|" + JSON.stringify((E.cardapio || []).map(c => (c.produtos || []).filter(p => p.pausado).length));
   async function ler(tudo) {
     const r = await B.operacao(tudo ? null : desde);
     if (r.loja) E.loja = Object.assign({}, window.LOJA || {}, r.loja);
@@ -220,6 +220,7 @@
       <div class="op-cli"><b>${esc(p.nome)}</b>${e && e.bairro ? `<span>${esc(e.bairro)}</span>` : ""}</div>
       <p class="op-resumo">${esc(resumoItens(p))}</p>
       <div class="op-card-pe"><span class="op-pag ${pg.c}">${esc(pg.t)}</span><b class="num">${brl(p.total)}</b></div>
+      ${P.entregaChip ? P.entregaChip(p) : ""}
       <button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${AVANCA[p.status](p)}</button>
       <i class="op-tempo" style="--f:${Math.min(1, m / lim).toFixed(3)}" aria-hidden="true"></i>
     </article>`;
@@ -250,6 +251,7 @@
             <p>Bairro <b>${esc(e.bairro)}</b>${p.taxa ? ` · taxa ${brl(p.taxa)}` : ""}</p>${e.ref ? `<p class="op-ref">Referência: ${esc(e.ref)}</p>` : ""}
             <a class="op-mapa" href="${mapaUrl}" target="_blank" rel="noopener">${ICO.mapa}Abrir no mapa</a></section>`
           : `<section class="op-sec"><h3>Retirada</h3><p>O cliente vem buscar na loja.</p></section>`}
+        ${P.entregaHtml ? P.entregaHtml(p) : ""}
         <section class="op-sec"><h3>Itens</h3>
           <ul class="op-itens">${(p.itens || []).map(x => `<li><b class="num">${esc(x.qtd)}x</b><div><span>${esc(x.nome)}</span>
             ${(x.resumo || []).map(r => `<small>${esc(grupoTxt(r.grupo))}: ${esc(r.itens.map(t => t.replace(/^1x /, "")).join(", "))}</small>`).join("")}
@@ -308,12 +310,15 @@
         if (t.closest("[data-avancar]")) {
           const b = t.closest("[data-avancar]"); b.disabled = true;
           const prox = B.ETAPAS[B.ETAPAS.indexOf(p.status) + 1];
-          if (await mudar(p, prox)) { aviso(`Pedido nº ${p.numero}: ${ESTADO[prox] === "Concluído" ? "concluído" : ESTADO[prox].toLowerCase()}`); this.saiu(p, prox); }
+          if (await mudar(p, prox)) { aviso(`Pedido nº ${p.numero}: ${ESTADO[prox] === "Concluído" ? "concluído" : ESTADO[prox].toLowerCase()}`); this.saiu(p, prox); this.motoboyAuto(p, prox, el); }
           return this.corpo(el);
         }
         if (t.closest("[data-imprimir]")) return P.imprimir ? P.imprimir(p) : aviso("Impressora não carregou");
         const bs = t.closest("[data-status]");
-        if (bs) { bs.disabled = true; if (await mudar(p, bs.dataset.status)) { aviso(`Pedido nº ${p.numero}: ${(ESTADO[bs.dataset.status] || "").toLowerCase()}`); this.saiu(p, bs.dataset.status); } return this.corpo(el); }
+        if (bs) { bs.disabled = true; if (await mudar(p, bs.dataset.status)) { aviso(`Pedido nº ${p.numero}: ${(ESTADO[bs.dataset.status] || "").toLowerCase()}`); this.saiu(p, bs.dataset.status); this.motoboyAuto(p, bs.dataset.status, el); } return this.corpo(el); }
+        // motoboy pela Charlun (painel-entregas.js)
+        const mb = t.closest("[data-motoboy]");
+        if (mb && P.motoboy) { mb.disabled = true; await P.motoboy(p, mb.dataset.motoboy); await tique(); return this.corpo(el); }
         if (t.closest("[data-cancelar]")) {
           if (!await confirmar({ titulo: `Cancelar o pedido nº ${p.numero}?`, texto: `O cliente ${p.nome} vai ver o pedido como cancelado em “Acompanhar”.`, sim: "Cancelar pedido", perigo: true })) return;
           if (await mudar(p, "cancelado")) { aviso(`Pedido nº ${p.numero} cancelado`); this.saiu(p, "cancelado"); }
@@ -322,6 +327,8 @@
         if (card.classList.contains("op-card") || card.classList.contains("op-fim")) { this.sel = this.sel === card.dataset.k ? "" : card.dataset.k; this.corpo(el); }
       };
     },
+    // aceitou um pedido de entrega: chama o motoboy sozinho, se a área Motoboy estiver assim
+    motoboyAuto(p, novo, el) { if (novo === "producao" && P.entregaAuto) P.entregaAuto(p).then(async ok => { if (ok) { await tique(); this.corpo(el); } }); },
     // concluído ou cancelado sai do quadro: o pedido aberto fecha junto (na lista de concluídos continua aberto)
     saiu(p, novo) { if (["entregue", "cancelado"].includes(novo) && this.sel === String(chave(p)) && this.vista === "quadro") this.sel = ""; },
     corpo(el) {

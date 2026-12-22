@@ -193,6 +193,13 @@
     pedirImpressao: async () => { throw new Error("O programa de impressão só funciona com o banco de dados ligado."); },
     programaEstado: async () => null,
     programaSinal: async () => null,
+    // ---------- MOTOBOY PELA CHARLUN: só existe com o banco ----------
+    entregaConfig: async mudanca => {
+      const k = "pc_demo_entrega", c = Object.assign({ merchant_id: "00000000-demo-0000-0000-000000000000", auto: true, coleta: {} }, JSON.parse(localStorage.getItem(k) || "{}"));
+      if (mudanca) { if (mudanca.coleta) c.coleta = mudanca.coleta; if ("auto" in mudanca) c.auto = !!mudanca.auto; localStorage.setItem(k, JSON.stringify(c)); }
+      return Object.assign({}, c, { ligado: false, pode_mudar: true });
+    },
+    motoboy: async () => { throw new Error("O motoboy pela Charlun só funciona com o banco de dados ligado."); },
 
     // ---------- ACESSO AO PAINEL (na demonstração qualquer e-mail e senha entram) ----------
     sessao() { try { return JSON.parse(localStorage.getItem(K_ENTRADA) || "null"); } catch (e) { return null; } },
@@ -335,6 +342,17 @@
     BASE.programaEstado = () => rpcEquipe("pc_programa_estado");
     // aplicativo da loja (Windows): avisa a cada 30 s que está ligado e imprimindo
     BASE.programaSinal = info => rpcEquipe("pc_programa_sinal", { info: info || {} });
+    // motoboy pela Charlun (banco/entregas.sql): a configuração vem do banco; chamar e cancelar passam pelo servidor do site
+    BASE.entregaConfig = mudanca => rpcEquipe("pc_entrega_config", { mudanca: mudanca || null });
+    BASE.motoboy = async (acao, pedido) => {
+      const site = window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : "");
+      const ir = async forcar => fetch(site + "/api/entrega", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await tokenValido(forcar) }, body: JSON.stringify({ acao, pedido: pedido == null ? null : +pedido }) });
+      let r = await ir(false);
+      if (r.status === 401) r = await ir(true);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error(j.erro || "Não deu para falar com a Charlun (erro " + r.status + ")."); e.status = r.status; e.dados = j; throw e; }
+      return j;
+    };
     BASE.conferirPix = () => rpcEquipe("pc_pix_conferir").then(n => { if (n) mov.lido = 0; return n || 0; });
     // no site, quem marca é o visitante (saiu / pediu); no painel, a equipe (já falei / tirar da lista)
     BASE.marcarCheckout = (id, mudanca) => (NO_PAINEL

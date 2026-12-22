@@ -1,3 +1,6 @@
 {
-  "cleanUrls": true
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/opendelivery/:caminho*", "destination": "/api/opendelivery/v1/newLogisticEvent" }
+  ]
 }
