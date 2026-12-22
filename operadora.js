@@ -181,6 +181,7 @@
     [...mapa.keys()].forEach(k => { if (new Date(mapa.get(k).quando).getTime() < limite) mapa.delete(k); });
     E.pedidos = [...mapa.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1));
     desde = new Date(new Date(r.agora).getTime() - 5000).toISOString();
+    if (B.modo === "banco" && r.agora) { const d = new Date(r.agora).getTime() - Date.now(); if (isFinite(d)) desvio = d; }
   }
   const depoisDeLer = () => (P.depoisDeLer || []).forEach(f => { try { f(); } catch (e) {} });
   async function tique() {
@@ -207,12 +208,12 @@
   const tentouAceitar = new Map();
   async function aceitarSozinho() {
     if (!B.aceitarSozinho) return;
-    const vencidos = E.pedidos.filter(p => p.status === "recebido" && Date.now() - new Date(p.quando) >= 5 * 60000 && caixa(p).estado !== "pix"
+    const vencidos = E.pedidos.filter(p => p.status === "recebido" && agoraBanco() - new Date(p.quando) >= AUTO_MIN * 60000 && caixa(p).estado !== "pix"
       && Date.now() - (tentouAceitar.get(String(chave(p))) || 0) > 60000);
     let algum = [];
     for (const p of vencidos) {
       tentouAceitar.set(String(chave(p)), Date.now());
-      try { if (await B.aceitarSozinho(chave(p))) algum.push(p); } catch (e) {}
+      try { if (await B.aceitarSozinho(chave(p))) algum.push(p); } catch (e) { console.warn("Aceite sozinho do pedido " + p.numero + " não foi:", e && e.message); }
     }
     if (!algum.length) return;
     try { await ler(false); } catch (e) {}
@@ -233,6 +234,17 @@
   // MEUS PEDIDOS
   // =====================================================================
   const resumoItens = p => (p.itens || []).map(x => `${x.qtd}x ${x.nome}`).join(" · ");
+  // Em análise: quanto falta para ir sozinho para produção (5 min desde que chegou; Pix pelo site espera o pagamento)
+  const AUTO_MIN = 5;
+  // diferença entre o relógio deste computador e o do banco: os 5 minutos contam pelo banco (o mesmo que confere),
+  // então um computador com o relógio adiantado ou atrasado não muda nada
+  let desvio = 0;
+  const agoraBanco = () => Date.now() + desvio;
+  const autoTxt = (quandoIso, pix) => {
+    if (pix) return "Espera o Pix cair para ir para produção";
+    const falta = AUTO_MIN - (agoraBanco() - new Date(quandoIso).getTime()) / 60000;
+    return falta >= 1 ? `Vai para produção sozinho em ${Math.ceil(falta)} min` : falta > 0 ? "Vai para produção sozinho em menos de 1 min" : "Indo para produção…";
+  };
   function cartao(p, sel) {
     const k = chave(p), lim = limiteMin(p), m = minutosDesde(p.quando), atrasado = m > lim, pg = pagInfo(p), e = p.endereco;
     return `<article class="op-card ${p.status}${atrasado ? " atraso" : ""}${novosAgora.has(k) ? " novo" : ""}${sel === k ? " sel" : ""}" data-k="${esc(k)}" tabindex="0" aria-label="Pedido ${esc(p.numero)} de ${esc(p.nome)}"${["recebido", "producao", "motoboy"].includes(p.status) ? ' draggable="true"' : ""}>
@@ -241,6 +253,7 @@
       <p class="op-resumo">${esc(resumoItens(p))}</p>
       <div class="op-card-pe"><span class="op-pag ${pg.c}">${esc(pg.t)}</span><b class="num">${brl(p.total)}</b></div>
       ${P.entregaChip ? P.entregaChip(p) : ""}
+      ${p.status === "recebido" ? `<p class="op-auto" data-auto="${esc(p.quando)}"${caixa(p).estado === "pix" ? ' data-pix="1"' : ""}>${esc(autoTxt(p.quando, caixa(p).estado === "pix"))}</p>` : ""}
       <button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${p.status === "producao" && P.entregaChamaNaRua && P.entregaChamaNaRua(p) ? ICO.moto : ""}${AVANCA[p.status](p)}</button>
       <i class="op-tempo" style="--f:${Math.min(1, m / lim).toFixed(3)}" aria-hidden="true"></i>
     </article>`;
@@ -544,6 +557,7 @@
   setInterval(() => {
     $$("#relogio").forEach(x => { x.textContent = hm(Date.now()); });
     $$("[data-desde]").forEach(x => { x.textContent = ha(x.dataset.desde); });
+    $$("[data-auto]").forEach(x => { x.textContent = autoTxt(x.dataset.auto, !!x.dataset.pix); });
     $$(".op-card[data-k]").forEach(c => { const p = E.pedidos.find(x => String(chave(x)) === c.dataset.k); if (!p) return; const m = minutosDesde(p.quando), lim = limiteMin(p); const b = $(".op-tempo", c); if (b) b.style.setProperty("--f", Math.min(1, m / lim).toFixed(3)); c.classList.toggle("atraso", m > lim); });
   }, 20000);
   document.addEventListener("click", e => {
