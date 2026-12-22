@@ -58,7 +58,8 @@
   const min = h => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
   const hora = h => h.endsWith(":00") ? h.slice(0, 2).replace(/^0/, "") + "h" : h;
   function statusLoja() {
-    const agora = new Date(), d = DIAS[agora.getDay()], m = agora.getHours() * 60 + agora.getMinutes();
+    // horário da loja (Rondônia, UTC−4): o celular do cliente em outro fuso não muda o aberto/fechado
+    const agora = new Date(Date.now() - 240 * 60000), d = DIAS[agora.getUTCDay()], m = agora.getUTCHours() * 60 + agora.getUTCMinutes();
     const hoje = (L.horarios || []).find(h => h.dia === d);
     if (hoje) for (const [a, b] of hoje.faixas) {
       const fim = min(b) <= min(a) ? min(b) + 1440 : min(b);
@@ -66,7 +67,7 @@
       if (m < min(a)) return { aberto: false, txt: "Fechado • abre às " + hora(a) };
     }
     for (let i = 1; i <= 7; i++) {
-      const dd = DIAS[(agora.getDay() + i) % 7], h = (L.horarios || []).find(x => x.dia === dd);
+      const dd = DIAS[(agora.getUTCDay() + i) % 7], h = (L.horarios || []).find(x => x.dia === dd);
       if (h && h.faixas.length) return { aberto: false, txt: `Fechado • abre ${i === 1 ? "amanhã" : dd.toLowerCase()} às ${hora(h.faixas[0][0])}` };
     }
     return { aberto: false, txt: "Fechado" };
@@ -1144,7 +1145,7 @@
 
   // ============ PERFIL DA LOJA ============
   function abrirPerfil() {
-    const hoje = DIAS[new Date().getDay()];
+    const hoje = DIAS[new Date(Date.now() - 240 * 60000).getUTCDay()];
     abrir(`${barra("Perfil da loja")}<div class="corpo">
       <div class="perfil-topo"><div class="logo-p" ${bg(L.logo)}>${L.logo ? "" : esc(L.nome[0])}</div><b>${esc(L.nome)}</b></div>
       <div class="sec-txt">${L.pedido_minimo ? "Pedido mínimo " + brl(L.pedido_minimo) : "Sem pedido mínimo"}${L.tempo_entrega ? " • Entrega em " + esc(L.tempo_entrega) : ""}</div>

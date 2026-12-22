@@ -7,9 +7,11 @@
   const r2 = v => Math.round(v * 100) / 100;
   const brl = v => "R$ " + r2(v).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const p2 = n => String(n).padStart(2, "0");
-  const diaLocal = d => { const x = new Date(d); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
-  const hm = d => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const dm = d => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  // horas sempre no horário da loja: Rondônia (UTC−4, sem horário de verão), em qualquer aparelho
+  const naLoja = d => new Date(new Date(d).getTime() - 240 * 60000);
+  const diaLocal = d => { const x = naLoja(d); return `${x.getUTCFullYear()}-${p2(x.getUTCMonth() + 1)}-${p2(x.getUTCDate())}`; };
+  const hm = d => { const x = naLoja(d); return isNaN(x) ? "" : `${p2(x.getUTCHours())}:${p2(x.getUTCMinutes())}`; };
+  const dm = d => { const x = naLoja(d); return isNaN(x) ? "" : `${p2(x.getUTCDate())}/${p2(x.getUTCMonth() + 1)}`; };
   const minutosDesde = d => Math.max(0, Math.round((Date.now() - new Date(d)) / 6e4));
   const ha = d => { const m = minutosDesde(d); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h${m % 60 && m < 600 ? " " + (m % 60) + " min" : ""}` : `há ${Math.floor(m / 1440)} ${Math.floor(m / 1440) === 1 ? "dia" : "dias"}`; };
   const quando = d => (diaLocal(d) === diaLocal(Date.now()) ? "hoje" : diaLocal(d) === diaLocal(Date.now() - 864e5) ? "ontem" : dm(d)) + " às " + hm(d);

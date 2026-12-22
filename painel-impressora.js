@@ -266,7 +266,9 @@
   const fone = t => { let d = String(t ?? "").replace(/\D/g, ""); if (d.length >= 12 && d.startsWith("55")) d = d.slice(2); if (d.length < 10 || d.length > 11) return txt(t); return "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4); };
   const grupoTxt = t => { const r = txt(t).replace(/[:\s]+$/, "").replace(/^escolha\s+((o|a|os|as|seu|sua|seus|suas)\s+)?/i, ""); return r ? r[0].toUpperCase() + r.slice(1) : ""; };
   const z2 = x => String(x).padStart(2, "0");
-  const dataHora = q => { const d = new Date(q); return isNaN(d) ? "" : `${z2(d.getDate())}/${z2(d.getMonth() + 1)}/${d.getFullYear()} ${z2(d.getHours())}:${z2(d.getMinutes())}`; };
+  // data e hora no horário da loja (as mesmas funções da página: Rondônia)
+  const dataHora = q => (isNaN(new Date(q)) ? "" : `${dm(q)}/${(U.diaLocal ? U.diaLocal(q) : new Date(q).toISOString()).slice(0, 4)} ${hm(q)}`);
+  const agoraLoja = () => (U.agora ? U.agora() : Date.now());
   function escpos(p, c, via, vias, teste) {
     const k = CMD[c.modo === "bema" ? "bema" : "escpos"], n = +c.colunas >= 20 ? +c.colunas : 42, g = Math.floor(n / 2);
     let s = "";
@@ -315,7 +317,7 @@
     }
     const ob = txt(p.obs); if (ob) { ln("-".repeat(n)); quebra("Obs.: " + ob, n).forEach(ln); }
     ln("=".repeat(n));
-    s += k.centro; ln((vias > 1 ? `Via ${via} de ${vias} - ` : "") + "impresso " + hm(Date.now())); ln("Nao e documento fiscal"); s += k.esquerda;
+    s += k.centro; ln((vias > 1 ? `Via ${via} de ${vias} - ` : "") + "impresso " + hm(agoraLoja())); ln("Nao e documento fiscal"); s += k.esquerda;
     if (teste) { ln(""); ln("REGUA: conte ate onde a linha vai sem quebrar"); ln("1234567890".repeat(7).slice(0, 64)); }
     return s + k.corte;
   }

@@ -9,12 +9,18 @@
   const r2 = v => Math.round(v * 100) / 100;
   const brl = v => "R$ " + r2(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const p2 = n => String(n).padStart(2, "0");
-  const diaLocal = d => { const x = new Date(d); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
-  const hm = d => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const dm = d => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-  const minutosDesde = d => Math.max(0, Math.round((Date.now() - new Date(d)) / 6e4));
+  // horário da loja: Rondônia (UTC−4, sem horário de verão), pelo relógio do banco. Computador com o fuso errado
+  // (ex.: Brasília) ou com o relógio adiantado/atrasado não muda nada: pedido, cupom, "loja aberta" e os 5 minutos.
+  const FUSO_LOJA_MIN = -240;
+  let desvio = 0;   // relógio do banco − relógio deste computador (vem de cada leitura do banco)
+  const agoraBanco = () => Date.now() + desvio;
+  const naLoja = d => new Date(new Date(d).getTime() + FUSO_LOJA_MIN * 60000);   // ler com getUTC...
+  const diaLocal = d => { const x = naLoja(d); return `${x.getUTCFullYear()}-${p2(x.getUTCMonth() + 1)}-${p2(x.getUTCDate())}`; };
+  const hm = d => { const x = naLoja(d); return isNaN(x) ? "" : `${p2(x.getUTCHours())}:${p2(x.getUTCMinutes())}`; };
+  const dm = d => { const x = naLoja(d); return isNaN(x) ? "" : `${p2(x.getUTCDate())}/${p2(x.getUTCMonth() + 1)}`; };
+  const minutosDesde = d => Math.max(0, Math.round((agoraBanco() - new Date(d)) / 6e4));
   const ha = d => { const m = minutosDesde(d); return m < 1 ? "agora" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h${m % 60 && m < 600 ? " " + (m % 60) + " min" : ""}` : `${Math.floor(m / 1440)} d`; };
-  const quando = d => (diaLocal(d) === diaLocal(Date.now()) ? "hoje" : diaLocal(d) === diaLocal(Date.now() - 864e5) ? "ontem" : dm(d)) + " às " + hm(d);
+  const quando = d => (diaLocal(d) === diaLocal(agoraBanco()) ? "hoje" : diaLocal(d) === diaLocal(agoraBanco() - 864e5) ? "ontem" : dm(d)) + " às " + hm(d);
   const telFmt = t => { const d = B.dig(t); return d.length < 10 || d.length > 11 ? String(t || "").trim() : `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}`; };
   const zap = t => "https://wa.me/55" + B.dig(t);
   const CALDA = `<svg class="calda" viewBox="0 0 390 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h390v10c-14 0-16 18-28 18s-12-14-26-14-10 20-26 20-14-22-30-22-12 12-26 12-12-16-28-16-12 22-28 22-14-18-28-18-10 10-24 10-16-14-30-14-12 18-26 18-14-12-28-12-10 8-24 8-14-14-26-14-10 10-22 10V0z"/></svg>`;
@@ -95,7 +101,7 @@
   const minDe = h => { const [a, b] = String(h).split(":").map(Number); return a * 60 + (b || 0); };
   const horaTxt = h => String(h).endsWith(":00") ? String(h).slice(0, 2).replace(/^0/, "") + "h" : h;
   function statusLoja() {
-    const L = E.loja || {}, agora = new Date(), d = DIAS[agora.getDay()], m = agora.getHours() * 60 + agora.getMinutes();
+    const L = E.loja || {}, agora = naLoja(agoraBanco()), d = DIAS[agora.getUTCDay()], m = agora.getUTCHours() * 60 + agora.getUTCMinutes();
     const hoje = (L.horarios || []).find(h => h.dia === d);
     if (hoje) for (const [a, b] of hoje.faixas || []) {
       const fim = minDe(b) <= minDe(a) ? minDe(b) + 1440 : minDe(b);
@@ -119,7 +125,7 @@
     motoboy: p => (p.tipo === "entrega" ? "Entregue" : "Cliente retirou"),
   };
   const ESTADO = { recebido: "Em análise", producao: "Em produção", motoboy: "Pronto", entregue: "Concluído", cancelado: "Cancelado" };
-  const emAberto = () => E.pedidos.filter(p => ["recebido", "producao", "motoboy"].includes(p.status) && Date.now() - new Date(p.quando) < 24 * 36e5);
+  const emAberto = () => E.pedidos.filter(p => ["recebido", "producao", "motoboy"].includes(p.status) && agoraBanco() - new Date(p.quando) < 24 * 36e5);
   const limiteMin = p => { const L = E.loja || {}, n = (String((p.tipo === "entrega" ? L.tempo_entrega : L.tempo_retirada) || "").match(/\d+/g) || []).map(Number); return n.length ? Math.max(...n) : 50; };
   const grupoTxt = t => { const r = String(t).replace(/[:\s]+$/, "").replace(/^escolha\s+((o|a|os|as|seu|sua|seus|suas)\s+)?/i, ""); return r.charAt(0).toUpperCase() + r.slice(1); };
   const num = t => { const v = parseFloat(String(t ?? "").replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(v) ? v : 0; };
@@ -166,7 +172,7 @@
     if (!semRolagem) window.scrollTo(0, 0);
   }
   const remontar = () => ir(atual, true);
-  P.u = { B, $, $$, esc, r2, brl, p2, diaLocal, hm, dm, ha, quando, minutosDesde, telFmt, zap, CALDA, ICO, cab, faixaDemo, aviso, janela, confirmar, pintarMenu, remontar, ir, chave, caixa, formaDoPedido };
+  P.u = { B, $, $$, esc, r2, brl, p2, diaLocal, hm, dm, ha, quando, minutosDesde, agora: agoraBanco, telFmt, zap, CALDA, ICO, cab, faixaDemo, aviso, janela, confirmar, pintarMenu, remontar, ir, chave, caixa, formaDoPedido };
 
   // ---------- leitura ----------
   const assinatura = () => E.pedidos.length + "|" + E.pedidos.slice(0, 120).map(p => chave(p) + p.status + ((p.fin || {}).recebido ? "r" : (p.fin || {}).espera ? "e" : "") + (p.entrega ? ":" + (p.entrega.status || "") + (p.entrega.atualizado || "") : "")).join() + "|" + JSON.stringify((E.cardapio || []).map(c => (c.produtos || []).filter(p => p.pausado).length));
@@ -177,7 +183,7 @@
     if (r.quem) quem = r.quem;
     if (tudo || B.modo !== "banco") mapa.clear();
     (r.pedidos || []).forEach(p => mapa.set(chave(p), p));
-    const limite = Date.now() - 3 * 864e5;
+    const limite = agoraBanco() - 3 * 864e5;
     [...mapa.keys()].forEach(k => { if (new Date(mapa.get(k).quando).getTime() < limite) mapa.delete(k); });
     E.pedidos = [...mapa.values()].sort((a, b) => (a.quando < b.quando ? 1 : -1));
     desde = new Date(new Date(r.agora).getTime() - 5000).toISOString();
@@ -188,7 +194,7 @@
     if (lendo) return; lendo = true;
     try {
       const antes = assinatura(), conhecidos = new Set(E.pedidos.map(chave));
-      const noPix = new Set(E.pedidos.filter(p => caixa(p).estado === "pix" && Date.now() - new Date(p.quando) < 3 * 36e5).map(chave));
+      const noPix = new Set(E.pedidos.filter(p => caixa(p).estado === "pix" && agoraBanco() - new Date(p.quando) < 3 * 36e5).map(chave));
       if (noPix.size && Date.now() - pixVisto > 15000) { pixVisto = Date.now(); B.conferirPix().catch(() => {}); }
       try { await ler(false); }
       catch (e) { if (e && (e.status === 401 || e.status === 403)) { sairDaqui("Sua entrada venceu. Entre de novo."); } return; }
@@ -236,10 +242,7 @@
   const resumoItens = p => (p.itens || []).map(x => `${x.qtd}x ${x.nome}`).join(" · ");
   // Em análise: quanto falta para ir sozinho para produção (5 min desde que chegou; Pix pelo site espera o pagamento)
   const AUTO_MIN = 5;
-  // diferença entre o relógio deste computador e o do banco: os 5 minutos contam pelo banco (o mesmo que confere),
-  // então um computador com o relógio adiantado ou atrasado não muda nada
-  let desvio = 0;
-  const agoraBanco = () => Date.now() + desvio;
+  // (os 5 minutos contam pelo relógio do banco: agoraBanco, lá em cima)
   const autoTxt = (quandoIso, pix) => {
     if (pix) return "Espera o Pix cair para ir para produção";
     const falta = AUTO_MIN - (agoraBanco() - new Date(quandoIso).getTime()) / 60000;
@@ -330,7 +333,7 @@
             <label class="op-busca">${ICO.lupa}<input id="op-busca" type="search" placeholder="Nº, nome ou telefone" value="${esc(this.busca)}" aria-label="Procurar pedido"></label>
             <div class="seg escura" role="group" aria-label="Tipo de pedido">${[["todos", "Todos"], ["entrega", "Entrega"], ["retirada", "Retirada"]].map(([k, t]) => `<button type="button" data-filtro="${k}" class="${this.filtro === k ? "on" : ""}" aria-pressed="${this.filtro === k}">${t}</button>`).join("")}</div>
             <button type="button" class="bt linha mini" data-som aria-pressed="${somLigado}">${somLigado ? ICO.som + "Som" : ICO.mudo + "Mudo"}</button>
-            <span class="relogio op-relogio num" id="relogio">${hm(Date.now())}</span>
+            <span class="relogio op-relogio num" id="relogio">${hm(agoraBanco())}</span>
           </div></div>${CALDA}</header>
         <div class="op-miolo">${faixaDemo()}<div id="op-corpo"></div></div>`;
       this.corpo(el);
@@ -409,7 +412,7 @@
       const q = this.busca.trim().toLowerCase(), qd = q.replace(/\D/g, "");
       const passa = p => (this.filtro === "todos" || p.tipo === this.filtro) && (!q || String(p.numero).includes(q) || String(p.nome || "").toLowerCase().includes(q) || (qd.length >= 3 && String(p.tel_d || B.dig(p.tel)).includes(qd)));
       const ab = emAberto().filter(passa).sort((a, b) => (a.quando < b.quando ? -1 : 1));
-      const hoje = diaLocal(Date.now());
+      const hoje = diaLocal(agoraBanco());
       const fim = E.pedidos.filter(p => ["entregue", "cancelado"].includes(p.status) && diaLocal((p.horas || {})[p.status] || p.quando) === hoje).filter(passa);
       let sel = this.sel && E.pedidos.find(p => String(chave(p)) === this.sel);
       if (!sel) this.sel = "";
@@ -449,7 +452,7 @@
       el.innerHTML = `<div class="kds">
         <header class="kds-topo"><div><span class="olho">Cozinha</span><h1>${fazendo.length ? `${fazendo.length} ${fazendo.length === 1 ? "pedido para fazer" : "pedidos para fazer"}` : "Nada para fazer agora"}</h1></div>
           ${esperando ? `<button type="button" class="kds-espera" data-ir="pedidos"><b class="num">${esperando}</b> ${esperando === 1 ? "pedido esperando" : "pedidos esperando"} aceite →</button>` : ""}
-          <span class="relogio num" id="relogio">${hm(Date.now())}</span></header>
+          <span class="relogio num" id="relogio">${hm(agoraBanco())}</span></header>
         ${fazendo.length ? `<div class="kds-grade">${fazendo.map(p => {
           const desde = (p.horas || {}).producao || p.quando, m = minutosDesde(desde), lim = limiteMin(p);
           return `<article class="kds-tk${m > lim * 0.7 ? " tarde" : ""}${novosAgora.has(chave(p)) ? " novo" : ""}" data-k="${esc(chave(p))}">
@@ -555,7 +558,7 @@
   }
   // relógio, minutos de cada pedido e barra de tempo
   setInterval(() => {
-    $$("#relogio").forEach(x => { x.textContent = hm(Date.now()); });
+    $$("#relogio").forEach(x => { x.textContent = hm(agoraBanco()); });
     $$("[data-desde]").forEach(x => { x.textContent = ha(x.dataset.desde); });
     $$("[data-auto]").forEach(x => { x.textContent = autoTxt(x.dataset.auto, !!x.dataset.pix); });
     $$(".op-card[data-k]").forEach(c => { const p = E.pedidos.find(x => String(chave(x)) === c.dataset.k); if (!p) return; const m = minutosDesde(p.quando), lim = limiteMin(p); const b = $(".op-tempo", c); if (b) b.style.setProperty("--f", Math.min(1, m / lim).toFixed(3)); c.classList.toggle("atraso", m > lim); });
