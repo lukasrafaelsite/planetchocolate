@@ -14,22 +14,17 @@
   const sessao = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
   const sessaoPor = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
 
-  // Modelos com o tamanho de folha que o programa (driver) de cada um usa.
   const MODELOS = {
-    mp4200: {
-      nome: "Bematech MP-4200 TH", sub: "Térmica, USB, bobina de 80 ou 58 mm. O painel já sabe o tamanho do papel dela.",
-      // a página tem o tamanho exato da folha do programa da Bematech ("Print width 80mm 30cm" / "Print width 48mm 30cm"):
-      // página menor que o papel o Chrome centraliza (sobra branco em cima) e ainda põe data e endereço nas pontas.
-      // Com o mesmo tamanho, o cupom fica no topo e o "Remove Empty Lines = End Of Page" corta o branco do fim.
-      // Pedido maior que 30 cm continua na folha seguinte, sem encolher a letra.
-      folha: l => (l === 58 ? { w: 48, h: 300, cls: " l58 l48" } : { w: 80, h: 300, cls: "" }),
-    },
-    outra: {
-      nome: "Outra impressora térmica", sub: "Qualquer impressora de cupom instalada no Windows (Elgin, Epson, Daruma…).",
-      // folha da altura do pedido: a térmica corta logo depois, sem papel em branco
-      folha: l => ({ w: l, h: 0, cls: l === 58 ? " l58" : "" }),
-    },
+    mp4200: { nome: "Bematech MP-4200 TH", sub: "Térmica, USB, bobina de 80 ou 58 mm." },
+    outra: { nome: "Outra impressora térmica", sub: "Qualquer impressora de cupom instalada no Windows (Elgin, Epson, Daruma…)." },
   };
+  // Papel como o Windows mostra em "Tamanho do papel" (largura que a cabeça imprime × comprimento da folha).
+  // A página do cupom tem EXATAMENTE esse tamanho: página diferente do papel o Chrome encolhe e centraliza
+  // (sobra papel em cima e embaixo) e ainda põe data e endereço nas pontas, o que faz a impressora puxar a folha inteira.
+  const PAPEIS = { 80: [[72, 297], [72, 420], [72, 3276]], 58: [[48, 297], [48, 420], [48, 3276]] };
+  const papelDe = c => { const p = c.papel || {}; return { w: +p.w || (+c.largura === 58 ? 48 : 72), h: +p.h || 297 }; };
+  const classeDe = w => (w <= 50 ? " l58 l48" : w < 76 ? " l72" : "");
+  const folhaDe = c => { const p = papelDe(c); return { w: p.w, h: p.h, cls: classeDe(p.w) }; };
   function conf() {
     const c = Object.assign({ modelo: "", nome: "", auto: false, largura: 80, vias: 1, aqui: false, t: 0 }, ler(CONF, {}));
     if (!c.modelo && c.auto) c.modelo = "outra";   // ligada na versão anterior, que não tinha modelo
@@ -44,7 +39,9 @@
   // ---------- o atalho chega com o cadastro no endereço ----------
   const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const deB64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), x => x.charCodeAt(0)));
-  const limpo = c => ({ modelo: MODELOS[c.modelo] ? c.modelo : "outra", nome: String(c.nome || "").slice(0, 40), largura: +c.largura === 58 ? 58 : 80, vias: +c.vias === 2 ? 2 : 1, auto: !!c.auto, t: +c.t || 0 });
+  const limpo = c => { const p = papelDe(c);
+    return { modelo: MODELOS[c.modelo] ? c.modelo : "outra", nome: String(c.nome || "").slice(0, 40), largura: +c.largura === 58 ? 58 : 80,
+      papel: { w: [48, 58, 72, 80].includes(p.w) ? p.w : 72, h: Math.min(3300, Math.max(60, Math.round(p.h))) }, vias: +c.vias === 2 ? 2 : 1, auto: !!c.auto, t: +c.t || 0 }; };
   (function lerDoAtalho() {
     const q = new URLSearchParams(location.search), v = q.get("imp");
     if (v === null) return;
@@ -92,7 +89,7 @@
         ${(x.resumo || []).map(r => `<div class="c-comp">${esc(grupo(r.grupo))}: ${esc(r.itens.map(t => t.replace(/^1x /, "")).join(", "))}</div>`).join("")}
         ${x.obs ? `<div class="c-obs">OBS: ${esc(x.obs)}</div>` : ""}</div>`).join("");
     const sub = p.subtotal ?? (p.itens || []).reduce((s, x) => s + (x.unit || 0) * x.qtd, 0);
-    return `<div class="cupom${cls ?? (c.largura === 58 ? " l58" : "")}">
+    return `<div class="cupom${cls ?? folhaDe(c).cls}">
       <div class="c-loja">${esc(L.nome || "Pedido")}</div>
       ${teste ? `<div class="c-teste">TESTE DA IMPRESSORA</div>` : ""}
       <div class="c-num"><b>Nº ${esc(p.numero)}</b><span>${dm(p.quando)}<br>${hm(p.quando)}</span></div>
@@ -125,7 +122,7 @@
   // ---------- impressão (uma de cada vez) ----------
   const fila = []; let ocupado = false;
   function preparar(p, teste) {
-    const c = conf(), f = (MODELOS[c.modelo] || MODELOS.outra).folha(c.largura), raiz = document.documentElement;
+    const c = conf(), f = folhaDe(c), raiz = document.documentElement;
     let area = $("#cupom-imp"); if (!area) { area = document.createElement("div"); area.id = "cupom-imp"; document.body.appendChild(area); }
     area.innerHTML = Array.from({ length: c.vias }, (_, i) => cupom(p, c, i + 1, teste, f.cls)).join("");
     let alto = f.h;
@@ -183,7 +180,7 @@
       ajuste ? "rem Abre a janela do painel SEM imprimir direto, para acertar uma vez a janela de impressao (papel, margens, cabecalhos)."
         : "rem Abre o painel da loja imprimindo os pedidos direto na impressora padrao do Windows.",
       // só letras e números no comentário: & | > < % e ! têm efeito em arquivo .bat
-      `rem Impressora: ${nomeDe(c).normalize("NFD").replace(/[^A-Za-z0-9 .,-]/g, "")}, papel ${c.largura} mm`,
+      `rem Impressora: ${nomeDe(c).normalize("NFD").replace(/[^A-Za-z0-9 .,-]/g, "")}, papel ${papelDe(c).w} x ${papelDe(c).h} mm`,
       `set "PAINEL=${site}?imp=${cadastro}#${ajuste ? "impressora" : "producao"}"`,
       'set "PERFIL=%LOCALAPPDATA%\\PainelLojaImpressora"',
       'set "NAV="',
@@ -214,7 +211,7 @@
     rotulo: "Impressora", icone: ICO.impressora, editando: false, f: null, ver: "",
     montar(el) {
       const c = conf(), reg = cadastrada(c), form = !reg || this.editando;
-      if (form && !this.f) this.f = reg ? { modelo: c.modelo, nome: c.nome, largura: c.largura, vias: c.vias, auto: c.auto } : { modelo: "mp4200", nome: "", largura: 80, vias: 1, auto: true };
+      if (form && !this.f) this.f = reg ? { modelo: c.modelo, nome: c.nome, largura: c.largura, papel: papelDe(c), vias: c.vias, auto: c.auto } : { modelo: "mp4200", nome: "", largura: 80, papel: null, vias: 1, auto: true };
       if (!form) this.f = null;
       const d = form ? this.f : c;
       el.innerHTML = cab({
@@ -230,7 +227,7 @@
         const t = e.target, f = this.f;
         const modelo = t.closest("[data-modelo]"), l = t.closest("[data-larg]"), v = t.closest("[data-vias]"), ver = t.closest("[data-ver]");
         if (modelo && f) { f.modelo = modelo.dataset.modelo; return this.montar(el); }
-        if (l && f) { f.largura = +l.dataset.larg; return this.montar(el); }
+        if (l && f) { f.largura = +l.dataset.larg; f.papel = null; f.outro = false; return this.montar(el); }
         if (v && f) { f.vias = +v.dataset.vias; return this.montar(el); }
         if (ver) { this.ver = ver.dataset.ver; return this.montar(el); }
         if (t.closest("[data-salvar]")) return this.salvar(el);
@@ -247,10 +244,18 @@
           localStorage.removeItem(CONF); this.editando = false; this.f = null; this.montar(el); aviso("Impressora removida deste computador");
         }
       };
-      el.oninput = e => { if (e.target.matches("[data-nome]") && this.f) this.f.nome = e.target.value; };
+      el.oninput = e => {
+        if (e.target.matches("[data-nome]") && this.f) this.f.nome = e.target.value;
+        if (e.target.matches("[data-papel-h]") && this.f) this.f.papel = { w: papelDe(this.f).w, h: +e.target.value || 297 };
+      };
       el.onchange = e => {
         const i = e.target;
         if (i.matches("[data-fauto]") && this.f) { this.f.auto = i.checked; return; }
+        if (i.matches("[data-papel]") && this.f) {
+          if (i.value === "outro") { this.f.outro = true; this.f.papel = { w: papelDe(this.f).w, h: 160 }; }
+          else { const [w, h] = i.value.split("x").map(Number); this.f.outro = false; this.f.papel = { w, h }; }
+          return this.montar(el);
+        }
         if (!i.matches("[data-liga]")) return;
         const k = conf();
         if (i.dataset.liga === "auto") { k.auto = i.checked; k.t = Date.now(); }
@@ -266,7 +271,7 @@
 
     salvar(el) {
       const f = this.f, antes = conf(), era = cadastrada(antes);
-      const novo = Object.assign(limpo({ modelo: f.modelo, nome: (f.nome || "").trim(), largura: f.largura, vias: f.vias, auto: f.auto, t: Date.now() }), { aqui: !!antes.aqui });
+      const novo = Object.assign(limpo({ modelo: f.modelo, nome: (f.nome || "").trim(), largura: f.largura, papel: papelDe(f), vias: f.vias, auto: f.auto, t: Date.now() }), { aqui: !!antes.aqui });
       if (novo.auto && !(era && antes.auto)) pularFila();
       guardar(novo); this.editando = false; this.f = null; this.montar(el);
       aviso(!era ? "Impressora adicionada neste computador" : noAtalho() ? "Impressora salva" : "Salvo. Baixe o atalho de novo para a janela dele usar o que mudou");
@@ -282,12 +287,22 @@
             <span class="ic">${ICO.impressora}</span><b>${m.nome}</b><small>${m.sub}</small></button>`).join("")}</div>
         <div class="imp-campos">
           <label class="cp"><span>Nome</span><input data-nome value="${esc(d.nome)}" maxlength="40" placeholder="${esc(MODELOS[d.modelo].nome)}"><small>Só para você reconhecer. Ex.: Balcão.</small></label>
-          ${seg("Papel", "larg", d.largura, [[80, "80 mm"], [58, "58 mm"]])}
+          ${seg("Bobina", "larg", d.largura, [[80, "80 mm"], [58, "58 mm"]])}
+          ${this.papelHtml(d)}
           ${seg("Vias por pedido", "vias", d.vias, [[1, "1 via"], [2, "2 vias"]])}
         </div>
         <label class="liga imp-auto"><input type="checkbox" data-fauto ${d.auto ? "checked" : ""}><i></i><span>Imprimir sozinho cada pedido novo<small>Sai assim que o pedido chega. Pedido com Pix pelo site sai quando o pagamento cair.</small></span></label>
         <div class="imp-form-pe"><button type="button" class="bt cara grande" data-salvar>${reg ? "Salvar" : `${ICO.mais}Adicionar impressora`}</button>${reg ? `<button type="button" class="bt fantasma" data-desistir>Cancelar</button>` : ""}</div>
       </section>`;
+    },
+
+    // o mesmo "Tamanho do papel" da janela de impressão do Windows/Chrome
+    papelHtml(d) {
+      const pd = papelDe(d), lista = PAPEIS[d.largura] || PAPEIS[80], outro = d.outro || !lista.some(([w, h]) => w === pd.w && h === pd.h);
+      return `<label class="cp imp-papel-cp"><span>Papel no Windows</span>
+        <select data-papel>${lista.map(([w, h]) => `<option value="${w}x${h}"${!outro && pd.h === h ? " selected" : ""}>${w}mm * ${h}mm${h === 297 ? " (recomendado)" : ""}</option>`).join("")}<option value="outro"${outro ? " selected" : ""}>Outro comprimento…</option></select>
+        ${outro ? `<input data-papel-h type="number" inputmode="numeric" min="60" max="3300" value="${pd.h}" aria-label="Comprimento do papel em mm">` : ""}
+        <small>Escolha o mesmo que aparece em “Tamanho do papel” na janela de impressão.</small></label>`;
     },
 
     estadoHtml(c) {
@@ -300,7 +315,7 @@
         : est("alerta", alerta, "Esta janela não é a do atalho", c.auto && c.aqui ? "Aqui cada pedido abre a janela de impressão e é só apertar Imprimir." : "Os pedidos saem sozinhos na janela do atalho, no computador da impressora.", `<button type="button" class="bt linha mini" data-atalho>${ICO.baixar}Atalho</button>`);
       return `<section class="imp-cartao" style="grid-area:estado">
         <div class="imp-cartao-topo"><span class="imp-selo">${ICO.impressora}</span>
-          <div><span class="olho">${esc(m.nome)}</span><h2 class="h2">${esc(nomeDe(c))}</h2><p class="nota">Papel de ${c.largura} mm · ${c.vias === 2 ? "2 vias" : "1 via"} por pedido</p></div></div>
+          <div><span class="olho">${esc(m.nome)}</span><h2 class="h2">${esc(nomeDe(c))}</h2><p class="nota">Papel ${papelDe(c).w} × ${papelDe(c).h} mm · ${c.vias === 2 ? "2 vias" : "1 via"} por pedido</p></div></div>
         <ul class="imp-estado">
           ${auto}${janela}
           ${est("", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg>`, "Último pedido impresso", textoUltimo(), "", "imp-ultimo")}
@@ -313,13 +328,13 @@
     ladoHtml(d) {
       const recentes = E.pedidos.filter(p => p.status !== "cancelado" && !p.manual).slice().sort((a, b) => (a.quando < b.quando ? 1 : -1)).slice(0, 3);
       const real = this.ver ? recentes.find(p => String(chave(p)) === this.ver) : null;
-      const p = real || exemplo(), cls = d.largura === 58 ? " l58" : "";
+      const p = real || exemplo(), pd = papelDe(d), cls = classeDe(pd.w);
       return `<aside class="imp-lado" style="grid-area:lado" aria-label="Como vai sair o pedido">
         <span class="olho">Como vai sair o pedido</span>
         <h2 class="h2">No papel, em tamanho real</h2>
         ${recentes.length ? `<div class="seg rola imp-qual" role="group" aria-label="Ver qual pedido"><button type="button" data-ver="" class="${real ? "" : "on"}" aria-pressed="${!real}">Exemplo</button>${recentes.map(x => { const on = real === x; return `<button type="button" data-ver="${esc(chave(x))}" class="${on ? "on" : ""}" aria-pressed="${on}">nº ${esc(x.numero)}</button>`; }).join("")}</div>` : ""}
         <div class="imp-palco inteiro">
-          <div class="imp-regua" style="width:${d.largura}mm" aria-hidden="true"><i></i><span>${d.largura} mm</span><i></i></div>
+          <div class="imp-regua" style="width:${pd.w}mm" aria-hidden="true"><i></i><span>${pd.w} mm</span><i></i></div>
           <div class="imp-boca"></div>
           <div class="imp-papel" id="imp-papel">${cupom(p, d, 1, false, cls)}</div>
         </div>
@@ -328,32 +343,24 @@
     },
 
     passosHtml(d, reg) {
-      const mp = d.modelo === "mp4200", w = d.largura;
+      const mp = d.modelo === "mp4200", pd = papelDe(d), papel = `${pd.w}mm * ${pd.h}mm`;
       const padrao = `<b>Deixe a ${mp ? "Bematech MP-4200 TH" : "impressora"} como impressora padrão.</b><small>Configurações do Windows → Impressoras e scanners: desligue “Permitir que o Windows gerencie a impressora padrão” e defina ela como padrão.</small>`;
       const atalho = `<b>Baixe o atalho do painel e abra o painel sempre por ele</b>, no computador da impressora. Na primeira vez, entre com seu e-mail e senha.<small>O atalho abre o painel numa janela só dele, que manda o pedido direto para a impressora padrão. Pode deixar ela atrás de outras janelas, só não minimize.</small>
         ${reg ? `<button type="button" class="bt linha mini imp-bt-atalho" data-atalho>${ICO.baixar}Baixar atalho do painel</button>` : `<small class="imp-depois">O botão do atalho aparece depois de adicionar a impressora.</small>`}`;
       // janela de impressão do Chrome: o que for escolhido nela uma vez fica valendo para o atalho que imprime direto
-      const papel = mp ? `Print width ${w === 58 ? 48 : 80}mm 30cm` : `bobina de ${w} mm`;
       const janela = `<b>Acerte a janela de impressão do Chrome (uma vez só).</b> Baixe o atalho de ajuste, abra, aperte <b>Imprimir um teste</b> e, na janela de impressão, em “Mais definições”, escolha:
           <span class="imp-cfg"><span>Destino</span><code>${mp ? "Bematech MP-4200 TH" : "a sua impressora"}</code><span>Tamanho do papel</span><code>${papel}</code><span>Margens</span><code>Nenhuma</code><span>Cabeçalhos e rodapés</span><code>desmarcado</code><span>Escala</span><code>Padrão</code></span>
-          <small>Clique em Imprimir e feche essa janela. Sem isso, o Chrome põe data e endereço nas pontas e o cupom sai no meio do papel, com branco em cima e embaixo.</small>
+          <small>O tamanho do papel tem que ser o mesmo escolhido em “Papel no Windows”, aqui no cadastro. Clique em Imprimir e feche essa janela. Sem isso, o Chrome encolhe o cupom, põe data e endereço nas pontas e a impressora puxa a folha inteira.</small>
           ${reg ? `<button type="button" class="bt linha mini imp-bt-atalho" data-ajuste>${ICO.baixar}Baixar atalho de ajuste</button>` : ""}`;
-      const itens = mp ? [
-        `<b>Instale o programa da Bematech</b> (driver “Spooler” para Windows, no site da Bematech) e ligue a impressora no USB.${w === 58 ? `<small>Bobina de 58 mm: coloque o espaçador dentro da impressora e escolha a largura no “Software do Usuário” da Bematech.</small>` : ""}`,
+      const sobra = `<small>Ainda sobrou papel em branco depois do cupom? No programa da impressora (botão direito nela → Preferências de impressão ou Propriedades da impressora), ligue a opção que tira as linhas em branco do fim${mp ? " (na Bematech: Remove Empty Lines = End Of Page)" : ""}.</small>`;
+      const itens = [
+        mp ? `<b>Instale o programa da Bematech</b> (driver para Windows, no site da Bematech) e ligue a impressora no USB.${d.largura === 58 ? `<small>Bobina de 58 mm: coloque o espaçador dentro da impressora.</small>` : ""}`
+          : `<b>Instale a impressora</b> com o programa do fabricante e ligue no USB.`,
         padrao,
-        `<b>Acerte o papel no programa da impressora.</b> No Painel de Controle → Dispositivos e Impressoras, clique com o botão direito na Bematech → Propriedades da impressora → aba Configurações do Dispositivo:
-          <span class="imp-cfg"><span>Atribuição de Formulário a Bandeja</span><code>${papel}</code><span>Remove Empty Lines</span><code>End Of Page</code></span>
-          <small>A primeira deixa o pedido na largura certa, sem cortar o lado direito. A segunda corta o papel em branco depois do pedido: sem ela, cada pedido gasta 30 cm.</small>`,
+        `<b>Veja o papel que o Windows mostra para a impressora</b> (na janela de impressão, em “Tamanho do papel”) e escolha o mesmo aqui no cadastro, em <b>Papel no Windows</b>.<small>Bobina de 80 mm costuma aparecer como 72mm (é a parte que a cabeça imprime); a de 58 mm, como 48mm.</small>`,
         janela,
         atalho,
-        `<b>Aperte “Imprimir um teste” na janela do atalho.</b><small>Saiu com data e endereço nas pontas ou com branco em cima? Refaça o passo 4. Sobrou branco só embaixo? Confira o passo 3.</small>`,
-      ] : [
-        `<b>Instale a impressora</b> com o programa do fabricante e ligue no USB.`,
-        padrao,
-        `<b>Acerte o papel</b> nas Preferências de impressão: bobina (rolo) de ${w} mm.<small>Se tiver opção de cortar ou de tirar o espaço em branco no fim, deixe ligada.</small>`,
-        janela,
-        atalho,
-        `<b>Aperte “Imprimir um teste” na janela do atalho.</b><small>Saiu cortado ou com data e endereço nas pontas? Confira os passos 3 e 4.</small>`,
+        `<b>Aperte “Imprimir um teste” na janela do atalho.</b>${sobra}`,
       ];
       return `<section class="imp-passos" style="grid-area:passos">
         <span class="olho">Uma vez só, no computador da impressora</span>

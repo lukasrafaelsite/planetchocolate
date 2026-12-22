@@ -153,8 +153,7 @@ RELATÓRIOS (painel > Relatórios)
 IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da Produção)
    Funciona com impressora térmica de cupom (80 mm ou 58 mm), ligada a um computador com Windows.
    A impressora fica cadastrada só no computador onde foi adicionada: o celular e outros computadores não imprimem.
-   - Modelos: "Bematech MP-4200 TH" (o painel já usa a folha do programa dela: 80 x 300 mm, ou 48 mm na bobina de 58)
-     e "Outra impressora térmica" (folha da altura do pedido).
+   - Modelos: "Bematech MP-4200 TH" e "Outra impressora térmica"; os dois usam o "Papel no Windows" do cadastro.
    - "Imprimir sozinho cada pedido novo": o pedido sai no papel assim que chega. Pedido com "Pix pelo site" sai quando
      o pagamento cair, com a faixa "PAGO NO PIX". O que já estava esperando quando você ligou não sai de uma vez.
    - Papel 80 mm ou 58 mm, 1 ou 2 vias (por exemplo, uma para a cozinha e outra para o motoboy).
@@ -167,10 +166,11 @@ IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da P
       Propriedades da impressora > aba Configurações do Dispositivo:
         Atribuição de Formulário a Bandeja = Print width 80mm 30cm (bobina de 58: Print width 48mm 30cm)
         Remove Empty Lines = End Of Page (tira o papel em branco depois do pedido)
-   2b) Janela de impressão do Chrome (uma vez): na área Impressora, "Baixar atalho de ajuste", abrir, apertar
-      "Imprimir um teste" e escolher Destino Bematech, Tamanho do papel "Print width 80mm 30cm", Margens Nenhuma,
-      Cabeçalhos e rodapés desmarcado, Escala Padrão. Imprimir e fechar: o atalho do painel passa a usar isso.
-      (Página menor que o papel o Chrome centraliza e põe data/endereço nas pontas: por isso a página tem 80 x 300 mm.)
+   2b) Papel: no cadastro da impressora, "Papel no Windows" tem que ser o mesmo "Tamanho do papel" da janela de impressão
+      (bobina de 80 mm aparece como 72mm * 297mm; a de 58 mm, como 48mm * 297mm). A página do cupom tem exatamente esse
+      tamanho: página diferente do papel o Chrome encolhe, centraliza e põe data/endereço nas pontas (e a impressora puxa a folha inteira).
+      Janela de impressão do Chrome (uma vez): "Baixar atalho de ajuste", abrir, "Imprimir um teste" e escolher Destino a impressora,
+      Tamanho do papel igual ao do cadastro, Margens Nenhuma, Cabeçalhos e rodapés desmarcado, Escala Padrão. Imprimir e fechar.
    3) Na área Impressora, clique em "Baixar atalho do painel" e abra o painel sempre por esse arquivo
       (na primeira vez, entre com e-mail e senha). Se o Windows avisar, clique em "Mais informações > Executar assim mesmo".
       O atalho leva o cadastro da impressora junto. Mudou a impressora fora da janela do atalho? Baixe o atalho de novo.

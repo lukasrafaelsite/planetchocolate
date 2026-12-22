@@ -673,7 +673,8 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .imp-modelo small{font-size:13px;line-height:1.35;color:var(--txt2)}
 .imp-modelo.on{background:linear-gradient(160deg,#FFF3E0,var(--sup) 70%);box-shadow:inset 0 0 0 2px var(--caramelo),0 18px 32px -22px rgba(227,167,90,1)}
 .imp-modelo.on .ic{color:var(--caramelo2);background:linear-gradient(160deg,var(--choc2),var(--choc))}
-.imp-campos{display:grid;grid-template-columns:minmax(0,1.3fr) auto auto;gap:18px 26px;align-items:start}
+.imp-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 26px;align-items:start}
+.imp-papel-cp input{margin-top:8px}
 .imp-auto{margin-top:22px;padding:14px 16px;border-radius:18px;background:var(--sup);box-shadow:inset 0 0 0 1.5px var(--linha)}
 .imp-form-pe{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
 /* impressora cadastrada: cartão com o estado de agora */
@@ -744,6 +745,8 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .cupom.l58 .c-total{font-size:11.5pt}
 .cupom.l58 .c-comp{font-size:8.2pt}
 .cupom.l48{width:48mm;padding:3mm .5mm 5mm}
+/* bobina de 80 mm que o Windows mostra como 72 mm (a parte que a cabeça imprime) */
+.cupom.l72{width:72mm;padding:3mm 1.5mm 5mm}
 
 @media print{
   @page{size:A4;margin:0}
