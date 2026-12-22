@@ -150,7 +150,25 @@ RELATÓRIOS (painel > Relatórios)
    "Baixar em PDF" abre a impressão do navegador só com a folha do relatório: escolha "Salvar como PDF".
    O cabeçalho usa o logo do topo, o nome, o endereço, o WhatsApp e o CNPJ que estão em Loja.
 
-PROGRAMA DA LOJA / DE IMPRESSÃO (o jeito recomendado; programa/impressora-de-pedidos.cmd, baixado na área Impressora
+APLICATIVO DA LOJA (o jeito recomendado desde 22/12; aplicativo/pedidos-planet-chocolate.exe)
+   Botão "Baixar o aplicativo da loja" na barra da página das operadoras e na área Impressora.
+   É a página das operadoras (/operadora) num programa do Windows, que manda cada pedido direto para a impressora
+   (ESC/POS, o mesmo cupom do programa antigo: só a parte impressa e corte no fim). Sem janela preta, sem Chrome.
+   - Abrir o arquivo baixado instala na pasta do usuário (%LOCALAPPDATA%\PlanetChocolate\Pedidos, sem administrador),
+     cria o atalho "Pedidos Planet Chocolate" na Área de Trabalho e no Iniciar, abre junto com o Windows e aparece em
+     Configurações > Aplicativos (dá para desinstalar por lá). O Windows avisa por ser um programa novo:
+     "Mais informações" > "Executar assim mesmo" (o Chrome pode pedir "Manter" no download).
+   - Desliga sozinho o programa antigo da janela preta (impressora-de-pedidos.cmd) e tira os atalhos dele.
+   - Entra uma vez com o e-mail e a senha de operadora (fica guardado). Acha sozinho a impressora de cupom pelo nome
+     (Bematech/MP-4200 e outras térmicas); se não achar, escolhe na área Impressora. Lá também: bobina, letras por linha,
+     vias, ESC/POS ou ESC/BEMA, imprimir teste com régua, imprimir sozinho, abrir quando o computador ligar.
+   - Fechar no X não para: fica perto do relógio (planetinha) imprimindo. Sair de vez: botão direito no planetinha > Sair.
+   - Na primeira vez não imprime os pedidos que já esperavam. Avisa o painel a cada 30 s (o botão Imprimir do painel e
+     dos celulares manda para ele). Abrir de novo o arquivo baixado atualiza por cima, sem perder a entrada.
+   - Código em aplicativo/fonte (não vai para o site). Para montar de novo depois de mudar: aplicativo/fonte/compilar.cmd
+     (usa o compilador que já vem no Windows). Mudou a versão? Troque VERSAO e AssemblyVersion no PedidosPlanet.cs.
+
+PROGRAMA DA LOJA / DE IMPRESSÃO (o jeito antigo, substituído pelo aplicativo; programa/impressora-de-pedidos.cmd, baixado na área Impressora
    ou no botão "Baixar programa da loja" da página das operadoras)
    Quando o computador liga, ele abre sozinho (atalho na pasta Inicializar do Windows) e abre também a página dos pedidos
    (/operadora) numa janela do Chrome ou Edge, se na instalação a resposta foi S. O botão mostra "Programa ligado" quando ele está funcionando.

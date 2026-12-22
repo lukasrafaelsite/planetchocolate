@@ -46,8 +46,16 @@
   const usaPrograma = () => sinalHa() < 3 * 864e5;
   const programaParou = () => usaPrograma() && !programaLigado();
   const estadoPrograma = () => (programaLigado() ? "ligado" : programaParou() ? "parou" : "");
-  P.impConf = conf; P.impAtiva = () => programaLigado() || (!usaPrograma() && ativa());
+  // aplicativo da loja (Windows, aplicativo/pedidos-planet-chocolate.exe): esta página roda dentro dele e ele manda
+  // cada pedido direto para a impressora (ESC/POS, sem a janela de imprimir)
+  const APP = !!(window.PLANET_APP && window.chrome && window.chrome.webview);
+  const APP_CONF = "pc_app_impressora", APP_INICIO = "pc_app_inicio", APP_REIMP = "pc_app_reimp";
+  const confApp = () => Object.assign({ impressora: "", larg: 80, colunas: 42, vias: 1, modo: "escpos", auto: true }, ler(APP_CONF, {}));
+  const guardarApp = c => localStorage.setItem(APP_CONF, JSON.stringify(c));
+  const appImprimindo = () => APP && !!confApp().impressora && confApp().auto;
+  P.impConf = conf; P.impAtiva = () => (APP ? appImprimindo() : programaLigado() || (!usaPrograma() && ativa()));
   P.impProgramaLigado = () => programaLigado(); P.impProgramaParou = () => programaParou();
+  P.impApp = () => (APP ? { impressora: confApp().impressora, auto: confApp().auto, erro: appEst.erro } : null);
 
   // ---------- o atalho chega com o cadastro no endereço ----------
   const b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -170,6 +178,7 @@
   }
   // botão "Imprimir": com o programa ligado (ou sem impressora neste navegador), quem imprime é o programa
   P.imprimir = async p => {
+    if (APP && confApp().impressora) { aviso(`Imprimindo o pedido nº ${p.numero}`); return imprimirApp(p, false); }
     if (programaLigado() || !cadastrada(conf())) {
       try {
         await B.pedirImpressao(chave(p));
@@ -188,9 +197,219 @@
     if (antes !== estadoPrograma()) U.pintarMenu();
   }
 
+  // =====================================================================
+  // APLICATIVO DA LOJA
+  // =====================================================================
+  const appEst = { impressoras: null, padrao: "", ultimo: "", erro: "", info: null, sinal: 0, andamento: new Set(), falhas: {} };
+  const appAbriu = Date.now();
+  // conversa com o Windows: cada pedido tem um número e volta com a resposta
+  let hostN = 0; const hostEspera = new Map();
+  if (APP) window.chrome.webview.addEventListener("message", ev => {
+    const m = ev.data || {}, w = hostEspera.get(m.id); if (!w) return;
+    hostEspera.delete(m.id); clearTimeout(w.t); m.ok ? w.ok(m) : w.falha(new Error(m.erro || "o aplicativo não respondeu"));
+  });
+  const host = (tipo, dados) => new Promise((ok, falha) => {
+    const id = ++hostN, t = setTimeout(() => { hostEspera.delete(id); falha(new Error("o aplicativo não respondeu")); }, 30000);
+    hostEspera.set(id, { ok, falha, t });
+    window.chrome.webview.postMessage(Object.assign({ id, tipo }, dados || {}));
+  });
+  // impressora de cupom pelo nome que o Windows dá (a da loja é a Bematech MP-4200 TH). Sem nenhuma parecida, a loja escolhe:
+  // uma impressora comum (folha A4) receberia comandos de cupom e sairia papel com símbolos.
+  const CUPOM_RE = [/mp-?\s?4200|bematech/i, /t[eé]rmic|thermal|receipt|recibo|cupom|\bpos\b|elgin|daruma|epson\s*tm|\btm-|tanca|sweda|control\s*id|gertec|knup|jetway/i];
+  const VIRTUAL_RE = /pdf|xps|onenote|fax|enviar para|send to/i;
+  const acharCupom = lista => { for (const re of CUPOM_RE) { const n = lista.find(x => re.test(x) && !VIRTUAL_RE.test(x)); if (n) return n; } return ""; };
+  async function appImpressoras() {
+    try { const r = await host("impressoras"); appEst.impressoras = r.lista || []; appEst.padrao = r.padrao || ""; }
+    catch (e) { appEst.impressoras = appEst.impressoras || []; }
+    return appEst.impressoras;
+  }
+  async function appIniciar() {
+    await appImpressoras();
+    const c = confApp();
+    if (!c.impressora) {
+      const n = acharCupom(appEst.impressoras);
+      if (n) { const b = /\b58\s*mm|\b58\b/i.test(n) ? 58 : 80; guardarApp(Object.assign(c, { impressora: n, larg: b, colunas: b === 58 ? 32 : 42 })); }
+    }
+    try { appEst.info = await host("info"); } catch (e) {}
+    appAtualizarTela();
+    const t = $("#tela"); if (t && P.telas.impressora && $(".app-grade", t)) P.telas.impressora.montarApp(t);
+  }
+
+  // ---------- o cupom em comandos da impressora (o mesmo do programa antigo: 42 letras, sem acento, corte no fim) ----------
+  const ESC = "\x1b", GS = "\x1d";
+  const CMD = {
+    escpos: { ini: ESC + "@", negrito: ESC + "E\x01", normal: ESC + "E\x00", grande: GS + "!\x11", pequeno: GS + "!\x00", alto: GS + "!\x01", baixo: GS + "!\x00",
+      centro: ESC + "a\x01", esquerda: ESC + "a\x00", invertido: GS + "B\x01", desinvertido: GS + "B\x00", corte: ESC + "d\x04" + GS + "V\x42\x00" },
+    bema: { ini: ESC + "@", negrito: ESC + "E", normal: ESC + "F", grande: ESC + "W\x01", pequeno: ESC + "W\x00", alto: "", baixo: "",
+      centro: ESC + "a\x01", esquerda: ESC + "a\x00", invertido: "", desinvertido: "", corte: "\n".repeat(6) + ESC + "w" },
+  };
+  const TROCA = { "\u00ba": "o", "\u00aa": "a", "\u00b7": "-", "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u2022": "*", "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'" };
+  const TROCA_RE = new RegExp("[" + Object.keys(TROCA).join("") + "]", "g");
+  // só letras simples: acento sai, e nada de caractere de controle vindo do cliente (viraria comando da impressora)
+  const txt = t => (t === null || t === undefined ? "" : String(t)).replace(TROCA_RE, c => TROCA[c]).normalize("NFD").replace(/\p{Mn}/gu, "")
+    .replace(/[\t\n\r]/g, " ").replace(/[^\x20-\x7e]/g, "").replace(/\s+/g, " ").trim();
+  function quebra(t, n) {
+    const out = []; let linha = "";
+    for (let p of String(t).split(" ")) {
+      if (p === "") continue;
+      while (p.length > n) { if (linha) { out.push(linha); linha = ""; } out.push(p.slice(0, n)); p = p.slice(n); }
+      if (!p) continue;
+      if (!linha) linha = p; else if (linha.length + 1 + p.length <= n) linha += " " + p; else { out.push(linha); linha = p; }
+    }
+    if (linha) out.push(linha);
+    return out.length ? out : [""];
+  }
+  const duas = (esq, dir, n) => { const ls = quebra(esq, Math.max(8, n - dir.length - 1)); return ls.map((l, i) => (i === ls.length - 1 ? l.padEnd(n - dir.length) + dir : l)); };
+  const brlTxt = v => "R$ " + (+v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const numTxt = t => { let s = String(t ?? "").replace(/[^\d,.]/g, ""); if (!s) return 0; if (s.includes(",")) s = s.replace(/\./g, "").replace(/,/g, "."); const v = Number(s); return isFinite(v) ? v : 0; };
+  const fone = t => { let d = String(t ?? "").replace(/\D/g, ""); if (d.length >= 12 && d.startsWith("55")) d = d.slice(2); if (d.length < 10 || d.length > 11) return txt(t); return "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4); };
+  const grupoTxt = t => { const r = txt(t).replace(/[:\s]+$/, "").replace(/^escolha\s+((o|a|os|as|seu|sua|seus|suas)\s+)?/i, ""); return r ? r[0].toUpperCase() + r.slice(1) : ""; };
+  const z2 = x => String(x).padStart(2, "0");
+  const dataHora = q => { const d = new Date(q); return isNaN(d) ? "" : `${z2(d.getDate())}/${z2(d.getMonth() + 1)}/${d.getFullYear()} ${z2(d.getHours())}:${z2(d.getMinutes())}`; };
+  function escpos(p, c, via, vias, teste) {
+    const k = CMD[c.modo === "bema" ? "bema" : "escpos"], n = +c.colunas >= 20 ? +c.colunas : 42, g = Math.floor(n / 2);
+    let s = "";
+    const ln = t => { s += t + "\n"; };
+    const faixa = t => {
+      if (k.invertido) { const pad = Math.max(0, n - t.length); s += k.esquerda + k.negrito + k.invertido; ln(" ".repeat(Math.floor(pad / 2)) + t + " ".repeat(Math.ceil(pad / 2))); s += k.desinvertido + k.normal; }
+      else { s += k.centro + k.negrito; ln("*** " + t + " ***"); s += k.normal + k.esquerda; }
+    };
+    s += k.ini + k.centro + k.negrito + k.grande; quebra(txt((E.loja || {}).nome) || "Pedido", g).forEach(ln); s += k.pequeno + k.normal;
+    if (teste) ln("TESTE DA IMPRESSORA");
+    s += k.esquerda; ln("=".repeat(n));
+    s += k.negrito + k.grande; ln("No " + txt(p.numero)); s += k.pequeno + k.normal;
+    ln(dataHora(p.quando));
+    faixa({ entrega: "ENTREGA", retirada: "RETIRADA NO BALCAO", local: "NA MESA" }[p.tipo] || "PEDIDO");
+    s += k.negrito; quebra(txt(p.nome), n).forEach(ln); s += k.normal;
+    const tel = fone(p.tel); if (tel) ln(tel);
+    ln("-".repeat(n));
+    let soma = 0;
+    (p.itens || []).forEach(x => {
+      if (!x) return;
+      const qt = +x.qtd || 0, valor = (+x.unit || 0) * qt; soma += valor;
+      s += k.negrito; duas(Math.round(qt) + "x " + txt(x.nome), brlTxt(valor), n).forEach(ln); s += k.normal;
+      (x.resumo || []).forEach(r => { if (!r) return; const its = (r.itens || []).filter(Boolean).map(t => txt(t).replace(/^1x /, "")).join(", "); quebra(grupoTxt(r.grupo) + ": " + its, n - 3).forEach(l => ln("   " + l)); });
+      const obs = txt(x.obs); if (obs) { s += k.negrito; quebra("OBS: " + obs, n - 3).forEach(l => ln("   " + l)); s += k.normal; }
+    });
+    ln("-".repeat(n));
+    const total = +p.total || 0, taxa = +p.taxa || 0, end = p.endereco;
+    duas("Subtotal", brlTxt(p.subtotal ?? soma), n).forEach(ln);
+    if (p.tipo === "entrega") { const b = txt(end && end.bairro); duas("Entrega" + (b ? " (" + b + ")" : ""), taxa > 0 ? brlTxt(taxa) : "gratis", n).forEach(ln); }
+    s += k.negrito + k.alto; duas("TOTAL", brlTxt(total), n).forEach(ln); s += k.baixo + k.normal;
+    ln("-".repeat(n));
+    ln("PAGAMENTO");
+    const troco = numTxt(p.troco); let pag = txt(p.pag); if (troco > 0) pag += " - troco para " + brlTxt(troco);
+    quebra(pag, n).forEach(ln);
+    if (troco > total) { s += k.negrito; ln("LEVAR TROCO: " + brlTxt(troco - total)); s += k.normal; }
+    const fin = p.fin || {};
+    if (fin.recebido) faixa((fin.forma === "pix_site" ? "PAGO NO PIX - " : "PAGO - ") + brlTxt(fin.valor ?? total));
+    if (p.descartaveis === true) { s += k.negrito; ln("Mandar descartaveis: SIM"); s += k.normal; } else if (p.descartaveis === false) ln("Sem descartaveis");
+    if (end) {
+      ln("-".repeat(n)); ln("ENTREGAR EM");
+      const comp = txt(end.comp), ref = txt(end.ref);
+      s += k.negrito; quebra(txt(end.rua) + ", " + txt(end.num), n).forEach(ln); s += k.normal;
+      if (comp) quebra(comp, n).forEach(ln);
+      s += k.negrito; quebra("Bairro: " + txt(end.bairro), n).forEach(ln); s += k.normal;
+      if (ref) quebra("Ref.: " + ref, n).forEach(ln);
+    }
+    const ob = txt(p.obs); if (ob) { ln("-".repeat(n)); quebra("Obs.: " + ob, n).forEach(ln); }
+    ln("=".repeat(n));
+    s += k.centro; ln((vias > 1 ? `Via ${via} de ${vias} - ` : "") + "impresso " + hm(Date.now())); ln("Nao e documento fiscal"); s += k.esquerda;
+    if (teste) { ln(""); ln("REGUA: conte ate onde a linha vai sem quebrar"); ln("1234567890".repeat(7).slice(0, 64)); }
+    return s + k.corte;
+  }
+  // o mesmo cupom desenhado na tela (lê os comandos: negrito, grande, centro, faixa invertida)
+  function previaApp(s, c) {
+    const k = CMD[c.modo === "bema" ? "bema" : "escpos"];
+    const cmds = Object.entries(k).filter(([n, v]) => v && n !== "corte").sort((a, b) => b[1].length - a[1].length);
+    const corte = s.lastIndexOf(k.corte); if (corte >= 0) s = s.slice(0, corte);
+    let st = { b: 0, g: 0, a: 0, c: 0, i: 0 }, partes = [], txtAqui = "";
+    const linhas = [], fecha = () => { if (txtAqui) partes.push(Object.assign({ t: txtAqui }, st)); txtAqui = ""; };
+    const muda = { ini: () => { st = { b: 0, g: 0, a: 0, c: 0, i: 0 }; }, negrito: () => { st.b = 1; }, normal: () => { st.b = 0; }, grande: () => { st.g = 1; st.a = 0; },
+      pequeno: () => { st.g = 0; st.a = 0; }, baixo: () => { st.g = 0; st.a = 0; }, alto: () => { st.a = 1; }, centro: () => { st.c = 1; }, esquerda: () => { st.c = 0; },
+      invertido: () => { st.i = 1; }, desinvertido: () => { st.i = 0; } };
+    for (let i = 0; i < s.length;) {
+      const cmd = cmds.find(([, v]) => s.startsWith(v, i));
+      if (cmd) { fecha(); muda[cmd[0]](); i += cmd[1].length; continue; }
+      const ch = s[i++];
+      if (ch === "\n") { fecha(); linhas.push({ c: st.c, partes }); partes = []; } else if (ch >= " ") txtAqui += ch;
+    }
+    fecha(); if (partes.length) linhas.push({ c: st.c, partes });
+    return `<div class="app-cupom" style="--col:${+c.colunas || 42}">${linhas.map(l => `<div class="ac-l${l.c ? " c" : ""}">${l.partes.map(x => `<span class="${[x.b && "b", x.g && "g", x.a && "a", x.i && "i"].filter(Boolean).join(" ")}">${esc(x.t)}</span>`).join("") || "&nbsp;"}</div>`).join("")}</div>`;
+  }
+
+  // ---------- impressão pelo aplicativo (uma de cada vez, na ordem em que chegaram) ----------
+  let filaApp = Promise.resolve();
+  const b64Latin = t => btoa(t);   // o cupom só tem letras simples e comandos (tudo abaixo de 256)
+  function imprimirApp(p, teste) {
+    const c = confApp(), k = teste ? "" : chave(p);
+    if (!c.impressora) { aviso("Escolha a impressora na área Impressora"); return Promise.resolve(false); }
+    if (!teste) appEst.andamento.add(k);
+    const vez = filaApp.then(async () => {
+      try {
+        for (let v = 1; v <= c.vias; v++) await host("imprimir", { impressora: c.impressora, nome: teste ? "Teste da impressora" : `Pedido ${txt(p.numero)}`, dados: b64Latin(escpos(p, c, v, c.vias, teste)) });
+        const tinhaErro = !!appEst.erro;
+        if (!teste) { marcar(k); appEst.ultimo = String(p.numero); delete appEst.falhas[k]; }
+        appEst.erro = "";
+        if (!teste || tinhaErro) appSinal(true);   // o painel vê na hora o último pedido impresso
+        return true;
+      } catch (e) {
+        appEst.erro = (e && e.message) || "erro na impressora";
+        if (!teste) { appEst.falhas[k] = (appEst.falhas[k] || 0) + 1; if (appEst.falhas[k] >= 3) marcar(k, true); }   // tenta 3 vezes
+        aviso(`Não imprimiu ${teste ? "o teste" : `o pedido nº ${p.numero}`}: ${appEst.erro}`);
+        return false;
+      } finally { if (!teste) appEst.andamento.delete(k); appAtualizarTela(); }
+    });
+    filaApp = vez.catch(() => {});
+    return vez;
+  }
+  function appEstadoHtml() {
+    const c = confApp(), u = ultimoImpresso();
+    if (!c.impressora) return `<div class="imp-prog-st parou" id="app-estado"><i></i><span><b>Falta escolher a impressora</b>Não achei a impressora de cupom sozinho. Escolha ela em “Impressora”, aqui embaixo.</span></div>`;
+    if (appEst.erro) return `<div class="imp-prog-st parou" id="app-estado"><i></i><span><b>Não está imprimindo</b>${esc(appEst.erro)}. Confira se a impressora está ligada e se é a certa.</span></div>`;
+    if (!c.auto) return `<div class="imp-prog-st falta" id="app-estado"><i></i><span><b>Impressão sozinha desligada</b>Os pedidos só saem pelo botão Imprimir de cada pedido.</span></div>`;
+    return `<div class="imp-prog-st ok" id="app-estado"><i></i><span><b>Imprimindo sozinho</b>${esc(c.impressora)} · ${u ? `último: ${u.numero ? `nº ${esc(u.numero)} · ` : ""}${esc(quando(u.t))}` : "nenhum pedido impresso ainda neste computador"}</span></div>`;
+  }
+  function appAtualizarTela() { const st = $("#app-estado"); if (st) st.outerHTML = appEstadoHtml(); const pn = $("#painel"); if (U.pintarMenu && pn && !pn.hidden) U.pintarMenu(); }
+  // avisa o painel e os celulares que este computador está imprimindo (o botão Imprimir de lá manda o pedido para cá)
+  function appSinal(agora) {
+    const c = confApp();
+    if (!c.impressora || !c.auto || B.modo !== "banco" || !B.programaSinal || Date.now() - appEst.sinal < (agora ? 2000 : 30000)) return;
+    appEst.sinal = Date.now();
+    B.programaSinal({ impressora: c.impressora, ultimo: appEst.ultimo, versao: "aplicativo " + ((window.PLANET_APP || {}).versao || ""), erro: appEst.erro }).catch(() => {});
+  }
+  function appConferir() {
+    const c = confApp();
+    if (!c.impressora) return;
+    appSinal();
+    // primeira vez neste computador: o que já estava esperando não sai de uma vez (dá para imprimir pelo botão)
+    if (!localStorage.getItem(APP_INICIO)) {
+      localStorage.setItem(APP_INICIO, String(Date.now())); pularFila();
+      const r = {}; E.pedidos.forEach(p => { if (p.imprimir) r[chave(p)] = p.imprimir; }); localStorage.setItem(APP_REIMP, JSON.stringify(r));
+      return;
+    }
+    // botão Imprimir apertado no painel ou num celular
+    const r = ler(APP_REIMP, {}); let mudou = false;
+    E.pedidos.forEach(p => {
+      const k = chave(p), q = p.imprimir;
+      if (!q || r[k] === q) return;
+      r[k] = q; mudou = true;
+      if (new Date(q).getTime() > appAbriu - 10 * 60000) { aviso(`Imprimindo o pedido nº ${p.numero}`); imprimirApp(p, false); }
+    });
+    if (mudou) { const ks = Object.keys(r); if (ks.length > 400) { const tem = new Set(E.pedidos.map(x => String(chave(x)))); ks.forEach(x => { if (!tem.has(x)) delete r[x]; }); } localStorage.setItem(APP_REIMP, JSON.stringify(r)); }
+    if (!c.auto) return;
+    const m = ler(FEITOS, {});
+    const novos = naFila().filter(p => !m[chave(p)] && !appEst.andamento.has(chave(p))).sort((a, b) => (a.quando < b.quando ? -1 : 1));
+    if (!novos.length) return;
+    novos.forEach(p => imprimirApp(p, false));
+    aviso(novos.length === 1 ? `Imprimindo o pedido nº ${novos[0].numero}` : `Imprimindo ${novos.length} pedidos`);
+  }
+  if (APP) appIniciar();
+
   // depois de cada leitura do banco: o que chegou e ainda não saiu no papel
   const avisados = new Set();
   function conferir() {
+    if (APP) return appConferir();
     if (sessao(PULAR)) { sessaoPor(PULAR, null); pularFila(); return; }
     if (!programaSabido) return;   // ainda não sabe se o programa está ligado: confere na próxima leitura
     if (usaPrograma()) {
@@ -199,7 +418,7 @@
       const novos = naFila().filter(p => !avisados.has(chave(p)));
       if (!novos.length) return;
       novos.forEach(p => avisados.add(chave(p)));
-      return aviso("O programa de impressão está desligado: o pedido não saiu no papel. Abra “Impressora de pedidos” na Área de Trabalho.");
+      return aviso("A impressão está desligada: o pedido não saiu no papel. Abra o aplicativo Pedidos Planet Chocolate no computador da impressora.");
     }
     if (!ativa()) return;
     const m = ler(FEITOS, {});
@@ -253,13 +472,14 @@
   function programaEstadoHtml() {
     if (programa && programa.faltaSql) return `<div class="imp-prog-st falta" id="imp-prog-estado"><i></i><span><b>Falta atualizar o banco</b>Rode o banco/programa.sql no Supabase para o painel ver o programa.</span></div>`;
     if (programaLigado()) return `<div class="imp-prog-st ok" id="imp-prog-estado"><i></i><span><b>Ligado</b>Impressora: ${esc(programa.impressora || "—")}${programa.ultimo ? ` · último pedido nº ${esc(programa.ultimo)}` : ""}${programa.erro ? ` · último erro: ${esc(programa.erro)}` : ""}</span></div>`;
-    if (programaParou()) return `<div class="imp-prog-st parou" id="imp-prog-estado"><i></i><span><b>Parou</b>Último sinal ${esc(quando(programa.visto))}. Os pedidos não saem no papel até ele ligar de novo: abra “Impressora de pedidos” na Área de Trabalho.</span></div>`;
-    return `<div class="imp-prog-st" id="imp-prog-estado"><i></i><span><b>Desligado</b>${programa && programa.visto ? `Último sinal ${esc(quando(programa.visto))}.` : "Nenhum computador com o programa ainda."}</span></div>`;
+    if (programaParou()) return `<div class="imp-prog-st parou" id="imp-prog-estado"><i></i><span><b>Parou</b>Último sinal ${esc(quando(programa.visto))}. Os pedidos não saem no papel até ele ligar de novo: abra o aplicativo Pedidos Planet Chocolate no computador da impressora.</span></div>`;
+    return `<div class="imp-prog-st" id="imp-prog-estado"><i></i><span><b>Desligado</b>${programa && programa.visto ? `Último sinal ${esc(quando(programa.visto))}.` : "Nenhum computador com o aplicativo ainda."}</span></div>`;
   }
 
   P.telas.impressora = {
     rotulo: "Impressora", icone: ICO.impressora, editando: false, f: null, ver: "",
     montar(el) {
+      if (APP) return this.montarApp(el);
       lerPrograma();
       const c = conf(), reg = cadastrada(c), form = !reg || this.editando;
       if (form && !this.f) this.f = reg ? { modelo: c.modelo, nome: c.nome, largura: c.largura, papel: papelDe(c), vias: c.vias, auto: c.auto } : { modelo: "mp4200", nome: "", largura: 80, papel: null, vias: 1, auto: true };
@@ -319,22 +539,94 @@
       };
     },
     // novo pedido chegou: atualiza o "último impresso" e a prévia, mas não mexe no formulário aberto
-    atualizar(el, mudou) { if (mudou && !this.f) this.montar(el); },
+    atualizar(el, mudou) {
+      // no aplicativo: não redesenha com uma lista ou um campo aberto
+      if (APP) { if (mudou && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.matches("select,input"))) this.montarApp(el); return; }
+      if (mudou && !this.f) this.montar(el);
+    },
 
-    // cartão do programa de impressão (o jeito recomendado: só a parte impressa, com corte)
+    // ---------- dentro do aplicativo da loja ----------
+    montarApp(el) {
+      const c = confApp(), info = appEst.info || {}, lista = appEst.impressoras;
+      const recentes = E.pedidos.filter(p => p.status !== "cancelado" && !p.manual).slice().sort((a, b) => (a.quando < b.quando ? 1 : -1)).slice(0, 3);
+      const real = this.ver ? recentes.find(p => String(chave(p)) === this.ver) : null;
+      const nomes = lista ? lista.slice() : [];
+      if (c.impressora && !nomes.includes(c.impressora)) nomes.unshift(c.impressora);
+      const opcoes = (c.impressora ? "" : `<option value="" selected>${lista ? "Escolha a impressora de cupom…" : "Procurando as impressoras…"}</option>`)
+        + nomes.map(n => `<option value="${esc(n)}"${n === c.impressora ? " selected" : ""}>${esc(n)}${n === appEst.padrao ? " (padrão do Windows)" : ""}${lista && !lista.includes(n) ? " (não encontrada agora)" : ""}</option>`).join("");
+      el.innerHTML = cab({
+        olho: "Aplicativo da loja · este computador", titulo: "Impressora",
+        texto: "Cada pedido novo sai na impressora assim que chega, sem a janela de imprimir. Pedido com Pix pelo site sai quando o pagamento cair.",
+      }) + `<div class="miolo"><div class="imp-grade app-grade">
+        <section class="imp-prog" style="grid-area:programa">
+          <div class="imp-prog-topo"><span class="imp-selo">${ICO.impressora}</span>
+            <div><span class="olho">Pedidos Planet Chocolate · versão ${esc((window.PLANET_APP || {}).versao || "")}</span><h2 class="h2">${c.impressora ? "Pronto para imprimir" : "Falta escolher a impressora"}</h2>
+            <p>O aplicativo manda cada pedido direto para a impressora: sai só a parte impressa e o papel é cortado no fim. O botão Imprimir do painel e dos celulares também manda para cá.</p></div></div>
+          ${appEstadoHtml()}
+          <label class="liga app-liga"><input type="checkbox" data-app-inicio ${info.inicio ? "checked" : ""}><i></i><span>Abrir quando o computador ligar<small>Deixe ligado no computador da impressora. Fechar a janela não para a impressão: o aplicativo fica perto do relógio.</small></span></label>
+        </section>
+        <section class="imp-cartao" style="grid-area:estado">
+          <span class="olho">Impressora de cupom</span><h2 class="h2">Ajustes</h2>
+          <div class="imp-campos app-campos">
+            <label class="cp app-imp"><span>Impressora</span><select data-app-imp>${opcoes}</select><small>${lista && !lista.length ? "O Windows não mostrou nenhuma impressora. Ligue a impressora no USB e clique em Procurar de novo." : "A impressora de cupom instalada no Windows (a da loja é a Bematech MP-4200 TH)."}</small></label>
+            ${seg("Bobina", "app-larg", c.larg, [[80, "80 mm"], [58, "58 mm"]])}
+            <label class="cp"><span>Letras por linha</span><input type="number" inputmode="numeric" data-app-col min="20" max="64" value="${+c.colunas || 42}"><small>42 na bobina de 80 mm. O teste imprime uma régua para conferir.</small></label>
+            ${seg("Vias por pedido", "app-vias", c.vias, [[1, "1 via"], [2, "2 vias"]])}
+            <div class="cp"><span>Comandos</span><div class="seg" role="group" aria-label="Comandos">${[["escpos", "ESC/POS"], ["bema", "ESC/BEMA"]].map(([v, t]) => `<button type="button" data-app-modo="${v}" class="${v === c.modo ? "on" : ""}" aria-pressed="${v === c.modo}">${t}</button>`).join("")}</div><small>Troque só se o teste sair com símbolos estranhos.</small></div>
+          </div>
+          <label class="liga imp-auto"><input type="checkbox" data-app-auto ${c.auto ? "checked" : ""}><i></i><span>Imprimir sozinho cada pedido novo<small>Sai assim que o pedido chega. O que já estava esperando quando você ligou não sai de uma vez.</small></span></label>
+          <div class="imp-cartao-pe"><button type="button" class="bt cara" data-app-teste>${ICO.impressora}Imprimir um teste</button><button type="button" class="bt linha" data-app-procurar>Procurar impressoras de novo</button></div>
+        </section>
+        <aside class="imp-lado" style="grid-area:lado" aria-label="Como vai sair o pedido">
+          <span class="olho">Como vai sair o pedido</span>
+          <h2 class="h2">Igual ao papel</h2>
+          ${recentes.length ? `<div class="seg rola imp-qual" role="group" aria-label="Ver qual pedido"><button type="button" data-ver="" class="${real ? "" : "on"}" aria-pressed="${!real}">Exemplo</button>${recentes.map(x => { const on = real === x; return `<button type="button" data-ver="${esc(chave(x))}" class="${on ? "on" : ""}" aria-pressed="${on}">nº ${esc(x.numero)}</button>`; }).join("")}</div>` : ""}
+          <div class="imp-palco inteiro"><div class="imp-boca"></div><div class="imp-papel" id="imp-papel">${previaApp(escpos(real || exemplo(), c, 1, 1, false), c)}</div></div>
+          <p class="nota imp-legenda">${c.vias === 2 ? "Com 2 vias, o mesmo pedido sai duas vezes, cada um com corte. " : ""}Sem acento, que a impressora de cupom não imprime bem.</p>
+        </aside>
+      </div></div>`;
+      const mudar = d => { guardarApp(Object.assign(confApp(), d)); this.montarApp(el); U.pintarMenu(); };
+      el.onclick = async e => {
+        const t = e.target, l = t.closest("[data-app-larg]"), v = t.closest("[data-app-vias]"), m = t.closest("[data-app-modo]"), ver = t.closest("[data-ver]");
+        if (l) return mudar({ larg: +l.dataset.appLarg, colunas: +l.dataset.appLarg === 58 ? 32 : 42 });
+        if (v) return mudar({ vias: +v.dataset.appVias });
+        if (m) return mudar({ modo: m.dataset.appModo });
+        if (ver) { this.ver = ver.dataset.ver; return this.montarApp(el); }
+        if (t.closest("[data-app-procurar]")) { await appImpressoras(); this.montarApp(el); return aviso(appEst.impressoras.length ? `${appEst.impressoras.length} impressora(s) no Windows` : "Nenhuma impressora no Windows"); }
+        if (t.closest("[data-app-teste]")) {
+          if (!confApp().impressora) return aviso("Escolha a impressora primeiro");
+          const pa = $("#imp-papel", el); if (pa) { pa.classList.remove("sai"); void pa.offsetWidth; pa.classList.add("sai"); }
+          aviso("Imprimindo um teste");
+          if (await imprimirApp(exemplo(), true)) aviso("Teste enviado. Saiu só o cupom e cortou no fim? A régua mostra quantas letras cabem.");
+        }
+      };
+      el.oninput = null;
+      el.onchange = async e => {
+        const i = e.target;
+        if (i.matches("[data-app-imp]")) { appEst.erro = ""; return mudar({ impressora: i.value }); }
+        if (i.matches("[data-app-col]")) return mudar({ colunas: Math.min(64, Math.max(20, Math.round(+i.value) || 42)) });
+        if (i.matches("[data-app-auto]")) { if (i.checked) pularFila(); mudar({ auto: i.checked }); return aviso(i.checked ? "Impressão sozinha ligada" : "Impressão sozinha desligada"); }
+        if (i.matches("[data-app-inicio]")) {
+          try { const r = await host("iniciar", { ligar: i.checked }); appEst.info = Object.assign({}, appEst.info, { inicio: r.inicio }); aviso(r.inicio ? "Abre quando o computador ligar" : "Não abre mais quando o computador ligar"); }
+          catch (x) { i.checked = !i.checked; aviso("Não deu para mudar: " + x.message); }
+        }
+      };
+    },
+
+    // cartão do aplicativo da loja (o jeito recomendado: a página das operadoras num programa que imprime sozinho)
     programaHtml() {
       return `<section class="imp-prog" style="grid-area:programa">
         <div class="imp-prog-topo"><span class="imp-selo">${ICO.impressora}</span>
-          <div><span class="olho">Recomendado · no computador da impressora</span><h2 class="h2">Programa de impressão</h2>
-          <p>Manda cada pedido direto para a impressora: sai só a parte impressa e o papel é cortado no fim. Não precisa configurar o Chrome.</p></div></div>
+          <div><span class="olho">Recomendado · no computador da impressora</span><h2 class="h2">Aplicativo da loja</h2>
+          <p>A página dos pedidos num programa do Windows, que manda cada pedido direto para a impressora: sai só a parte impressa e o papel é cortado no fim. Não precisa configurar nada no Chrome.</p></div></div>
         ${programaEstadoHtml()}
         <ol class="imp-prog-passos">
-          <li><b>Baixe o programa</b> no computador ligado na impressora.<a class="bt cara mini" href="programa/impressora-de-pedidos.cmd" download="Programa da loja - Planet Chocolate.cmd">${ICO.baixar}Baixar o programa</a></li>
-          <li><b>Abra o arquivo</b> com dois cliques. Se o Windows avisar, clique em “Mais informações” e depois em “Executar assim mesmo”.</li>
-          <li><b>Responda as perguntas</b>: e-mail e senha de operadora, o número da impressora (Enter = a padrão), a bobina e as vias. Sai um cupom de teste com uma régua.</li>
-          <li><b>Deixe a janela aberta</b> (pode minimizar). Quando o computador ligar, ele abre sozinho e abre também a página dos pedidos.</li>
+          <li><b>Baixe o aplicativo</b> no computador ligado na impressora.<a class="bt cara mini" href="aplicativo/pedidos-planet-chocolate.exe" download="Pedidos Planet Chocolate.exe">${ICO.baixar}Baixar o aplicativo</a></li>
+          <li><b>Abra o arquivo baixado.</b> Se o Windows avisar, clique em “Mais informações” e depois em “Executar assim mesmo”. Ele se instala sozinho e cria o atalho na Área de Trabalho.</li>
+          <li><b>Entre com o e-mail e a senha</b> de operadora (só na primeira vez). O aplicativo acha a impressora de cupom sozinho.</li>
+          <li><b>Pronto.</b> Cada pedido sai na impressora assim que chega, e o aplicativo abre quando o computador liga. Fechar a janela não para a impressão.</li>
         </ol>
-        <p class="imp-prog-nota">Com o programa ligado, o botão Imprimir do painel e da página das operadoras manda o pedido para ele, e o navegador não imprime sozinho (para não sair duas vezes).</p>
+        <p class="imp-prog-nota">Com o aplicativo ligado, o botão Imprimir do painel e dos celulares manda o pedido para ele, e o navegador não imprime sozinho (para não sair duas vezes). O aplicativo desliga sozinho o programa antigo da janela preta, se ele estiver no computador.</p>
       </section>`;
     },
 
@@ -377,9 +669,9 @@
     estadoHtml(c) {
       const m = MODELOS[c.modelo], at = noAtalho();
       const auto = programaLigado()
-        ? est("ok", ok, "Quem imprime é o programa", "O programa de impressão está ligado, então este navegador não imprime sozinho (para não sair duas vezes).")
+        ? est("ok", ok, "Quem imprime é o aplicativo", "O aplicativo da loja está imprimindo, então este navegador não imprime sozinho (para não sair duas vezes).")
         : programaParou()
-        ? est("alerta", alerta, "O programa de impressão parou", "Esta loja imprime pelo programa, então o navegador não imprime sozinho. Abra “Impressora de pedidos” na Área de Trabalho do computador da impressora.")
+        ? est("alerta", alerta, "A impressão parou", "Esta loja imprime pelo aplicativo, então o navegador não imprime sozinho. Abra o aplicativo Pedidos Planet Chocolate no computador da impressora.")
         : c.auto
         ? est("ok", ok, "Imprime sozinho", "Cada pedido novo sai no papel assim que chega.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto" checked><i></i></label>`)
         : est("alerta", alerta, "Impressão sozinha desligada", "Os pedidos só saem quando você aperta Imprimir na comanda.", `<label class="liga" aria-label="Imprimir sozinho"><input type="checkbox" data-liga="auto"><i></i></label>`);
@@ -445,5 +737,5 @@
   };
 
   // para os testes automáticos
-  P.imp = { cupom, preparar, exemplo, conf, naFila, MODELOS, b64, deB64, ultimoImpresso, ativa };
+  P.imp = { cupom, preparar, exemplo, conf, naFila, MODELOS, b64, deB64, ultimoImpresso, ativa, escpos, previaApp, txt, APP };
 })();

@@ -192,6 +192,7 @@
     // ---------- PROGRAMA DE IMPRESSÃO (computador da loja): só existe com o banco ----------
     pedirImpressao: async () => { throw new Error("O programa de impressão só funciona com o banco de dados ligado."); },
     programaEstado: async () => null,
+    programaSinal: async () => null,
 
     // ---------- ACESSO AO PAINEL (na demonstração qualquer e-mail e senha entram) ----------
     sessao() { try { return JSON.parse(localStorage.getItem(K_ENTRADA) || "null"); } catch (e) { return null; } },
@@ -332,6 +333,8 @@
     // programa de impressão (banco/programa.sql): botão Imprimir pede a ele; o painel vê se ele está ligado
     BASE.pedirImpressao = qual => rpcEquipe("pc_pedir_impressao", { pedido: +qual });
     BASE.programaEstado = () => rpcEquipe("pc_programa_estado");
+    // aplicativo da loja (Windows): avisa a cada 30 s que está ligado e imprimindo
+    BASE.programaSinal = info => rpcEquipe("pc_programa_sinal", { info: info || {} });
     BASE.conferirPix = () => rpcEquipe("pc_pix_conferir").then(n => { if (n) mov.lido = 0; return n || 0; });
     // no site, quem marca é o visitante (saiu / pediu); no painel, a equipe (já falei / tirar da lista)
     BASE.marcarCheckout = (id, mudanca) => (NO_PAINEL

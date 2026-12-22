@@ -138,12 +138,18 @@
     const conta = { pedidos: analise, cozinha: fazendo, esgotados: esg };
     const botoes = ORDEM.filter(n => P.telas[n]).map(n => `<button data-ir="${n}" class="${n === atual ? "on" : ""}"${n === atual ? ' aria-current="page"' : ""}>${P.telas[n].icone}<span>${P.telas[n].rotulo}</span>${conta[n] ? `<b class="conta${n === "pedidos" ? " pulsa" : n === "esgotados" ? " cinza" : " calma"}">${conta[n]}</b>` : ""}</button>`).join("");
     // botão do programa da loja: mostra quando ele está ligado (o estado vem do painel-impressora.js)
-    const lp = $("#lado-programa");
-    if (lp && P.impProgramaLigado) {
+    const lp = $("#lado-programa"), app = P.impApp && P.impApp();
+    if (lp && app) {
+      // dentro do aplicativo da loja: o botão mostra a impressora e leva para a área Impressora
+      const ok = app.impressora && app.auto && !app.erro;
+      lp.classList.toggle("ligado", !!ok); lp.classList.toggle("parou", !ok);
+      $("b", lp).textContent = ok ? "Imprimindo sozinho" : !app.impressora ? "Escolha a impressora" : !app.auto ? "Impressão sozinha desligada" : "Impressora com problema";
+      $("small", lp).textContent = ok ? app.impressora : !app.impressora ? "Não achei a impressora de cupom. Clique para escolher." : !app.auto ? "Os pedidos só saem pelo botão Imprimir." : app.erro;
+    } else if (lp && P.impProgramaLigado) {
       const on = P.impProgramaLigado(), parou = !on && !!(P.impProgramaParou && P.impProgramaParou());
       lp.classList.toggle("ligado", on); lp.classList.toggle("parou", parou);
-      $("b", lp).textContent = on ? "Programa ligado" : parou ? "Programa de impressão parou" : "Baixar programa da loja";
-      $("small", lp).textContent = on ? "Imprimindo sozinho. Clique para baixar em outro computador." : parou ? "Os pedidos não estão saindo no papel. Abra “Impressora de pedidos” na Área de Trabalho." : "Imprime sozinho e abre os pedidos quando o computador ligar";
+      $("b", lp).textContent = on ? "Impressão ligada" : parou ? "A impressão parou" : "Baixar o aplicativo da loja";
+      $("small", lp).textContent = on ? "O computador da impressora está imprimindo. Clique para baixar o aplicativo em outro computador." : parou ? "Os pedidos não estão saindo no papel. Abra o aplicativo Pedidos Planet Chocolate no computador da impressora." : "Os pedidos com impressão automática, num programa no computador";
     }
     const baixo = $("#nav-baixo");
     $("#nav-lado").innerHTML = botoes; baixo.innerHTML = botoes;
@@ -480,6 +486,16 @@
   });
   window.addEventListener("hashchange", () => { const n = location.hash.slice(1); if (n && n !== atual && !$("#painel").hidden) ir(n); });
   // janela escondida (minimizada ou atrás de outra) o Chrome só deixa ler 1 vez por minuto: ao voltar para ela, lê na hora
+  // aplicativo da loja: o relógio dele chama a leitura (o Windows não consegue segurar) e o botão da barra leva à Impressora
+  window.__planetTique = () => { if (!$("#painel").hidden && relogio && !lendo) tique(); };
+  if (window.PLANET_APP) {
+    const lp = $("#lado-programa");
+    if (lp) {
+      lp.removeAttribute("download"); lp.setAttribute("href", "#impressora");
+      const ic = $("svg", lp); if (ic) ic.outerHTML = ICO.impressora;
+      lp.addEventListener("click", e => { e.preventDefault(); if (!$("#painel").hidden) ir("impressora"); });
+    }
+  }
   const voltou = () => { if (document.visibilityState === "visible" && !$("#painel").hidden && relogio) tique(); };
   document.addEventListener("visibilitychange", voltou);
   window.addEventListener("focus", voltou);
