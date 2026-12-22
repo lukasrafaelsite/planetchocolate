@@ -52,7 +52,7 @@ begin
   if mudanca is not null then
     perform pc_exigir_equipe();
     if jsonb_typeof(mudanca->'coleta') = 'object' then
-      c := c || jsonb_build_object('coleta', (select jsonb_object_agg(k, left(trim(mudanca->'coleta'->>k), 120))
+      c := c || jsonb_build_object('coleta', coalesce(c->'coleta', '{}'::jsonb) || (select jsonb_object_agg(k, left(trim(mudanca->'coleta'->>k), 120))
         from unnest(array['rua', 'numero', 'bairro', 'cidade', 'uf', 'cep', 'complemento']) k));
     end if;
     if mudanca ? 'auto' then c := c || jsonb_build_object('auto', coalesce((mudanca->>'auto')::boolean, false)); end if;
