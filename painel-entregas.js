@@ -110,6 +110,8 @@
     }
   };
   // aceitou um pedido de entrega: chama sozinho (se ligado na área Motoboy)
+  // o botão "Em produção" de um pedido de entrega vira "Chamar motoboy" (passar para Prontos e na rua chama a Charlun)
+  P.entregaChamaNaRua = p => !!(p && p.tipo === "entrega" && ligado() && cfg.auto && !ativa(p));
   P.entregaAuto = async p => {
     try { await lerCfg(); } catch (e) { return; }
     if (!ligado() || !cfg.auto || p.tipo !== "entrega" || ativa(p)) return;
@@ -152,7 +154,9 @@
       const sig = lista.map(p => { const e = ent(p); return [chave(p), e.status, e.atualizado, e.posicao ? e.posicao.lat + "," + e.posicao.lng : ""].join(":"); }).join("|");
       if (sig === this.vivoSig) { $$("[data-eta]", alvo).forEach(x => { const p = lista.find(y => String(chave(y)) === x.dataset.eta), e = p && ent(p), c = e && chegada(e); x.textContent = e && e.status === "AGENDADO" ? `Chamada às ${hm(e.chamar_em)}` : c ? chegadaTxt(c) : ""; }); return; }
       this.vivoSig = sig;
-      alvo.innerHTML = `<div class="ent-vivo-cab"><div><span class="olho">Agora</span><h2 class="h2">Motoboys a caminho</h2></div><span class="ent-vivo-n num">${lista.length}</span></div>
+      alvo.innerHTML = `<div class="ent-vivo-cab"><div><span class="olho">Agora · pedidos do site</span><h2 class="h2">Motoboys a caminho</h2></div>
+          <div class="ent-vivo-dir"><a class="bt linha mini" href="https://app.charlunlogistica.com.br/solicitacao/gestaoPedido" target="_blank" rel="noopener">Ver todos na Charlun</a><span class="ent-vivo-n num">${lista.length}</span></div></div>
+        <p class="nota ent-vivo-obs">Aqui aparecem os pedidos que saem deste sistema. Os do iFood vão direto do iFood para a Charlun e aparecem só lá.</p>
         ${lista.length ? `<div class="ent-vivo-lista">${lista.map(p => {
           const e = ent(p), [t, c] = passo(e), m = e.motoboy || {}, ch = chegada(e);
           // "Agendado" só aparece quando o motoboy foi marcado para depois
@@ -169,12 +173,12 @@
               ${e.posicao ? mapa(e.posicao, "ent-mapa") : `<div class="ent-mapa vazio"><span>${ICO_MOTO}</span><small>O mapa aparece quando a Charlun mandar onde o motoboy está.</small></div>`}
             </div>
           </article>`; }).join("")}</div>`
-          : `<p class="nota ent-vivo-vazio">Nenhum motoboy chamado agora. Quando um pedido de entrega for aceito, ele aparece aqui com o motoboy, quanto falta para chegar e onde ele está.</p>`}`;
+          : `<p class="nota ent-vivo-vazio">Nenhum motoboy chamado por este sistema agora. Quando um pedido de entrega do site passar para “Prontos e na rua”, ele aparece aqui com o motoboy, quanto falta para chegar e onde ele está.</p>`}`;
     },
     desenhar(el, c) {
       const co = c.coleta || {}, dono = !!c.pode_mudar, d = dono ? "" : "disabled";
       const estado = c.ligado
-        ? `<div class="imp-prog-st ok" id="ent-estado"><i></i><span><b>Ligado</b>Client ID terminado em ${esc(c.client_id_fim || "")}. ${c.auto ? (+c.espera > 0 ? `O motoboy é chamado sozinho ${+c.espera} min depois que um pedido de entrega é aceito.` : "O motoboy é chamado sozinho na hora que um pedido de entrega é aceito.") : "O motoboy é chamado pelo botão de cada pedido."}</span></div>`
+        ? `<div class="imp-prog-st ok" id="ent-estado"><i></i><span><b>Ligado</b>Client ID terminado em ${esc(c.client_id_fim || "")}. ${c.auto ? "O motoboy é chamado quando o pedido de entrega passa de Em produção para Prontos e na rua." : "O motoboy é chamado pelo botão de cada pedido."}</span></div>`
         : `<div class="imp-prog-st parou" id="ent-estado"><i></i><span><b>Falta ligar</b>Mande os dados abaixo para a Charlun e cole aqui o Client ID e o Client Secret que ela devolver.</span></div>`;
       this.vivoSig = "";
       $("#ent-tela", el).innerHTML = `${faixaDemo()}<section class="ent-vivo" id="ent-vivo" aria-live="polite"></section><div class="ent-grade">
@@ -213,7 +217,7 @@
             ${campo("CEP", "cep", co.cep, `inputmode="numeric" placeholder="00000-000" ${d}`)}
           </div>
           <p class="nota">O pedido do site não pede CEP: a entrega vai com o CEP da loja e a cidade dela.</p>
-          <label class="liga imp-auto"><input type="checkbox" data-ent-auto ${c.auto ? "checked" : ""} ${d}><i></i><span>Chamar o motoboy sozinho quando aceitar um pedido de entrega<small>Vai para a Charlun na hora que o pedido é aceito; quanto tempo ela espera para mandar o motoboy é configurado lá na Charlun. Desligado, o motoboy é chamado pelo botão “Chamar motoboy” de cada pedido.</small></span></label>
+          <label class="liga imp-auto"><input type="checkbox" data-ent-auto ${c.auto ? "checked" : ""} ${d}><i></i><span>Chamar o motoboy quando o pedido passar para “Prontos e na rua”<small>Em produção, o botão do pedido de entrega vira “Chamar motoboy” (arrastar o pedido para Prontos e na rua também chama). Quanto tempo a Charlun espera para mandar o motoboy é configurado lá na Charlun. Desligado, o motoboy é chamado pelo botão “Chamar motoboy” do pedido aberto.</small></span></label>
           ${dono ? `<div class="imp-cartao-pe"><button type="button" class="bt cara" data-ent-salvar="coleta">Salvar endereço</button></div>` : ""}
         </section>
       </div>`;

@@ -157,8 +157,13 @@ MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; ban
      (https://planetchocolate.vercel.app/api/opendelivery/v1/newLogisticEvent) e o nome.
    - A Charlun devolve Client ID e Client Secret: o dono cola na área Motoboy ("Salvar e ligar") e usa "Testar a ligação".
    - Preencha o endereço da loja (com CEP): o pedido do site não pede CEP, então a entrega vai com o CEP e a cidade da loja.
-   - "Chamar o motoboy sozinho quando aceitar um pedido de entrega" (ligado de início): vai para a Charlun na hora do
-     aceite; quanto tempo ela espera para mandar o motoboy é configurado lá na Charlun (escolha do usuário em 22/12).
+   - Fluxo (pedido do usuário em 22/12): chega em "Em análise"; sem aceite em 5 min, passa sozinho para "Em produção"
+     (banco/entregas.sql, pc_aceitar_sozinho: o banco confere os 5 min; Pix pelo site esperando não passa; quem chama é
+     a página das operadoras/aplicativo). Em produção, o botão do pedido de entrega vira "Chamar motoboy" (ou arrasta o
+     cartão para "Prontos e na rua"): só aí vai para a Charlun. Quando o motoboy marca entregue, vai para Concluídos.
+   - "Chamar o motoboy quando o pedido passar para Prontos e na rua" (ligado de início); quanto tempo a Charlun espera
+     para mandar o motoboy é configurado lá na Charlun.
+   - "Motoboys a caminho" mostra só os pedidos deste sistema; os do iFood vão direto do iFood para a Charlun.
      Desligado, cada pedido de entrega tem o botão "Chamar motoboy". Dá para cancelar o motoboy e chamar de novo.
      (Existe também, só pelo banco, "espera" em minutos no pc_config 'entrega': o pedido fica "Motoboy às HH:MM" e a
      página chama na hora marcada. Fica desligado.)

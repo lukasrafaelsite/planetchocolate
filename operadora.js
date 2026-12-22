@@ -114,7 +114,7 @@
   ];
   const AVANCA = {
     recebido: () => "Aceitar pedido",
-    producao: p => (p.tipo === "entrega" ? "Saiu para entrega" : "Pronto para retirar"),
+    producao: p => (p.tipo === "entrega" ? (P.entregaChamaNaRua && P.entregaChamaNaRua(p) ? "Chamar motoboy" : "Saiu para entrega") : "Pronto para retirar"),
     motoboy: p => (p.tipo === "entrega" ? "Entregue" : "Cliente retirou"),
   };
   const ESTADO = { recebido: "Em análise", producao: "Em produção", motoboy: "Pronto", entregue: "Concluído", cancelado: "Cancelado" };
@@ -199,8 +199,27 @@
       if (mudou) pintarMenu();
       const t = P.telas[atual]; if (t && t.atualizar) t.atualizar($("#tela"), mudou);
       depoisDeLer();
+      aceitarSozinho();
     } finally { lendo = false; }
   }
+  // Em análise há 5 min sem ninguém aceitar: vai para Em produção (o banco confere o tempo; Pix pelo site esperando não vai)
+  const tentouAceitar = new Map();
+  async function aceitarSozinho() {
+    if (!B.aceitarSozinho) return;
+    const vencidos = E.pedidos.filter(p => p.status === "recebido" && Date.now() - new Date(p.quando) >= 5 * 60000 && caixa(p).estado !== "pix"
+      && Date.now() - (tentouAceitar.get(String(chave(p))) || 0) > 60000);
+    let algum = [];
+    for (const p of vencidos) {
+      tentouAceitar.set(String(chave(p)), Date.now());
+      try { if (await B.aceitarSozinho(chave(p))) algum.push(p); } catch (e) {}
+    }
+    if (!algum.length) return;
+    try { await ler(false); } catch (e) {}
+    aviso(algum.length === 1 ? `Pedido nº ${algum[0].numero} foi para produção sozinho (5 min sem aceite)` : `${algum.length} pedidos foram para produção sozinhos (5 min sem aceite)`);
+    pintarMenu(); const t = P.telas[atual]; if (t && t.atualizar) t.atualizar($("#tela"), true);
+    depoisDeLer();
+  }
+
   // muda a etapa e lê de novo na hora
   async function mudar(p, novo) {
     try { await B.mudarStatus(chave(p), novo); await ler(false); }
@@ -215,13 +234,13 @@
   const resumoItens = p => (p.itens || []).map(x => `${x.qtd}x ${x.nome}`).join(" · ");
   function cartao(p, sel) {
     const k = chave(p), lim = limiteMin(p), m = minutosDesde(p.quando), atrasado = m > lim, pg = pagInfo(p), e = p.endereco;
-    return `<article class="op-card ${p.status}${atrasado ? " atraso" : ""}${novosAgora.has(k) ? " novo" : ""}${sel === k ? " sel" : ""}" data-k="${esc(k)}" tabindex="0" aria-label="Pedido ${esc(p.numero)} de ${esc(p.nome)}">
+    return `<article class="op-card ${p.status}${atrasado ? " atraso" : ""}${novosAgora.has(k) ? " novo" : ""}${sel === k ? " sel" : ""}" data-k="${esc(k)}" tabindex="0" aria-label="Pedido ${esc(p.numero)} de ${esc(p.nome)}"${["recebido", "producao"].includes(p.status) ? ' draggable="true"' : ""}>
       <div class="op-card-topo"><b class="op-n num">#${esc(p.numero)}</b><span class="op-tipo ${esc(p.tipo)}" title="${TIPO[p.tipo] || "Pedido"}">${p.tipo === "entrega" ? ICO.moto : ICO.sacola}<span>${TIPO[p.tipo] || "Pedido"}</span></span><time class="op-ha num" data-desde="${esc(p.quando)}">${ha(p.quando)}</time></div>
       <div class="op-cli"><b>${esc(p.nome)}</b>${e && e.bairro ? `<span>${esc(e.bairro)}</span>` : ""}</div>
       <p class="op-resumo">${esc(resumoItens(p))}</p>
       <div class="op-card-pe"><span class="op-pag ${pg.c}">${esc(pg.t)}</span><b class="num">${brl(p.total)}</b></div>
       ${P.entregaChip ? P.entregaChip(p) : ""}
-      <button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${AVANCA[p.status](p)}</button>
+      <button type="button" class="bt ${p.status === "recebido" ? "cara" : "choc"} op-avanca" data-avancar>${p.status === "producao" && P.entregaChamaNaRua && P.entregaChamaNaRua(p) ? ICO.moto : ""}${AVANCA[p.status](p)}</button>
       <i class="op-tempo" style="--f:${Math.min(1, m / lim).toFixed(3)}" aria-hidden="true"></i>
     </article>`;
   }
@@ -328,7 +347,36 @@
       };
     },
     // aceitou um pedido de entrega: chama o motoboy sozinho, se a área Motoboy estiver assim
-    motoboyAuto(p, novo, el) { if (novo === "producao" && P.entregaAuto) P.entregaAuto(p).then(async ok => { if (ok) { await tique(); this.corpo(el); } }); },
+    motoboyAuto(p, novo, el) { if (novo === "motoboy" && P.entregaAuto) P.entregaAuto(p).then(async ok => { if (ok) { await tique(); this.corpo(el); } }); },
+    // arrastar o pedido para a coluna seguinte = apertar o botão do pedido (só para a frente)
+    arrastar(el) {
+      const alvo = $("#op-corpo", el); if (!alvo || alvo.dataset.arrasto) return;
+      alvo.dataset.arrasto = "1";
+      const limpa = () => $$(".op-raia.solta", alvo).forEach(x => x.classList.remove("solta"));
+      const pode = (p, raia) => p && raia && B.ETAPAS.indexOf(raia.dataset.raia) > B.ETAPAS.indexOf(p.status);
+      alvo.addEventListener("dragstart", e => {
+        const c = e.target.closest && e.target.closest(".op-card[draggable]"); if (!c) return;
+        this.arrastando = c.dataset.k; c.classList.add("arrastando");
+        try { e.dataTransfer.setData("text/plain", c.dataset.k); e.dataTransfer.effectAllowed = "move"; } catch (x) {}
+      });
+      alvo.addEventListener("dragend", e => { const c = e.target.closest && e.target.closest(".op-card"); if (c) c.classList.remove("arrastando"); this.arrastando = ""; limpa(); });
+      alvo.addEventListener("dragover", e => {
+        const raia = e.target.closest && e.target.closest(".op-raia"), p = E.pedidos.find(x => String(chave(x)) === this.arrastando);
+        if (!pode(p, raia)) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = "move";
+        if (!raia.classList.contains("solta")) { limpa(); raia.classList.add("solta"); }
+      });
+      alvo.addEventListener("dragleave", e => { const raia = e.target.closest && e.target.closest(".op-raia"); if (raia && !raia.contains(e.relatedTarget)) raia.classList.remove("solta"); });
+      alvo.addEventListener("drop", async e => {
+        const raia = e.target.closest && e.target.closest(".op-raia"), p = E.pedidos.find(x => String(chave(x)) === this.arrastando);
+        limpa(); this.arrastando = "";
+        if (!pode(p, raia)) return;
+        e.preventDefault();
+        const novo = raia.dataset.raia;
+        if (await mudar(p, novo)) { aviso(`Pedido nº ${p.numero}: ${(ESTADO[novo] || "").toLowerCase()}`); this.saiu(p, novo); this.motoboyAuto(p, novo, el); }
+        this.corpo(el);
+      });
+    },
     // concluído ou cancelado sai do quadro: o pedido aberto fecha junto (na lista de concluídos continua aberto)
     saiu(p, novo) { if (["entregue", "cancelado"].includes(novo) && this.sel === String(chave(p)) && this.vista === "quadro") this.sel = ""; },
     corpo(el) {
@@ -346,7 +394,7 @@
       alvo.innerHTML = `<div class="op-corpo${sel ? " com-detalhe" : ""}">
         <div class="op-quadro-area">
           <div class="op-abas" role="tablist">${RAIAS.map(r => `<button type="button" role="tab" data-aba="${r.k}" class="${r.k === this.aba && this.vista === "quadro" ? "on" : ""}" aria-selected="${r.k === this.aba}"><b class="num">${de(r.k).length}</b>${r.nome}</button>`).join("")}</div>
-          ${this.vista === "quadro" ? `<div class="op-quadro">${RAIAS.map(r => `<section class="op-raia ${r.k}${r.k === this.aba ? " on" : ""}" aria-label="${r.nome}">
+          ${this.vista === "quadro" ? `<div class="op-quadro">${RAIAS.map(r => `<section class="op-raia ${r.k}${r.k === this.aba ? " on" : ""}" data-raia="${r.k}" aria-label="${r.nome}">
               <header class="op-raia-cab"><i aria-hidden="true"></i><h2>${r.nome}</h2><b class="num">${de(r.k).length}</b><small>${r.dica}</small></header>
               <div class="op-lista">${de(r.k).length ? de(r.k).map(p => cartao(p, this.sel)).join("") : `<p class="op-vazio">${{ recebido: q || this.filtro !== "todos" ? "Nenhum pedido com esse filtro." : "Nenhum pedido esperando. O pedido novo aparece aqui na hora, com som.", producao: "Nada sendo feito agora.", motoboy: "Nada pronto ou na rua." }[r.k]}</p>`}</div>
             </section>`).join("")}</div>`
@@ -356,10 +404,11 @@
         ${sel ? detalhe(sel) : ""}
       </div>`;
       $$(".op-lista", alvo).forEach((x, i) => { x.scrollTop = rolagens[i] || 0; });
+      this.arrastar(el);
     },
     atualizar(el, mudou) {
       const st = statusLoja(), lj = $("#op-loja", el); if (lj) { lj.className = "op-loja" + (st.aberto ? " on" : ""); lj.innerHTML = `<i></i>${esc(st.txt)}`; }
-      if (mudou) this.corpo(el);
+      if (mudou && !this.arrastando) this.corpo(el);
     },
   };
 

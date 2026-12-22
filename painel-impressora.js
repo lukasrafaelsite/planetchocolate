@@ -87,7 +87,8 @@
     localStorage.setItem(FEITOS, JSON.stringify(m));
   }
   // vai para a impressora: chegou e ninguém começou ainda, das últimas 2 horas, e não está esperando o Pix
-  const pronto = p => !p.manual && p.status === "recebido" && Date.now() - new Date(p.quando) < 2 * 36e5 && caixa(p).estado !== "pix";
+  // (Em produção também: o pedido passa sozinho para produção depois de 5 min; se ainda não saiu no papel, sai)
+  const pronto = p => !p.manual && (p.status === "recebido" || p.status === "producao") && Date.now() - new Date(p.quando) < 2 * 36e5 && caixa(p).estado !== "pix";
   const naFila = () => E.pedidos.filter(pronto);
   const pularFila = () => naFila().forEach(p => marcar(chave(p), true));
   function ultimoImpresso() {

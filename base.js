@@ -200,6 +200,8 @@
       return Object.assign({}, c, { ligado: false, pode_mudar: true });
     },
     motoboy: async () => { throw new Error("O motoboy pela Charlun só funciona com o banco de dados ligado."); },
+    // Em análise há 5 min: vai para Em produção (no banco, quem confere o tempo é o próprio banco)
+    aceitarSozinho: async qual => { const p = (BASE.__demoPedido ? BASE.__demoPedido(qual) : null); if (p && p.status !== "recebido") return false; await BASE.mudarStatus(qual, "producao"); return true; },
 
     // ---------- ACESSO AO PAINEL (na demonstração qualquer e-mail e senha entram) ----------
     sessao() { try { return JSON.parse(localStorage.getItem(K_ENTRADA) || "null"); } catch (e) { return null; } },
@@ -344,6 +346,7 @@
     BASE.programaSinal = info => rpcEquipe("pc_programa_sinal", { info: info || {} });
     // motoboy pela Charlun (banco/entregas.sql): a configuração vem do banco; chamar e cancelar passam pelo servidor do site
     BASE.entregaConfig = mudanca => rpcEquipe("pc_entrega_config", { mudanca: mudanca || null });
+    BASE.aceitarSozinho = qual => rpcEquipe("pc_aceitar_sozinho", { pedido: +qual });
     BASE.motoboy = async (acao, pedido, extra) => {
       const site = window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : "");
       const ir = async forcar => fetch(site + "/api/entrega", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await tokenValido(forcar) }, body: JSON.stringify(Object.assign({ acao, pedido: pedido == null ? null : +pedido }, extra || {})) });

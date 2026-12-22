@@ -898,3 +898,5 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .op-moto-quem a{font-size:14px;font-weight:700;color:var(--cacau)}
 @media (max-width:760px){.ent-vivo-corpo{grid-template-columns:1fr}.ent-trilha li{font-size:10px}}
 @media (prefers-reduced-motion:reduce){.ent-trilha li.agora::after{animation:none}}
+.ent-vivo-dir{display:flex;align-items:flex-end;gap:16px}
+.ent-vivo-obs{margin:-4px 0 14px}

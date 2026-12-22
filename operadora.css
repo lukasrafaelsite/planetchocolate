@@ -288,3 +288,9 @@
 .op-moto-mapa{display:block;width:100%;height:170px;margin:10px 0 4px;border:0;border-radius:14px;background:var(--sup2)}
 .op-moto-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .op-moto-acoes .bt svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* arrastar o pedido para a coluna seguinte */
+.op-card[draggable="true"]{cursor:grab}
+.op-card.arrastando{opacity:.45;transform:scale(.98)}
+.op-raia.solta{background:#FBEBD3;box-shadow:inset 0 0 0 2.5px var(--caramelo)}
+.op-raia.solta .op-lista::after{content:"Solte aqui";display:block;margin-top:10px;padding:14px;border:2px dashed var(--caramelo);border-radius:18px;text-align:center;font-weight:800;color:var(--cacau)}
+.op-avanca svg{width:20px;height:20px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
