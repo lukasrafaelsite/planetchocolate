@@ -82,6 +82,22 @@ async function concluido(pedido) {
   return espalhar(d.subs, { titulo: "Novo Pedido Concluído", corpo: texto(d.valor, d.dia_total), tag: "pedido-" + pedido, url: "/painel-vendas", dia: +d.dia_total || 0 }, pedido);
 }
 
+// os produtos do pedido numa linha: os 2 primeiros e o resto como "e mais N itens"
+function produtos(itens) {
+  const l = (itens || []).filter(i => i && String(i.nome || "").trim()).map(i => `${Math.round(+i.qtd || 1)}x ${String(i.nome).trim()}`);
+  if (l.length <= 2) return l.join(", ");
+  const resto = l.length - 2;
+  return `${l.slice(0, 2).join(", ")} e mais ${resto} ${resto === 1 ? "item" : "itens"}`;
+}
+
+// pedido novo do site: "Novo Pedido! #nº", os produtos e o valor (sai uma vez só, nos primeiros 30 min)
+async function novo(pedido) {
+  const d = await rpc("pc_aviso_novo_preparar", { segredo: segredo(), pedido: +pedido });
+  if (!d || !d.enviar) return { enviados: 0, motivo: (d && d.motivo) || "" };
+  const linha = produtos(d.itens);
+  return espalhar(d.subs, { titulo: `Novo Pedido! #${d.numero}`, corpo: (linha ? linha + "\n" : "") + `Valor ${brl(d.valor)}`, tag: "novo-" + pedido, url: "/painel-vendas" });
+}
+
 // aviso de teste (botão do aplicativo / do painel): igual ao de verdade, com o total do dia de agora
 async function teste() {
   const d = await rpc("pc_aviso_dados", { segredo: segredo(), dia: null });
@@ -89,4 +105,4 @@ async function teste() {
   return espalhar(d.subs, { titulo: "Novo Pedido Concluído (teste)", corpo: texto(0, d.dia_total), tag: "teste", url: "/painel-vendas", dia: +d.dia_total || 0 });
 }
 
-module.exports = { concluido, teste, cifrar, vapid, brl, VAPID_PUB };
+module.exports = { novo, concluido, teste, produtos, cifrar, vapid, brl, VAPID_PUB };

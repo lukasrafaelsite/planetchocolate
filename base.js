@@ -254,6 +254,7 @@
   function ligarBanco(URL_B, CHAVE_B) {
     const K_SESSAO = K_ENTRADA, K_SITE = "pc_site_cache", K_FILA = "pc_pedidos_fila";
     const espera = ms => new Promise(r => setTimeout(r, ms));
+    let avisarNovo = () => {};   // aviso "Novo Pedido!" no celular do dono: ligado mais abaixo, junto do aviso de concluído
     const lerSessao = () => { try { const s = JSON.parse(localStorage.getItem(K_SESSAO) || "null"); return s && s.refresh_token ? s : null; } catch (e) { return null; } };
     const guardarSessao = r => {
       const s = { email: (r.user && r.user.email) || (lerSessao() || {}).email || "", access_token: r.access_token, refresh_token: r.refresh_token, expira: Date.now() + (r.expires_in || 3600) * 1000 };
@@ -301,7 +302,12 @@
     async function enviarPedido(p) {
       const limpo = Object.assign({}, p); delete limpo._t;
       for (let i = 0; ; i++) {
-        try { await rpc("pc_pedido_novo", { p: limpo }, { keepalive: true }); gravarFila(lerFila().filter(x => x.ref !== p.ref)); return true; }
+        try {
+          const r = await rpc("pc_pedido_novo", { p: limpo }, { keepalive: true });
+          gravarFila(lerFila().filter(x => x.ref !== p.ref));
+          if (r && r.id) avisarNovo(r.id);   // aviso "Novo Pedido!" no celular do dono (o banco também avisa; sai uma vez só)
+          return true;
+        }
         catch (e) {
           if (e.status && e.status < 500 && e.status !== 429) { gravarFila(lerFila().filter(x => x.ref !== p.ref)); throw e; }   // o banco recusou: não adianta insistir
           if (i >= 2) return false;
@@ -362,9 +368,11 @@
     BASE.metaEnvios = () => mov.meta;
     // pedido concluído: avisa o servidor do site, que manda o aviso para o celular do dono (sai uma vez só por pedido)
     const siteApi = () => window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : "");
-    const avisarConcluido = qual => {
-      try { fetch(siteApi() + "/api/aviso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "concluido", pedido: +qual }), keepalive: true }).catch(() => {}); } catch (e) {}
+    const avisar = (acao, qual) => {
+      try { fetch(siteApi() + "/api/aviso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, pedido: +qual }), keepalive: true }).catch(() => {}); } catch (e) {}
     };
+    const avisarConcluido = qual => avisar("concluido", qual);
+    avisarNovo = qual => avisar("novo", qual);
     BASE.mudarStatus = (qual, status) => rpcEquipe("pc_status", { pedido: +qual, novo: status }).then(() => { mov.lido = 0; if (status === "entregue") avisarConcluido(qual); });
     BASE.vendaManual = v => rpcEquipe("pc_venda_manual", { v }).then(r => { mov.lido = 0; return r; });
     BASE.baixa = (qual, m) => rpcEquipe("pc_baixa", { pedido: +qual, mudanca: m }).then(() => { mov.lido = 0; });

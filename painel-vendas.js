@@ -1,7 +1,8 @@
 /* Aplicativo de vendas no celular do dono (planetchocolate.vercel.app/painel-vendas).
    Instala pelo Chrome do Android (vendas.webmanifest + sw-vendas.js), entra com o login do painel e mostra:
    vendido hoje, total vendido no período, pedidos, média por pedido, itens mais saídos e os concluídos de hoje.
-   Avisos: cada pedido concluído chega como notificação, mesmo com o aplicativo fechado (api/aviso.js). */
+   Avisos: pedido novo ("Novo Pedido! #nº", produtos e valor) e pedido concluído (valor e total do dia) chegam como
+   notificação, mesmo com o aplicativo fechado (api/aviso.js). */
 (function () {
   const B = window.BASE;
   // chave pública das notificações (a mesma de api/_aviso.js); a privada fica só no servidor
@@ -147,7 +148,7 @@
     }
     const s = await inscricao().catch(() => null);
     if (s && Notification.permission === "granted") {
-      st.classList.add("ok"); st.innerHTML = "<b>Avisos ligados neste celular.</b> A cada pedido concluído chega o valor e o total do dia.";
+      st.classList.add("ok"); st.innerHTML = "<b>Avisos ligados neste celular.</b> Chega um aviso quando o pedido entra (produtos e valor) e outro quando é concluído (valor e total do dia).";
       ac.innerHTML = `<button class="v-bt cara" type="button" data-teste>Mandar um aviso de teste</button><button class="v-bt fantasma" type="button" data-desligar>Desligar</button>`;
       if (!desenharAvisos.salvo) { desenharAvisos.salvo = true; B.pushSalvar(s.toJSON(), await aparelho()).catch(() => {}); }   // mantém o banco em dia com este celular
     } else {
@@ -163,7 +164,7 @@
     if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveVapid() });
     await B.pushSalvar(s.toJSON(), await aparelho());
     desenharAvisos.salvo = true;
-    toast("Pronto: este celular vai receber o aviso de cada pedido concluído.");
+    toast("Pronto: este celular vai receber o aviso de cada pedido novo e de cada pedido concluído.");
   }
   async function desligarAvisos(saindo) {
     const s = await inscricao().catch(() => null); if (!s) return;

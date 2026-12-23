@@ -1,10 +1,13 @@
-// /api/aviso — aviso no celular do dono quando um pedido é concluído (banco/aplicativo-vendas.sql).
-//   { acao: "concluido", pedido }  quem chama: o banco (pg_net), as páginas da loja e o aviso da Charlun.
-//                                   Não precisa de login: o banco confere se o pedido foi mesmo concluído e
-//                                   se o aviso ainda não saiu (sai uma vez só).
+// /api/aviso — aviso no celular do dono (aplicativo de vendas; banco/aplicativo-vendas.sql).
+//   { acao: "novo", pedido }       pedido chegou: "Novo Pedido! #nº", produtos e valor. Quem chama: o banco (pg_net)
+//                                   e o site, logo depois que o cliente envia o pedido.
+//   { acao: "concluido", pedido }  pedido concluído: valor e total do dia. Quem chama: o banco (pg_net), as páginas
+//                                   da loja e o aviso da Charlun.
+//                                   Os dois não precisam de login: o banco confere o pedido e se o aviso ainda não
+//                                   saiu (cada aviso sai uma vez só).
 //   { acao: "teste" }               com o login do dono (Authorization: Bearer): manda um aviso de teste.
 const { enviar, lerJson, rpc } = require("./_charlun");
-const { concluido, teste } = require("./_aviso");
+const { novo, concluido, teste } = require("./_aviso");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return enviar(res, 405, { erro: "Use POST." });
@@ -21,7 +24,7 @@ module.exports = async (req, res) => {
     }
     const pedido = parseInt(b.pedido, 10);
     if (!(pedido > 0)) return enviar(res, 400, { erro: "Falta o pedido." });
-    return enviar(res, 200, await concluido(pedido));
+    return enviar(res, 200, await (b.acao === "novo" ? novo(pedido) : concluido(pedido)));
   } catch (e) {
     return enviar(res, e.status >= 400 && e.status < 500 ? 502 : e.status || 500, { erro: e.message || "erro" });
   }

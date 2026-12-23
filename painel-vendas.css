@@ -113,6 +113,7 @@ svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:
     linear-gradient(140deg,#F6CE8E,rgba(227,167,90,.15) 45%,#E3A75A) border-box;border:1.5px solid transparent;box-shadow:0 26px 44px -26px rgba(42,19,10,.85)}
 .v-avisos h2{margin:6px 0 16px;font-family:var(--serif);font-size:22px;line-height:1.12;font-weight:700;letter-spacing:-.015em}
 .v-noti{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;padding:12px 14px;border-radius:18px;background:#FFFAF4;color:#1d1410;box-shadow:0 14px 30px -18px rgba(0,0,0,.7);transform:rotate(-1.2deg)}
+.v-noti.atras{margin-top:10px;transform:rotate(.8deg) scale(.97);opacity:.8}
 .v-noti img{width:40px;height:40px;border-radius:50%}
 .v-noti div{display:grid;line-height:1.28}
 .v-noti small{font-size:12px;color:#7d6a5d}

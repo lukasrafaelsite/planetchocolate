@@ -5,9 +5,10 @@
 --   - Números do aplicativo: vendido hoje, nos últimos 7 dias, no mês e desde o começo; quantidade de
 --     pedidos, média por pedido e itens mais saídos. Conta os pedidos CONCLUÍDOS (entregues ou retirados),
 --     que é quando o dinheiro entra (o pagamento é sempre na entrega), no dia em que foram concluídos.
+--   - Aviso no celular quando chega um pedido do site: "Novo Pedido! #nº · produtos · Valor".
 --   - Aviso no celular quando um pedido do site é concluído: "Novo Pedido Concluído · Valor · Total do dia".
 --     Quem manda o aviso é o servidor do site (/api/aviso). O banco chama o servidor sozinho (pg_net) e as
---     páginas da loja também chamam: o aviso de cada pedido sai uma vez só (tabela pc_avisos).
+--     páginas da loja também chamam: cada aviso de cada pedido sai uma vez só (pc_avisos_novos e pc_avisos).
 --   - As chaves de cada celular (pc_push) só o servidor do site lê, com o segredo dele.
 -- =====================================================================
 
@@ -23,9 +24,13 @@ create table if not exists public.pc_avisos (
   pedido bigint primary key,
   em timestamptz not null default now(),
   enviados int not null default 0);
+create table if not exists public.pc_avisos_novos (
+  pedido bigint primary key,
+  em timestamptz not null default now());
 alter table public.pc_push enable row level security;
 alter table public.pc_avisos enable row level security;
-revoke all on public.pc_push, public.pc_avisos from anon, authenticated;
+alter table public.pc_avisos_novos enable row level security;
+revoke all on public.pc_push, public.pc_avisos, public.pc_avisos_novos from anon, authenticated;
 
 -- ---------- ajudantes ----------
 -- dia da loja: Rondônia, UTC-4 o ano todo (sem horário de verão)
@@ -163,6 +168,25 @@ begin
     || pc_aviso_dados(segredo, pc_dia_loja(fim));
 end $$;
 
+-- pedido novo do site: diz se o aviso "Novo Pedido!" deve sair (uma vez só, nos primeiros 30 min; balcão não avisa)
+create or replace function public.pc_aviso_novo_preparar(segredo text, pedido bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare x record; n int;
+begin
+  perform pc_exigir_servidor(segredo);
+  select id, numero, status, dados, quando into x from pc_pedidos where id = pedido;
+  if not found or x.status = 'cancelado' then return jsonb_build_object('enviar', false, 'motivo', 'nao_encontrado'); end if;
+  if coalesce(x.dados->>'manual', '') = 'true' then return jsonb_build_object('enviar', false, 'motivo', 'balcao'); end if;
+  if x.quando < now() - interval '30 minutes' then return jsonb_build_object('enviar', false, 'motivo', 'antigo'); end if;
+  insert into pc_avisos_novos (pedido) values (x.id) on conflict do nothing;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('enviar', false, 'motivo', 'ja_avisado'); end if;
+  return jsonb_build_object('enviar', true, 'numero', x.numero, 'valor', pc_num_seguro(x.dados->>'total'),
+    'itens', coalesce((select jsonb_agg(jsonb_build_object('qtd', pc_num_seguro(e.i->>'qtd'), 'nome', trim(coalesce(e.i->>'nome', ''))) order by e.o)
+                       from jsonb_array_elements(case when jsonb_typeof(x.dados->'itens') = 'array' then x.dados->'itens' else '[]'::jsonb end) with ordinality as e(i, o)), '[]'::jsonb),
+    'subs', pc_aviso_dados(segredo)->'subs');
+end $$;
+
 -- depois de mandar: marca os celulares que receberam e tira os que não existem mais
 drop function if exists public.pc_aviso_resultado(text, text[], text[], bigint);
 create or replace function public.pc_aviso_resultado(segredo text, entregues jsonb, mortos jsonb, pedido bigint default null) returns void
@@ -208,13 +232,34 @@ drop trigger if exists pc_pedido_concluido on public.pc_pedidos;
 create trigger pc_pedido_concluido after update of status on public.pc_pedidos
   for each row execute function public.pc_pedido_concluido();
 
+-- pedido novo do site (venda de balcão não avisa)
+create or replace function public.pc_pedido_chegou() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare u text;
+begin
+  if coalesce(new.dados->>'manual', '') <> 'true' and new.status <> 'cancelado' then
+    begin
+      select valor->>'url' into u from pc_config where chave = 'aviso';
+      perform net.http_post(url := coalesce(u, 'https://planetchocolate.vercel.app/api/aviso'),
+                            body := jsonb_build_object('acao', 'novo', 'pedido', new.id),
+                            headers := '{"Content-Type": "application/json"}'::jsonb,
+                            timeout_milliseconds := 8000);
+    exception when others then null;   -- sem pg_net: o aviso sai pelo site do cliente
+    end;
+  end if;
+  return new;
+end $$;
+drop trigger if exists pc_pedido_chegou on public.pc_pedidos;
+create trigger pc_pedido_chegou after insert on public.pc_pedidos
+  for each row execute function public.pc_pedido_chegou();
+
 -- ---------- quem pode chamar o quê ----------
 revoke execute on function public.pc_vendas_periodo(date, date) from public, anon, authenticated;
-revoke execute on function public.pc_pedido_concluido() from public, anon, authenticated;
+revoke execute on function public.pc_pedido_concluido(), public.pc_pedido_chegou() from public, anon, authenticated;
 revoke execute on function public.pc_vendas_app(), public.pc_push_salvar(jsonb, text), public.pc_push_apagar(text), public.pc_push_lista() from public, anon;
 grant execute on function public.pc_vendas_app(), public.pc_push_salvar(jsonb, text), public.pc_push_apagar(text), public.pc_push_lista() to authenticated;
-revoke execute on function public.pc_aviso_dados(text, date), public.pc_aviso_preparar(text, bigint), public.pc_aviso_resultado(text, jsonb, jsonb, bigint) from public;
-grant execute on function public.pc_aviso_dados(text, date), public.pc_aviso_preparar(text, bigint), public.pc_aviso_resultado(text, jsonb, jsonb, bigint) to anon, authenticated;
+revoke execute on function public.pc_aviso_dados(text, date), public.pc_aviso_preparar(text, bigint), public.pc_aviso_novo_preparar(text, bigint), public.pc_aviso_resultado(text, jsonb, jsonb, bigint) from public;
+grant execute on function public.pc_aviso_dados(text, date), public.pc_aviso_preparar(text, bigint), public.pc_aviso_novo_preparar(text, bigint), public.pc_aviso_resultado(text, jsonb, jsonb, bigint) to anon, authenticated;
 
 select 'aplicativo de vendas pronto' as resultado,
        (select count(*) from public.pc_push) as celulares_com_aviso,

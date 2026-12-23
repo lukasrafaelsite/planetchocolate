@@ -23,7 +23,7 @@
     rotulo: "App celular", icone: ICO_CEL,
     montar(el) {
       const dia = hojeConcluido();
-      el.innerHTML = cab({ olho: "Aplicativo de vendas · Android", titulo: "App no celular", texto: "Vendido hoje, total vendido, pedidos, média por pedido e itens mais saídos. E um aviso no celular a cada pedido concluído." })
+      el.innerHTML = cab({ olho: "Aplicativo de vendas · Android", titulo: "App no celular", texto: "Vendido hoje, total vendido, pedidos, média por pedido e itens mais saídos. E um aviso no celular quando o pedido chega e outro quando é concluído." })
         + `<div class="miolo">${faixaDemo()}
         <div class="cel-grade">
           <section class="cel-vitrine" aria-hidden="true">
@@ -32,7 +32,7 @@
                 <span class="cel-hora num">${hm(Date.now())}</span>
                 <span class="cel-data">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>
                 <div class="cel-noti"><img src="img/app-192.png" alt="" width="36" height="36"><div><small>Planet Vendas · agora</small><b>Novo Pedido Concluído</b><span>Valor R$ 57,70</span><span>Total do dia ${esc(brl(dia + 57.7))}</span></div></div>
-                <div class="cel-noti atras"><img src="img/app-192.png" alt="" width="36" height="36"><div><small>Planet Vendas · 12 min</small><b>Novo Pedido Concluído</b><span>Valor R$ 43,90</span><span>Total do dia ${esc(brl(dia))}</span></div></div>
+                <div class="cel-noti atras"><img src="img/app-192.png" alt="" width="36" height="36"><div><small>Planet Vendas · 25 min</small><b>Novo Pedido! #48211</b><span>2x Espeto de Morango, 1x Fondue Tradicional</span><span>Valor R$ 57,70</span></div></div>
               </div>
             </div>
           </section>
@@ -45,7 +45,7 @@
                 <div class="cel-botoes">${ANDROID ? `<a class="bt cara" href="${esc(LINK)}">Abrir o aplicativo</a>` : ""}<a class="bt zap mini" href="https://wa.me/?text=${encodeURIComponent("Aplicativo de vendas da Planet Chocolate: " + LINK)}" target="_blank" rel="noopener">${ICO_ZAP}Mandar o link pelo WhatsApp</a></div></li>
               <li><b>Toque em “Instalar”</b><span>Aparece no alto do aplicativo. Se não aparecer: menu <b>⋮</b> do Chrome → <b>Instalar aplicativo</b>. O ícone <b>Planet Vendas</b> fica na tela do celular.</span></li>
               <li><b>Entre com o mesmo e-mail e senha deste painel</b><span>Só o dono entra. As operadoras não veem os números.</span></li>
-              <li><b>Toque em “Ligar avisos neste celular”</b><span>Permita as notificações. A cada pedido concluído chega o valor e o total do dia, mesmo com o aplicativo fechado.</span></li>
+              <li><b>Toque em “Ligar avisos neste celular”</b><span>Permita as notificações. Chega um aviso quando o pedido entra (produtos e valor) e outro quando é concluído (valor e total do dia), mesmo com o aplicativo fechado.</span></li>
             </ol>
           </section>
         </div>
@@ -67,7 +67,7 @@
         }
         const tirar = t.closest("[data-cel-tirar]");
         if (tirar) {
-          if (!await confirmar({ titulo: "Parar os avisos neste celular?", texto: `${tirar.dataset.nome || "Este celular"} deixa de receber o aviso de pedido concluído. Para voltar, é só tocar em “Ligar avisos” no aplicativo.`, sim: "Parar os avisos", perigo: true })) return;
+          if (!await confirmar({ titulo: "Parar os avisos neste celular?", texto: `${tirar.dataset.nome || "Este celular"} deixa de receber os avisos de pedido novo e concluído. Para voltar, é só tocar em “Ligar avisos” no aplicativo.`, sim: "Parar os avisos", perigo: true })) return;
           try { await B.pushApagar(tirar.dataset.celTirar); aviso("Avisos parados nesse celular"); this.aparelhos(el); }
           catch (x) { aviso("Não deu: " + x.message); }
         }
@@ -76,7 +76,7 @@
     },
     async aparelhos(el) {
       const alvo = $("#cel-aparelhos", el); if (!alvo) return;
-      const topo = n => `<div class="cel-ap-cab"><div><span class="olho">Aviso de pedido concluído</span><h2 class="h2">Celulares que recebem</h2></div><span class="cel-ap-n num">${n}</span></div>`;
+      const topo = n => `<div class="cel-ap-cab"><div><span class="olho">Aviso de pedido novo e concluído</span><h2 class="h2">Celulares que recebem</h2></div><span class="cel-ap-n num">${n}</span></div>`;
       if (B.modo !== "banco") { alvo.innerHTML = topo(0) + `<p class="nota">Com o banco de dados ligado, cada celular que ligar os avisos aparece aqui.</p>`; return; }
       let l;
       try { l = await B.pushLista(); }

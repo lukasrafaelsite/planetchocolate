@@ -187,10 +187,13 @@ APLICATIVO DE VENDAS NO CELULAR DO DONO (Android; painel > "App celular"; banco/
      total vendido, quantidade de pedidos, média por pedido e itens mais saídos. Embaixo, os concluídos de hoje.
    - Conta os pedidos CONCLUÍDOS (entregues ou retirados, e as vendas de balcão), no dia em que foram concluídos
      (horário de Rondônia). Cancelado não conta. Atualiza sozinho a cada minuto e na hora em que chega um aviso.
-   - Aviso no celular: botão "Ligar avisos neste celular" (permitir as notificações). A cada pedido do site concluído
-     chega, mesmo com o aplicativo fechado e com o ícone da loja:
-        Novo Pedido Concluído / Valor R$ ... / Total do dia R$ ...   (o total vai somando a cada pedido)
-     O aviso de cada pedido sai uma vez só. Venda de balcão não avisa (mas entra no total).
+   - Aviso no celular: botão "Ligar avisos neste celular" (permitir as notificações). Para cada pedido do site chegam
+     dois avisos, mesmo com o aplicativo fechado e com o ícone da loja:
+        quando o pedido chega:   Novo Pedido! #48211 / 2x Espeto de Morango, 1x Fondue Tradicional / Valor R$ 57,70
+                                 (mais de 2 produtos: os 2 primeiros "e mais N itens")
+        quando é concluído:      Novo Pedido Concluído / Valor R$ ... / Total do dia R$ ...  (o total vai somando)
+     Cada aviso sai uma vez só por pedido; o de pedido novo só nos primeiros 30 min. Venda de balcão não avisa (mas
+     entra no total). Pedido cancelado não tem aviso de cancelamento.
      Quem conclui pode ser a operadora (arrastar para Concluídos / "Entregue" / "Cliente retirou"), o painel, ou o
      motoboy pela Charlun: em todos os casos o aviso sai.
    - No painel, área "App celular": link para mandar ao celular (copiar / WhatsApp), o passo a passo, a lista dos
