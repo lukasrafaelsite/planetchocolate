@@ -52,6 +52,27 @@
       return o && Date.now() - o.t < 7 * 864e5 ? o.an : "";
     } catch (e) { return ""; }
   }
+  // Aplicativo de vendas (celular do dono): conta os pedidos CONCLUÍDOS, no dia da loja (Rondônia, UTC-4) em que foram concluídos.
+  // O mesmo cálculo do banco (pc_vendas_app, em banco/aplicativo-vendas.sql); aqui só para a demonstração.
+  const r2 = v => Math.round((+v || 0) * 100) / 100;
+  const diaLoja = t => new Date(new Date(t).getTime() - 240 * 60000).toISOString().slice(0, 10);
+  function resumoVendas(pedidos, agora) {
+    const hoje = diaLoja(agora), menos = n => new Date(new Date(hoje + "T00:00:00Z").getTime() - n * 864e5).toISOString().slice(0, 10);
+    const conc = pedidos.filter(p => p.status === "entregue").map(p => { const fim = (p.horas && p.horas.entregue) || p.quando; return { p, fim, dia: diaLoja(fim), total: +p.total || 0 }; });
+    const periodo = desde => {
+      const l = conc.filter(x => (!desde || x.dia >= desde) && x.dia <= hoje), it = {}, v = l.reduce((s, x) => s + x.total, 0);
+      l.forEach(x => (x.p.itens || []).forEach(i => { const n = String(i.nome || "").trim(); if (!n) return; const o = it[n] || (it[n] = { nome: n, qtd: 0, valor: 0 }); o.qtd += +i.qtd || 0; o.valor += (+i.qtd || 0) * (+i.unit || 0); }));
+      return { valor: r2(v), pedidos: l.length, media: l.length ? r2(v / l.length) : 0,
+        itens: Object.values(it).sort((a, b) => b.qtd - a.qtd || b.valor - a.valor).slice(0, 10).map(o => Object.assign(o, { valor: r2(o.valor) })) };
+    };
+    const and = pedidos.filter(p => ["recebido", "producao", "motoboy"].includes(p.status) && agora - new Date(p.quando) < 2 * 864e5);
+    return { agora: new Date(agora).toISOString(), hoje,
+      periodos: { hoje: periodo(hoje), semana: periodo(menos(6)), mes: periodo(hoje.slice(0, 8) + "01"), tudo: periodo(null) },
+      andamento: { pedidos: and.length, valor: r2(and.reduce((s, p) => s + (+p.total || 0), 0)) },
+      ultimos: conc.filter(x => x.dia === hoje).sort((a, b) => (a.fim < b.fim ? 1 : -1)).slice(0, 8).map(x => ({ numero: x.p.numero, nome: x.p.nome || "", total: x.total, quando: x.fim, balcao: !!x.p.manual })),
+      avisos: 0 };
+  }
+
   // o que foi editado no painel entra por cima do dados.js; pausado ou escondido não aparece para o cliente
   function aplicarNoSite(loja, cardapio) {
     if (loja) Object.assign(window.LOJA, loja);
@@ -202,6 +223,12 @@
     motoboy: async () => { throw new Error("O motoboy pela Charlun só funciona com o banco de dados ligado."); },
     // Em análise há 5 min: vai para Em produção (no banco, quem confere o tempo é o próprio banco)
     aceitarSozinho: async qual => { const p = (BASE.__demoPedido ? BASE.__demoPedido(qual) : null); if (p && p.status !== "recebido") return false; await BASE.mudarStatus(qual, "producao"); return true; },
+    // ---------- APLICATIVO DE VENDAS (celular do dono): o aviso no celular só existe com o banco ----------
+    vendasApp: async () => resumoVendas(await ler("pedidos", []), Date.now()),
+    pushSalvar: async () => { throw new Error("O aviso no celular só funciona com o banco de dados ligado."); },
+    pushApagar: async () => 0,
+    pushLista: async () => [],
+    avisoTeste: async () => { throw new Error("O aviso no celular só funciona com o banco de dados ligado."); },
 
     // ---------- ACESSO AO PAINEL (na demonstração qualquer e-mail e senha entram) ----------
     sessao() { try { return JSON.parse(localStorage.getItem(K_ENTRADA) || "null"); } catch (e) { return null; } },
@@ -333,7 +360,12 @@
     BASE.checkouts = async () => { await lerMovimento(); return recentes(mov.checkouts); };
     BASE.eventos = async () => { await lerMovimento(); return [...mov.eventos.values()]; };
     BASE.metaEnvios = () => mov.meta;
-    BASE.mudarStatus = (qual, status) => rpcEquipe("pc_status", { pedido: +qual, novo: status }).then(() => { mov.lido = 0; });
+    // pedido concluído: avisa o servidor do site, que manda o aviso para o celular do dono (sai uma vez só por pedido)
+    const siteApi = () => window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : "");
+    const avisarConcluido = qual => {
+      try { fetch(siteApi() + "/api/aviso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "concluido", pedido: +qual }), keepalive: true }).catch(() => {}); } catch (e) {}
+    };
+    BASE.mudarStatus = (qual, status) => rpcEquipe("pc_status", { pedido: +qual, novo: status }).then(() => { mov.lido = 0; if (status === "entregue") avisarConcluido(qual); });
     BASE.vendaManual = v => rpcEquipe("pc_venda_manual", { v }).then(r => { mov.lido = 0; return r; });
     BASE.baixa = (qual, m) => rpcEquipe("pc_baixa", { pedido: +qual, mudanca: m }).then(() => { mov.lido = 0; });
     // página das operadoras (banco/operadoras.sql): sem data = tudo; com data = só o que mudou
@@ -354,6 +386,19 @@
       if (r.status === 401) r = await ir(true);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const e = new Error(j.erro || "Não deu para falar com a Charlun (erro " + r.status + ")."); e.status = r.status; e.dados = j; throw e; }
+      return j;
+    };
+    // aplicativo de vendas no celular do dono (banco/aplicativo-vendas.sql)
+    BASE.vendasApp = () => rpcEquipe("pc_vendas_app");
+    BASE.pushSalvar = (sub, aparelho) => rpcEquipe("pc_push_salvar", { sub, aparelho: aparelho || "" });
+    BASE.pushApagar = endpoint => rpcEquipe("pc_push_apagar", { qual: endpoint });
+    BASE.pushLista = () => rpcEquipe("pc_push_lista").then(l => l || []);
+    BASE.avisoTeste = async () => {
+      const ir = async forcar => fetch(siteApi() + "/api/aviso", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await tokenValido(forcar) }, body: JSON.stringify({ acao: "teste" }) });
+      let r = await ir(false);
+      if (r.status === 401) r = await ir(true);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || "Não deu para mandar o aviso (erro " + r.status + ").");
       return j;
     };
     BASE.conferirPix = () => rpcEquipe("pc_pix_conferir").then(n => { if (n) mov.lido = 0; return n || 0; });

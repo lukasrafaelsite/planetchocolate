@@ -2,6 +2,7 @@
 // URL do Webhook para cadastrar na Charlun: https://planetchocolate.vercel.app/api/opendelivery/v1/newLogisticEvent
 // (qualquer caminho abaixo de /api/opendelivery chega aqui, pelo vercel.json)
 const { enviar, lerBruto, servidor, marcar, assinaturaOk } = require("../../_charlun");
+const { concluido } = require("../../_aviso");
 
 // passo da Charlun -> etapa do pedido na loja
 const ETAPA = { ORDER_PICKED: "motoboy", DELIVERY_ONGOING: "motoboy", ARRIVED_AT_CUSTOMER: "motoboy", ORDER_DELIVERED: "entregue", DELIVERY_FINISHED: "entregue" };
@@ -49,5 +50,7 @@ module.exports = async (req, res) => {
   if (tipo === "REJECTED") info.erro = motivo || "A Charlun não conseguiu atender";
   try { await marcar(p.id, info, ETAPA[tipo]); }
   catch (e) { return enviar(res, 503, { erro: "não deu para guardar" }); }
+  // entregue: aviso no celular do dono (aplicativo de vendas). Sai uma vez só; erro aqui não atrapalha a Charlun.
+  if (ETAPA[tipo] === "entregue") await concluido(p.id).catch(() => {});
   return enviar(res, 200, { ok: true });
 };

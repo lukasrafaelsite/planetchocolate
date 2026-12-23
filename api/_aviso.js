@@ -1,0 +1,92 @@
+// Aviso no celular do dono (aplicativo de vendas, /painel-vendas) quando um pedido é concluído.
+// Web Push padrão (RFC 8291 + VAPID RFC 8292), sem biblioteca: o Android mostra o aviso mesmo com o aplicativo fechado.
+// Variáveis na Vercel: PC_VAPID (chave privada VAPID, base64url) e PC_SERVIDOR. banco/aplicativo-vendas.sql
+const crypto = require("crypto");
+const { rpc, segredo } = require("./_charlun");
+
+// chave pública VAPID (a mesma do aplicativo, em painel-vendas.js); a privada fica só na Vercel
+const VAPID_PUB = process.env.PC_VAPID_PUB || "BHxs1Xo1hgnisxBln8CWuNNb0CaTlDpAXRP5AKfcKml4IfG-65YqEZFzhEdN7TEsR4vmrnniffI6Th8LtuCWgYI";
+const SUJEITO = "https://planetchocolate.vercel.app";
+// só serviços de aviso conhecidos (Chrome/Android, Firefox, Edge, Safari)
+const SERVICOS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/i;
+
+const b64u = b => Buffer.from(b).toString("base64url");
+const deB64u = s => Buffer.from(String(s || "").trim(), "base64url");
+const hmac = (k, d) => crypto.createHmac("sha256", k).update(d).digest();
+
+function brl(v) {
+  const n = Math.round((+v || 0) * 100) / 100, [i, c] = Math.abs(n).toFixed(2).split(".");
+  return (n < 0 ? "-" : "") + "R$ " + i.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + c;
+}
+
+let chave = null;
+function chaveVapid() {
+  if (chave) return chave;
+  const d = String(process.env.PC_VAPID || "").trim(), pub = deB64u(VAPID_PUB);
+  if (!d) { const e = new Error("Falta a chave PC_VAPID na Vercel."); e.status = 500; throw e; }
+  chave = crypto.createPrivateKey({ key: { kty: "EC", crv: "P-256", x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33, 65)), d }, format: "jwk" });
+  return chave;
+}
+function vapid(endpoint) {
+  const aud = new URL(endpoint).origin;
+  const h = b64u(JSON.stringify({ typ: "JWT", alg: "ES256" })), c = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: SUJEITO }));
+  const s = crypto.sign("sha256", Buffer.from(h + "." + c), { key: chaveVapid(), dsaEncoding: "ieee-p1363" });
+  return `vapid t=${h}.${c}.${b64u(s)}, k=${VAPID_PUB}`;
+}
+
+// conteúdo cifrado para um celular (aes128gcm, um bloco só). "sal" e "efemera" só nos testes.
+function cifrar(sub, texto, sal, efemera) {
+  const ua = deB64u(sub.p256dh), auth = deB64u(sub.auth);
+  const ecdh = crypto.createECDH("prime256v1");
+  if (efemera) ecdh.setPrivateKey(deB64u(efemera)); else ecdh.generateKeys();
+  const as = ecdh.getPublicKey();
+  const ikm = hmac(hmac(auth, ecdh.computeSecret(ua)), Buffer.concat([Buffer.from("WebPush: info\0"), ua, as, Buffer.from([1])]));
+  const salt = sal ? deB64u(sal) : crypto.randomBytes(16);
+  const prk = hmac(salt, ikm);
+  const cek = hmac(prk, Buffer.from("Content-Encoding: aes128gcm\0\x01")).subarray(0, 16);
+  const nonce = hmac(prk, Buffer.from("Content-Encoding: nonce\0\x01")).subarray(0, 12);
+  const c = crypto.createCipheriv("aes-128-gcm", cek, nonce);
+  const corpo = Buffer.concat([c.update(Buffer.concat([Buffer.from(texto), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
+  return Buffer.concat([salt, rs, Buffer.from([as.length]), as, corpo]);
+}
+
+async function mandarUm(sub, msg) {
+  let u;
+  try { u = new URL(sub.endpoint); } catch (e) { return { endpoint: sub.endpoint, ok: false, morto: true }; }
+  const livre = process.env.PC_PUSH_QUALQUER === "1";   // só nos testes (serviço de aviso de mentira, local)
+  if (!livre && (u.protocol !== "https:" || !SERVICOS.test(u.hostname))) return { endpoint: sub.endpoint, ok: false, morto: true };
+  try {
+    const r = await fetch(sub.endpoint, {
+      method: "POST",
+      headers: { TTL: "21600", Urgency: "high", "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", Authorization: vapid(sub.endpoint) },
+      body: cifrar(sub, JSON.stringify(msg)),
+    });
+    return { endpoint: sub.endpoint, ok: r.ok, status: r.status, morto: r.status === 404 || r.status === 410 };
+  } catch (e) { return { endpoint: sub.endpoint, ok: false, erro: e.message }; }
+}
+
+async function espalhar(subs, msg, pedido) {
+  const rs = await Promise.all((subs || []).map(s => mandarUm(s, msg)));
+  const entregues = rs.filter(r => r.ok).map(r => r.endpoint), mortos = rs.filter(r => r.morto).map(r => r.endpoint);
+  if (rs.length) await rpc("pc_aviso_resultado", { segredo: segredo(), entregues, mortos, pedido: pedido || null }).catch(() => {});
+  return { celulares: rs.length, enviados: entregues.length, removidos: mortos.length, falhas: rs.filter(r => !r.ok && !r.morto).map(r => r.status || r.erro) };
+}
+
+const texto = (valor, dia) => `Valor ${brl(valor)}\nTotal do dia ${brl(dia)}`;
+
+// pedido concluído (entregue ou retirado): o banco diz se o aviso deve sair (uma vez só) e para quais celulares
+async function concluido(pedido) {
+  const d = await rpc("pc_aviso_preparar", { segredo: segredo(), pedido: +pedido });
+  if (!d || !d.enviar) return { enviados: 0, motivo: (d && d.motivo) || "" };
+  return espalhar(d.subs, { titulo: "Novo Pedido Concluído", corpo: texto(d.valor, d.dia_total), tag: "pedido-" + pedido, url: "/painel-vendas", dia: +d.dia_total || 0 }, pedido);
+}
+
+// aviso de teste (botão do aplicativo / do painel): igual ao de verdade, com o total do dia de agora
+async function teste() {
+  const d = await rpc("pc_aviso_dados", { segredo: segredo(), dia: null });
+  if (!(d.subs || []).length) return { celulares: 0, enviados: 0 };
+  return espalhar(d.subs, { titulo: "Novo Pedido Concluído (teste)", corpo: texto(0, d.dia_total), tag: "teste", url: "/painel-vendas", dia: +d.dia_total || 0 });
+}
+
+module.exports = { concluido, teste, cifrar, vapid, brl, VAPID_PUB };

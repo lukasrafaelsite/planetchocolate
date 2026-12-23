@@ -179,6 +179,28 @@ MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; ban
    - Quem fala com a Charlun é o servidor do site (pasta api/, funções da Vercel). Ele prova quem é para o banco com o
      segredo PC_SERVIDOR (variável na Vercel); o banco guarda só o hash. O Client Secret nunca vai para o navegador.
 
+APLICATIVO DE VENDAS NO CELULAR DO DONO (Android; painel > "App celular"; banco/aplicativo-vendas.sql)
+   Endereço: planetchocolate.vercel.app/painel-vendas. Abre no Chrome do celular Android e toca em "Instalar":
+   fica o ícone "Planet Vendas" na tela do celular, abre em tela cheia como aplicativo. Entra com o e-mail e a senha
+   do painel (só o dono; operadora não entra).
+   - Mostra: vendido hoje (valor, pedidos e média), o que está a caminho, e por período (Hoje, 7 dias, Mês, Tudo):
+     total vendido, quantidade de pedidos, média por pedido e itens mais saídos. Embaixo, os concluídos de hoje.
+   - Conta os pedidos CONCLUÍDOS (entregues ou retirados, e as vendas de balcão), no dia em que foram concluídos
+     (horário de Rondônia). Cancelado não conta. Atualiza sozinho a cada minuto e na hora em que chega um aviso.
+   - Aviso no celular: botão "Ligar avisos neste celular" (permitir as notificações). A cada pedido do site concluído
+     chega, mesmo com o aplicativo fechado e com o ícone da loja:
+        Novo Pedido Concluído / Valor R$ ... / Total do dia R$ ...   (o total vai somando a cada pedido)
+     O aviso de cada pedido sai uma vez só. Venda de balcão não avisa (mas entra no total).
+     Quem conclui pode ser a operadora (arrastar para Concluídos / "Entregue" / "Cliente retirou"), o painel, ou o
+     motoboy pela Charlun: em todos os casos o aviso sai.
+   - No painel, área "App celular": link para mandar ao celular (copiar / WhatsApp), o passo a passo, a lista dos
+     celulares que recebem o aviso (dá para parar um) e o botão "Mandar um aviso de teste".
+   - Como funciona por dentro: o servidor do site (api/aviso.js) manda o aviso pelo serviço de notificações do
+     Google (Web Push). A chave secreta das notificações fica só na Vercel (variável PC_VAPID); a pública está em
+     painel-vendas.js e api/_aviso.js. O banco chama o servidor sozinho quando o pedido é concluído (pg_net) e as
+     páginas da loja também chamam; se o pg_net não existir no Supabase, o aviso sai do mesmo jeito pelas páginas.
+   - Precisa do banco/aplicativo-vendas.sql rodado uma vez no Supabase.
+
 APLICATIVO DA LOJA (o jeito recomendado desde 22/12; aplicativo/pedidos-planet-chocolate.exe)
    Botão "Baixar o aplicativo da loja" na barra da página das operadoras e na área Impressora.
    É a página das operadoras (/operadora) num programa do Windows, que manda cada pedido direto para a impressora

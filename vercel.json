@@ -2,5 +2,9 @@
   "cleanUrls": true,
   "rewrites": [
     { "source": "/api/opendelivery/:caminho*", "destination": "/api/opendelivery/v1/newLogisticEvent" }
+  ],
+  "headers": [
+    { "source": "/sw-vendas.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/vendas.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] }
   ]
 }

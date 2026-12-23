@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2A130A">
+<title>Vendas · Planet Chocolate</title>
+<link rel="manifest" href="/vendas.webmanifest">
+<link rel="icon" href="/img/app-192.png">
+<link rel="apple-touch-icon" href="/img/app-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="painel-vendas.css">
+<script src="banco.js"></script>
+<script src="base.js"></script>
+</head>
+<body>
+
+<!-- ===== ENTRADA (mesmo e-mail e senha do painel da loja) ===== -->
+<main id="entrada" class="v-entrada" hidden>
+  <form class="v-entrada-caixa" novalidate>
+    <img class="v-entrada-logo" src="img/logo-nome.png" alt="Planet Chocolate" width="900" height="289">
+    <span class="v-olho">Aplicativo de vendas</span>
+    <h1>Quanto a loja vendeu, na palma da mão.</h1>
+    <label class="v-cp"><span>E-mail</span><input id="e-email" type="email" autocomplete="username" inputmode="email" required></label>
+    <label class="v-cp"><span>Senha</span><input id="e-senha" type="password" autocomplete="current-password" required></label>
+    <p class="v-erro" id="e-erro" role="alert"></p>
+    <button class="v-bt cara grande" type="submit">Entrar</button>
+    <p class="v-nota">Use o mesmo e-mail e senha do painel da loja. Só o dono entra.</p>
+  </form>
+</main>
+
+<!-- ===== APLICATIVO ===== -->
+<div id="app" class="v-app" hidden>
+  <header class="v-topo">
+    <div class="v-marca"><img src="img/app-192.png" alt="" width="32" height="32"><span>Planet <b>Vendas</b></span></div>
+    <button class="v-icone" id="atualizar" type="button" aria-label="Atualizar os números">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    </button>
+  </header>
+
+  <div class="v-instalar" id="instalar" hidden>
+    <div><b>Instale o aplicativo</b><span>Fica com o ícone da loja no celular e avisa cada pedido concluído.</span></div>
+    <button class="v-bt cara" type="button" data-instalar>Instalar</button>
+  </div>
+
+  <section class="v-heroi" aria-live="polite">
+    <span class="v-olho claro" id="h-dia">Hoje · vendido</span>
+    <p class="v-grande num" id="h-valor">R$ 0,00</p>
+    <p class="v-heroi-meta" id="h-meta">Carregando…</p>
+    <p class="v-andamento" id="h-andamento" hidden></p>
+    <svg class="v-calda" viewBox="0 0 390 44" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 0h390v12c-14 0-18 6-22 14s-10 14-17 0-6-14-26-14-24 4-30 10-8 22-18 22-10-16-14-22-14-10-34-10-30 6-38 6-14-6-30-6-26 18-38 18-12-12-18-18-14-6-31-6-27 10-37 10-10-6-14-10S12 12 0 12z"/>
+    </svg>
+  </section>
+
+  <main class="v-folha">
+    <nav class="v-periodos" id="periodos" aria-label="Período">
+      <button type="button" data-per="hoje">Hoje</button>
+      <button type="button" data-per="semana">7 dias</button>
+      <button type="button" data-per="mes">Mês</button>
+      <button type="button" data-per="tudo">Tudo</button>
+    </nav>
+    <p class="v-per-nome" id="p-nome"></p>
+    <div class="v-numeros">
+      <div class="v-num-total"><span>Total vendido</span><b class="num" id="p-valor">—</b></div>
+      <div><span>Pedidos</span><b class="num" id="p-pedidos">—</b></div>
+      <div><span>Média por pedido</span><b class="num" id="p-media">—</b></div>
+    </div>
+
+    <section class="v-bloco">
+      <h2 class="v-h2">Itens mais saídos</h2>
+      <ol class="v-itens" id="p-itens"></ol>
+    </section>
+
+    <section class="v-bloco">
+      <h2 class="v-h2">Concluídos hoje</h2>
+      <ul class="v-ultimos" id="ultimos"></ul>
+    </section>
+
+    <section class="v-avisos" id="avisos">
+      <span class="v-olho claro">Aviso no celular</span>
+      <h2>Cada pedido concluído aparece aqui, mesmo com o aplicativo fechado.</h2>
+      <div class="v-noti" aria-hidden="true">
+        <img src="img/app-192.png" alt="" width="40" height="40">
+        <div><small>Planet Vendas · agora</small><b>Novo Pedido Concluído</b><span id="noti-valor">Valor R$ 57,70</span><span id="noti-dia">Total do dia R$ 312,40</span></div>
+      </div>
+      <p class="v-avisos-st" id="av-estado">Conferindo…</p>
+      <div class="v-avisos-acoes" id="av-acoes"></div>
+    </section>
+
+    <footer class="v-pe">
+      <span id="atualizado"></span>
+      <span id="quem"></span>
+      <button type="button" class="v-sair" id="sair">Sair</button>
+    </footer>
+  </main>
+</div>
+
+<div class="v-aviso" id="toast" role="status" hidden></div>
+<script src="painel-vendas.js"></script>
+</body>
+</html>

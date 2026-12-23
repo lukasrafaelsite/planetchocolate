@@ -907,3 +907,42 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 @media (prefers-reduced-motion:reduce){.ent-trilha li.agora::after{animation:none}}
 .ent-vivo-dir{display:flex;align-items:flex-end;gap:16px}
 .ent-vivo-obs{margin:-4px 0 14px}
+
+/* ---------- área App celular (painel-celular.js): instalar o aplicativo de vendas no Android ---------- */
+.cel-grade{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:34px;align-items:start}
+.cel-vitrine{position:relative;display:grid;place-items:center;padding:26px 0;border-radius:30px;
+  background:radial-gradient(70% 60% at 30% 10%,rgba(227,167,90,.45),transparent 70%),radial-gradient(80% 70% at 90% 100%,rgba(123,63,30,.55),transparent 70%),linear-gradient(160deg,#4B2414,#2A130A)}
+.cel-fone{width:236px;padding:10px;border-radius:38px;background:#140904;box-shadow:inset 0 0 0 1.5px rgba(246,206,142,.25),0 30px 50px -24px rgba(0,0,0,.8)}
+.cel-fone-tela{display:grid;justify-items:center;gap:8px;min-height:420px;padding:34px 12px 20px;border-radius:30px;color:#fff;
+  background:radial-gradient(90% 60% at 50% 0%,rgba(246,206,142,.35),transparent 70%),linear-gradient(180deg,#5a2c16,#1d0d06)}
+.cel-hora{font-size:54px;line-height:1;font-weight:500;letter-spacing:-.02em}
+.cel-data{display:block;margin-bottom:18px;font-size:13px;color:rgba(255,255,255,.8)}
+.cel-data::first-letter{text-transform:uppercase}
+.cel-noti{width:100%;display:grid;grid-template-columns:36px 1fr;gap:10px;padding:11px 12px;border-radius:18px;text-align:left;color:#1d1410;background:rgba(255,250,244,.96);box-shadow:0 12px 24px -14px rgba(0,0,0,.7);animation:cel-chega .5s ease-out both}
+.cel-noti.atras{opacity:.72;transform:scale(.95);animation-delay:.15s}
+.cel-noti img{width:36px;height:36px;border-radius:50%}
+.cel-noti div{display:grid;line-height:1.25;min-width:0}
+.cel-noti small{font-size:11px;color:#7d6a5d}
+.cel-noti b{font-size:13.5px}
+.cel-noti span{font-size:12.5px;color:#3b2a20;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes cel-chega{from{opacity:0;transform:translateY(-10px)}}
+.cel-passos .h2{margin:4px 0 18px}
+.cel-lista-passos{list-style:none;counter-reset:passo;display:grid;gap:20px}
+.cel-lista-passos li{position:relative;padding-left:48px;counter-increment:passo;display:grid;gap:4px;font-size:14.5px;color:var(--txt2)}
+.cel-lista-passos li::before{content:counter(passo);position:absolute;left:0;top:-4px;font-family:var(--serif);font-size:34px;line-height:1;font-weight:700;
+  background:linear-gradient(180deg,var(--caramelo),var(--cacau));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cel-lista-passos li>b{font-size:16px;color:var(--txt)}
+.cel-link{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.cel-link code{padding:8px 12px;border-radius:12px;background:var(--sup2);font:700 14.5px/1.2 ui-monospace,Consolas,monospace;color:var(--choc);word-break:break-all}
+.cel-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cel-aparelhos{margin-top:38px;padding-top:26px;border-top:var(--tracejado)}
+.cel-ap-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
+.cel-ap-n{font-family:var(--serif);font-size:44px;line-height:1;font-weight:700;color:var(--cacau)}
+.cel-ap-lista{list-style:none;display:grid;gap:4px;margin-bottom:16px}
+.cel-ap-lista li{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;padding:10px 4px;border-bottom:var(--tracejado)}
+.cel-ap-lista li:last-child{border-bottom:0}
+.cel-ap-ico{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--choc);background:linear-gradient(180deg,#FBDCA6,#E3A75A)}
+.cel-ap-lista div{display:grid;line-height:1.3}
+.cel-ap-lista small{font-size:13px;color:var(--txt2)}
+@media (max-width:980px){.cel-grade{grid-template-columns:1fr;gap:30px}.cel-passos{order:-1}.cel-vitrine{padding:20px 0}.cel-fone-tela{min-height:330px}}
+@media (prefers-reduced-motion:reduce){.cel-noti{animation:none}}
