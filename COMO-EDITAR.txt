@@ -102,6 +102,8 @@ PIXEL DA META (Facebook/Instagram)
    - PageView ........... entrou no site.
    - ViewContent ........ abriu um produto, OU ficou mais de 30 segundos no site rolando a página.
                           Conta 1 vez por visita.
+   - AddToCart .......... pôs um produto no carrinho (ou tocou em + num item do carrinho; "pedir de novo" conta
+                          cada item). Valor = preço do item x quantidade posta, com o id e o nome do produto.
    - InitiateCheckout ... tem produto no carrinho e preencheu nome + WhatsApp na tela "Finalizar pedido".
                           Cliente que já comprou chega com os dados preenchidos, então conta ao abrir a tela.
    - AddPaymentInfo ..... escolheu a forma de pagamento na finalização (Pix agora, dinheiro, cartão...).
@@ -114,6 +116,20 @@ PIXEL DA META (Facebook/Instagram)
    - Purchase ........... tocou em "Enviar pedido" (valor total com a taxa de entrega, em reais).
    O CarrinhoAbandonado e o Purchase também levam "forma_pagamento" quando o cliente já tinha escolhido.
    No Gerenciador de Eventos esse parâmetro aparece nos detalhes do evento e serve para filtrar público e conversão.
+   Todos levam value (número) e currency BRL; na compra o value é o total do pedido.
+   ID do evento (o mesmo no navegador e na API de Conversões, para a Meta contar 1 só):
+     Purchase = order_<nº do pedido>_<código>, InitiateCheckout = checkout_<código>, AddPaymentInfo = payment_<código>_<forma>.
+   A compra de cada pedido sai UMA vez só: o aparelho guarda que já mandou, o banco recusa o mesmo ID de novo e dois
+   toques seguidos em "Enviar pedido" não viram dois pedidos. O pixel roda com autoConfig desligado (a Meta não
+   "adivinha" eventos pelos cliques nos botões, o que podia contar uma compra a mais).
+   Clique do anúncio: quem chega com ?fbclid= no endereço ganha o cookie _fbc (fb.1.<milissegundos>.<fbclid>, 90 dias,
+   também guardado no aparelho); se o pixel já tinha criado o _fbc, vale o dele. O _fbp é lido do cookie do pixel.
+   fbc e fbp ficam guardados com a finalização e o pedido e vão em todos os eventos (na API de Conversões em
+   user_data, junto com o IP e o navegador do cliente).
+   Correspondência avançada (SHA-256, minúsculas, sem espaços), assim que nome e WhatsApp estão preenchidos (cliente
+   que já comprou neste aparelho: desde a entrada): ph (55 + DDD + número), fn, ln, ct (jiparana), st (ro), country
+   (br), external_id (o telefone). Cidade/UF vêm da loja (o site só entrega em Ji-Paraná/RO). zp (CEP) só vai se o
+   pedido tiver CEP: o site não pede CEP hoje.
 
    TOKEN DO PIXEL (API de Conversões): só no painel, em Meta, e só com o banco de dados ligado.
    O token é uma senha: fica guardado no banco e nunca aparece no site (por isso não existe campo para ele no dados.js).

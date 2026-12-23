@@ -131,40 +131,102 @@
   // Os mesmos eventos são contados no painel da loja, com ou sem pixel.
   //   PageView            entrou no site
   //   ViewContent         abriu um produto, ou passou de 30 s no site rolando a página (1 vez por visita)
+  //   AddToCart           pôs um produto no carrinho (ou +1 de um que já estava); valor = preço x quantidade posta
   //   InitiateCheckout    tem produto no carrinho e preencheu nome + WhatsApp na finalização (1 vez por visita)
   //   AddPaymentInfo      escolheu a forma de pagamento na finalização (ou já chegou com a forma da última compra);
   //                       cada forma conta 1 vez por pedido; leva "forma_pagamento"
   //   CarrinhoAbandonado  iniciou a finalização e saiu do site sem confirmar (evento personalizado); leva a forma escolhida
   //   Purchase            confirmou o pedido (valor total, com a taxa de entrega); leva a forma escolhida
+  // Cada evento vai com o MESMO ID no navegador (eventID) e na API de Conversões (event_id): a Meta conta 1 só.
+  //   Purchase = "order_<nº do pedido>_<código>", 1 vez só por pedido (guardado neste aparelho e no banco);
+  //   InitiateCheckout = "checkout_<código da finalização>"; AddPaymentInfo = "payment_<código>_<forma>".
+  // fbc (clique do anúncio, cookie _fbc 90 dias) e fbp (cookie _fbp) vão em todos; nome, telefone, cidade e estado
+  // vão em SHA-256 (correspondência avançada) assim que o cliente preenche nome e WhatsApp.
   const PIXELS = [].concat(L.pixel_meta || []).map(v => String(v).replace(/\D/g, "")).filter(Boolean);
-  const PX_PADRAO = ["PageView", "ViewContent", "InitiateCheckout", "AddPaymentInfo", "Purchase"];
-  const PX_VIU = CHAVE + "_px_viu", PX_INI = CHAVE + "_px_ini", PX_PEND = CHAVE + "_px_pend", PX_PAG = CHAVE + "_px_pag";
+  const PX_PADRAO = ["PageView", "ViewContent", "AddToCart", "InitiateCheckout", "AddPaymentInfo", "Purchase"];
+  const PX_VIU = CHAVE + "_px_viu", PX_INI = CHAVE + "_px_ini", PX_PEND = CHAVE + "_px_pend", PX_PAG = CHAVE + "_px_pag", PX_FEITOS = CHAVE + "_px_feitos";
+  let enviadoEm = 0;   // hora do último "Enviar pedido" (dois toques seguidos não viram dois pedidos)
   let pxForma = "";   // forma de pagamento escolhida na finalização que está aberta
   // quem é a visita, para a Meta juntar o evento do navegador com o mesmo evento enviado pelo servidor
   const pxVisitante = (() => { try { let v = localStorage.getItem(CHAVE + "_vid"); if (!v) { v = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem(CHAVE + "_vid", v); } return v; } catch (e) { return ""; } })();
   const pxCookie = n => { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
-  // quem chega por um anúncio traz ?fbclid=... no endereço: guarda por 90 dias para a compra ser ligada ao anúncio
+  const pxPorCookie = (n, v, dias) => { try { document.cookie = `${n}=${v}; Max-Age=${Math.max(1, Math.round(dias * 86400))}; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`; } catch (e) {} };
+  // quem chega por um anúncio traz ?fbclid=... no endereço: vira o fbc "fb.1.<milissegundos>.<fbclid>", guardado 90 dias
+  // no cookie _fbc (o mesmo que o pixel usa) e neste aparelho; se o pixel já criou o _fbc, vale o dele
   const pxClique = (() => {
     try {
       const f = new URLSearchParams(location.search).get("fbclid");
-      if (f) localStorage.setItem(CHAVE + "_fbc", JSON.stringify({ c: "fb.1." + Date.now() + "." + f, t: Date.now() }));
+      let c = pxCookie("_fbc");
+      if (f && (!c || c.split(".").slice(3).join(".") !== f)) { c = "fb.1." + Date.now() + "." + f; pxPorCookie("_fbc", c, 90); }
       const g = JSON.parse(localStorage.getItem(CHAVE + "_fbc") || "null");
-      return g && Date.now() - g.t < 90 * 864e5 ? g.c : "";
+      if (c) { if (!g || g.c !== c) localStorage.setItem(CHAVE + "_fbc", JSON.stringify({ c, t: Date.now() })); return c; }
+      // o navegador apagou o cookie antes dos 90 dias (Safari faz isso): volta com o que ficou guardado aqui
+      if (g && Date.now() - g.t < 90 * 864e5) { pxPorCookie("_fbc", g.c, 90 - (Date.now() - g.t) / 864e5); return g.c; }
+      return "";
     } catch (e) { return ""; }
   })();
-  // cli = { nome, tel } quando já se sabe quem é (finalização e compra)
-  function pixel(ev, dados, idEvento, cli) {
+  const pxFbc = () => pxCookie("_fbc") || pxClique;
+  // correspondência avançada: dados do cliente normalizados e em SHA-256. O MESMO valor vai para o pixel (fbq init)
+  // e para a API de Conversões. A loja entrega só em Ji-Paraná/RO; o site não pede CEP, então "zp" só vai se existir.
+  const PX_CIDADE = L.cidade || "Ji-Paraná", PX_UF = L.uf || "RO";
+  const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function pxNormal(cli) {
+    let tel = String((cli && cli.tel) || "").replace(/\D/g, "");
+    if (tel.length >= 12 && tel.startsWith("55")) tel = tel.slice(2);
+    if (tel.length < 10 || tel.length > 11) return null;
+    const nomes = String(cli.nome || "").toLowerCase().trim().split(/\s+/).map(n => n.replace(/[^\p{L}]/gu, "")).filter(Boolean);
+    const cep = String(cli.cep || "").replace(/\D/g, "");
+    const n = { ph: "55" + tel, fn: nomes[0] || "", ln: nomes.length > 1 ? nomes[nomes.length - 1] : "",
+      ct: semAcento(cli.cidade || PX_CIDADE).toLowerCase().replace(/[^a-z]/g, ""), st: semAcento(cli.uf || PX_UF).toLowerCase().replace(/[^a-z]/g, "").slice(0, 2),
+      zp: cep.length === 8 ? cep : "", country: "br", external_id: "55" + tel };
+    Object.keys(n).forEach(k => { if (!n[k]) delete n[k]; });
+    return n;
+  }
+  const pxSha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, "0")).join("");
+  let pxAM = { k: "", h: null, p: Promise.resolve(null) };
+  // a biblioteca do pixel só aceita receber os dados do cliente UMA vez, e só se começou sem nenhum (fbq init vazio)
+  let pxNoPixel = "";
+  // calcula os hashes (uma vez por cliente) e passa para o pixel; devolve os hashes para a API de Conversões
+  function pxPreparar(cli) {
+    const n = pxNormal(cli); if (!n) return Promise.resolve(null);
+    const k = JSON.stringify(n); if (pxAM.k === k) return pxAM.p;
+    const am = { k, h: null };
+    am.p = (async () => {
+      let h;
+      try { h = {}; for (const c of Object.keys(n)) h[c] = await pxSha(n[c]); }
+      catch (e) { h = null; }   // sem SHA-256 neste navegador: o pixel recebe os dados normalizados e faz o hash ele mesmo
+      am.h = h;
+      if (PIXELS.length && pxAM === am && !pxNoPixel) { pxNoPixel = k; try { PIXELS.forEach(id => window.fbq("init", id, h || n)); } catch (e) {} }
+      return h;
+    })();
+    pxAM = am;
+    return am.p;
+  }
+  // eventos que só podem sair 1 vez (a compra de cada pedido): guardados neste aparelho
+  const pxFeitos = () => { try { return JSON.parse(localStorage.getItem(PX_FEITOS) || "[]"); } catch (e) { return []; } };
+  const pxJaFeito = id => pxFeitos().includes(id);
+  const pxMarcar = id => { try { localStorage.setItem(PX_FEITOS, JSON.stringify(pxFeitos().concat(id).slice(-80))); } catch (e) {} };
+  // cli = { nome, tel } quando já se sabe quem é (finalização e compra); "guarda" = { fbc, fbp } da finalização
+  function pixel(ev, dados, idEvento, cli, guarda) {
     const id = idEvento || ev + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    if (B) {
-      const extra = { id, dados: dados || {}, url: location.href.slice(0, 500), vid: pxVisitante, fbp: pxCookie("_fbp"), fbc: pxCookie("_fbc") || pxClique };
-      if (cli && cli.tel) { extra.nome = cli.nome || ""; extra.tel = cli.tel; }
-      const manda = () => B.evento(ev, dados && dados.value, extra);
-      // na primeira visita o cookie do pixel (_fbp) nasce um instante depois: espera para mandar junto
-      if (ev === "PageView" && B.modo === "banco" && PIXELS.length && !extra.fbp) setTimeout(() => { extra.fbp = pxCookie("_fbp"); extra.fbc = pxCookie("_fbc") || pxClique; manda(); }, 1500);
-      else manda();
-    }
-    if (!PIXELS.length) return;
-    try { window.fbq(PX_PADRAO.includes(ev) ? "track" : "trackCustom", ev, dados || {}, { eventID: id }); } catch (e) {}
+    const sai = am => {
+      if (B) {
+        const extra = { id, dados: dados || {}, url: location.href.slice(0, 500), vid: pxVisitante, fbp: pxCookie("_fbp") || (guarda && guarda.fbp) || "", fbc: pxFbc() || (guarda && guarda.fbc) || "" };
+        if (cli && cli.tel) { extra.nome = cli.nome || ""; extra.tel = cli.tel; }
+        if (am) extra.am = am;
+        const manda = () => B.evento(ev, dados && dados.value, extra);
+        // na primeira visita o cookie do pixel (_fbp) nasce um instante depois: espera para mandar junto
+        if (ev === "PageView" && B.modo === "banco" && PIXELS.length && !extra.fbp) setTimeout(() => { extra.fbp = pxCookie("_fbp"); extra.fbc = pxFbc(); manda(); }, 1500);
+        else manda();
+      }
+      if (!PIXELS.length) return;
+      try { window.fbq(PX_PADRAO.includes(ev) ? "track" : "trackCustom", ev, dados || {}, { eventID: id }); } catch (e) {}
+    };
+    // com o cliente conhecido, os dados dele vão junto (no pixel e no servidor); já calculados, sai na hora
+    const n = cli && pxNormal(cli);
+    if (!n) return sai(pxAM.h || null);   // cliente já conhecido neste aparelho: os dados dele vão junto
+    if (pxAM.k === JSON.stringify(n) && pxAM.h) return sai(pxAM.h);
+    pxPreparar(cli).then(sai, () => sai(null));
   }
   const dinheiro = v => Math.round(v * 100) / 100;
   const pxCarrinho = valor => ({
@@ -183,6 +245,13 @@
       ? { content_type: "product", content_ids: [p._id], content_name: p.nome.trim(), content_category: p._cat, value: dinheiro(precoMinimo(p)), currency: "BRL" }
       : { content_name: "Cardápio", content_category: "Cardápio" });
   }
+  // pôs no carrinho: o valor é o preço do item vezes a quantidade posta agora
+  function pxAdicionou(l, qtd) {
+    if (!l) return;
+    const q = qtd || l.qtd || 1, unit = dinheiro(l.unit || 0);
+    pixel("AddToCart", { value: dinheiro(unit * q), currency: "BRL", content_ids: [l.id], content_name: String(l.nome || "").trim(), content_type: "product",
+      contents: [{ id: l.id, quantity: q, item_price: unit }], num_items: q }, "cart_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  }
   // o painel guarda quem começou a finalizar (nome, WhatsApp e o que estava no carrinho) para a loja chamar depois
   let pxFichaGravada = Promise.resolve();   // a marca "pediu" só vai depois que a ficha chegou ao banco
   const pxFicha = (id, cli, valor) => { if (B && id) pxFichaGravada = Promise.resolve(B.checkout({ id, nome: cli.nome, tel: cli.tel, valor: dinheiro(valor), itens: carrinho.map(l => ({ qtd: l.qtd, nome: l.nome.trim() })) })).catch(() => {}); };
@@ -195,9 +264,10 @@
     }
     sessionStorage.setItem(PX_INI, "1");
     const d = pxCarrinho(valor), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    localStorage.setItem(PX_PEND, JSON.stringify(Object.assign({ t: Date.now(), d, avisou: false, id, c: { nome: cli.nome, tel: cli.tel } }, pxForma ? { f: pxForma } : {})));
+    const guarda = { fbc: pxFbc(), fbp: pxCookie("_fbp") };   // fbc e fbp ficam com a finalização até a compra
+    localStorage.setItem(PX_PEND, JSON.stringify(Object.assign({ t: Date.now(), d, avisou: false, id, c: { nome: cli.nome, tel: cli.tel }, px: guarda }, pxForma ? { f: pxForma } : {})));
     pxFicha(id, cli, valor);
-    pixel("InitiateCheckout", d, null, cli);
+    pixel("InitiateCheckout", d, "checkout_" + id, cli, guarda);
   }
   // escolheu como vai pagar: avisa a Meta (cada forma 1 vez por pedido) e guarda a forma para o abandono e a compra
   function pxPagamento(forma, valor, cli) {
@@ -207,7 +277,8 @@
     let ja = []; try { ja = JSON.parse(sessionStorage.getItem(PX_PAG) || "[]"); } catch (e) {}
     if (ja.includes(forma)) return;
     sessionStorage.setItem(PX_PAG, JSON.stringify(ja.concat(forma)));
-    pixel("AddPaymentInfo", { ...pxCarrinho(valor), forma_pagamento: forma }, null, cli && cli.tel ? cli : null);
+    const fp = String(forma).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    pixel("AddPaymentInfo", { ...pxCarrinho(valor), forma_pagamento: forma }, "payment_" + (p && p.id ? p.id : Date.now().toString(36)) + "_" + fp, cli && cli.tel ? cli : null, p && p.px);
   }
   const comForma = (d, f) => f ? { ...d, forma_pagamento: f } : d;
   function pxAbandonou() {
@@ -217,10 +288,11 @@
     if (B && p.id) B.marcarCheckout(p.id, { saiu: new Date().toISOString() });
     pixel("CarrinhoAbandonado", comForma(carrinho.length ? pxCarrinho() : p.d, p.f), null, p.c);
   }
-  function pxComprou(numero, total, cli, forma) {
-    const p = pxPendente();
+  // compra: 1 vez só por pedido; o ID é o do pedido ("order_<nº>_<código>") no navegador e na API de Conversões
+  function pxComprou(numero, total, cli, forma, ref) {
+    const p = pxPendente(), id = "order_" + numero + "_" + String(ref || "").slice(0, 6);
     if (B && p && p.id) pxFichaGravada.then(() => B.marcarCheckout(p.id, { pedido: numero }));
-    pixel("Purchase", comForma({ ...pxCarrinho(total), order_id: numero }, forma), `Purchase-${numero}-${Date.now().toString(36)}`, cli);
+    if (!pxJaFeito(id)) { pxMarcar(id); pixel("Purchase", comForma({ ...pxCarrinho(total), order_id: String(numero) }, forma), id, cli, p && p.px); }
     localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); sessionStorage.removeItem(PX_PAG); pxForma = ""; // o próximo pedido conta de novo
   }
   if (PIXELS.length) {
@@ -229,8 +301,15 @@
       if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = [];
       t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
     }(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
-    PIXELS.forEach(id => window.fbq("init", id, pxVisitante ? { external_id: pxVisitante } : {}));
+    // cliente que já comprou neste aparelho: o pixel começa com os dados dele (normalizados; a biblioteca faz o SHA-256).
+    // Visitante novo: começa vazio, para receber os dados quando preencher nome e WhatsApp.
+    let salvoN = null; try { const salvo = JSON.parse(localStorage.getItem(CHAVE + "_cliente") || "null"); salvoN = salvo && salvo.tel ? pxNormal(salvo) : null; } catch (e) {}
+    if (salvoN) pxNoPixel = JSON.stringify(salvoN);
+    // autoConfig desligado: a Meta não "adivinha" eventos pelos cliques nos botões (podia contar uma compra a mais)
+    PIXELS.forEach(id => { window.fbq("set", "autoConfig", false, id); window.fbq("init", id, salvoN || {}); });
   }
+  // cliente que já comprou neste aparelho: os hashes dele vão também para a API de Conversões
+  try { const salvo = JSON.parse(localStorage.getItem(CHAVE + "_cliente") || "null"); if (salvo && salvo.tel) pxPreparar(salvo); } catch (e) {}
   { // estes valem sempre: sem número de pixel, os eventos são contados só no painel
     pixel("PageView");
     // a visita anterior acabou sem dar tempo de avisar o abandono (aba travada, celular desligou): avisa agora
@@ -658,7 +737,7 @@
         }
         const linha = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), qtd: 1 };
         if (editarIdx !== null) { linha.qtd = carrinho[editarIdx].qtd; carrinho[editarIdx] = linha; salvar(); voltar(); return; }
-        carrinho.push(linha); salvar();
+        carrinho.push(linha); salvar(); pxAdicionou(linha);
         modalAdicionado(carrinho.length - 1);
       }
     });
@@ -689,7 +768,7 @@
       <button class="btn-texto" data-x="continuar">Continuar comprando</button></div>`, "modal");
     m.addEventListener("click", e => {
       const t = e.target.closest("[data-q],[data-x]"); if (!t) return;
-      if (t.dataset.q) { l.qtd = Math.max(1, l.qtd + +t.dataset.q); $(".q", m).textContent = l.qtd; salvar(); }
+      if (t.dataset.q) { const antes = l.qtd; l.qtd = Math.max(1, l.qtd + +t.dataset.q); if (l.qtd > antes) pxAdicionou(l, l.qtd - antes); $(".q", m).textContent = l.qtd; salvar(); }
       else if (t.dataset.x === "continuar") fecharTudo();
       else if (t.dataset.x === "carrinho") fecharTudo(abrirCarrinho);
     });
@@ -763,8 +842,8 @@
     }
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit]"); if (!t) return;
-      if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
-      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (p.adicionais?.length) abrirProduto(p); else { carrinho.push({ id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }); salvar(); render(); toast(p.nome.trim() + " adicionado"); } }
+      if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (+t.dataset.d > 0) pxAdicionou(l, +t.dataset.d); if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
+      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
       else if (t.dataset.edit) abrirProduto(porId(carrinho[+t.dataset.edit].id), +t.dataset.edit);
       else if (t.dataset.x === "mais") fecharTudo();
       else if (t.dataset.x === "avancar") {
@@ -852,6 +931,9 @@
       if (!st.pag) falta.push("forma de pagamento");
       if (falta.length) { erro.textContent = "Preencha: " + falta.join(", ") + "."; erro.scrollIntoView({ behavior: "smooth" }); return; }
       if (!statusLoja().aberto) { erro.textContent = "A loja está fechada agora. " + statusLoja().txt + "."; return; }
+      // dois toques seguidos no botão não viram dois pedidos (nem duas compras na Meta)
+      if (Date.now() - enviadoEm < 4000) return;
+      enviadoEm = Date.now();
       localStorage.setItem(CHAVE + "_cliente", JSON.stringify(d));
       const sub = subtotal(), tx = taxa(), tot = sub + tx, b = (L.bairros || [])[d.bairro];
       const troco = v("#c-troco");
@@ -877,11 +959,14 @@
       const pedidos = JSON.parse(localStorage.getItem(CHAVE + "_pedidos") || "[]");
       pedidos.unshift(Object.assign({ numero, tel: d.tel, quando: new Date().toISOString(), itens: semFoto(carrinho), total: tot, tipo: st.tipo }, pixAgora ? { ref, pix: true, nome: d.nome, texto } : {}));
       localStorage.setItem(CHAVE + "_pedidos", JSON.stringify(pedidos.slice(0, 20)));
-      pxIniciou(tot, d); pxPagamento(d.pag, tot, d); pxComprou(numero, tot, d, d.pag);
+      pxIniciou(tot, d); pxPagamento(d.pag, tot, d);
+      const pend = pxPendente(), pxDoPedido = { fbc: pxFbc() || (pend && pend.px && pend.px.fbc) || "", fbp: pxCookie("_fbp") || (pend && pend.px && pend.px.fbp) || "" };
+      pxComprou(numero, tot, d, d.pag, ref);
       if (B) B.novoPedido({
         ref, numero, quando: new Date().toISOString(), nome: d.nome, tel: d.tel, tipo: st.tipo, pag: d.pag, troco, descartaveis: !!descartaveis,
         endereco: st.tipo === "entrega" ? { rua: d.rua, num: d.num, comp: d.comp, ref: d.ref, bairro: b.nome } : null,
         itens: carrinho.map(l => ({ id: l.id, cat: l.cat || (porId(l.id) || {})._cat || "", qtd: l.qtd, nome: l.nome.trim(), unit: l.unit, resumo: l.resumo, obs: l.obs })), subtotal: sub, taxa: tx, total: tot,
+        px: pxDoPedido,
       }).catch(() => {});
       const feito = { numero, nome: d.nome, tipo: st.tipo, total: tot, itens: carrinho.map(l => ({ qtd: l.qtd, nome: l.nome })) };
       if (pixAgora) {   // o WhatsApp não abre agora: primeiro o cliente paga; a loja já recebeu o pedido pelo painel
@@ -1223,7 +1308,7 @@
     if (t.dataset.cat !== undefined) return irCategoria(t.dataset.cat);
     if (t.dataset.repetir !== undefined) {
       const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.repetir];
-      p.itens.forEach(l => carrinho.push(JSON.parse(JSON.stringify(l)))); salvar(); return abrirCarrinho();
+      p.itens.forEach(l => { const nl = JSON.parse(JSON.stringify(l)); carrinho.push(nl); pxAdicionou(nl); }); salvar(); return abrirCarrinho();
     }
     if (t.dataset.pagar !== undefined) { const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.pagar]; return abrirPix({ ref: p.ref, texto: p.texto, numero: p.numero, nome: p.nome, tipo: p.tipo, total: p.total, itens: p.itens.map(l => ({ qtd: l.qtd, nome: l.nome })) }); }
     if (t.dataset.acompanhar !== undefined) return abrirAcompanhar(JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.acompanhar].tel);

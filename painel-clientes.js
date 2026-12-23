@@ -94,6 +94,7 @@
     // título = o nome que o Gerenciador de Eventos da Meta mostra
     ["PageView", "PageView", "entrou no site"],
     ["ViewContent", "Ver conteúdo", "ViewContent · abriu um produto ou ficou 30 s rolando"],
+    ["AddToCart", "Adicionar ao carrinho", "AddToCart · pôs um produto no carrinho"],
     ["InitiateCheckout", "Iniciar finalização da compra", "InitiateCheckout · carrinho + nome e WhatsApp"],
     ["AddPaymentInfo", "Adicionar informações de pagamento", "AddPaymentInfo · escolheu a forma de pagamento, que vai junto no evento"],
     ["CarrinhoAbandonado", "CarrinhoAbandonado", "evento personalizado · iniciou e saiu sem confirmar"],

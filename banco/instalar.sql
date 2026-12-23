@@ -56,6 +56,9 @@ create table if not exists public.pc_eventos (
   meta_req bigint, meta_status int, meta_resp text);
 create index if not exists pc_eventos_t on public.pc_eventos (t);
 create index if not exists pc_eventos_pendente on public.pc_eventos (meta_req) where meta_req is not null and meta_status is null;
+-- ID do evento (o mesmo do navegador): o mesmo evento só conta e só vai para a Meta uma vez
+alter table public.pc_eventos add column if not exists eid text;
+create unique index if not exists pc_eventos_eid on public.pc_eventos (eid) where eid is not null;
 
 -- Ninguém lê nem grava direto nas tabelas: só pelas funções abaixo.
 alter table public.pc_config enable row level security;
@@ -183,7 +186,7 @@ end $$;
 -- Manda o evento para a Meta pelo servidor, quando existe token salvo. O token nunca sai do banco.
 create or replace function public.pc_meta_enviar(evento bigint, nome text, extra jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare token text; teste text; pixel text; cab jsonb; ip text; usuario jsonb; corpo jsonb; req bigint; fone text; nomes text[];
+declare token text; teste text; pixel text; cab jsonb; ip text; usuario jsonb; corpo jsonb; req bigint; fone text; nomes text[]; am jsonb; k text; ids jsonb := '[]'::jsonb;
 begin
   select valor into token from pc_segredos where chave = 'meta_token';
   if coalesce(token, '') = '' then return; end if;
@@ -194,19 +197,27 @@ begin
   select valor into teste from pc_segredos where chave = 'meta_teste';
   cab := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb;
   ip := trim(coalesce(cab->>'cf-connecting-ip', split_part(coalesce(cab->>'x-forwarded-for', ''), ',', 1)));
+  -- IP e navegador do cliente (o pedido vem direto do celular dele), fbp e fbc (clique do anúncio)
   usuario := jsonb_strip_nulls(jsonb_build_object(
     'client_ip_address', nullif(ip, ''), 'client_user_agent', nullif(cab->>'user-agent', ''),
-    'fbp', nullif(left(extra->>'fbp', 200), ''), 'fbc', nullif(left(extra->>'fbc', 300), ''),
-    'country', jsonb_build_array(pc_sha('br'))));
-  if coalesce(extra->>'vid', '') <> '' then
-    usuario := usuario || jsonb_build_object('external_id', jsonb_build_array(pc_sha(left(extra->>'vid', 80))));
-  end if;
+    'fbp', nullif(left(extra->>'fbp', 200), ''), 'fbc', nullif(left(extra->>'fbc', 300), '')));
+  -- dados do cliente que o navegador já mandou em SHA-256 (os mesmos que foram no pixel): telefone, nome, cidade...
+  am := case when jsonb_typeof(extra->'am') = 'object' then extra->'am' else '{}'::jsonb end;
+  foreach k in array array['ph', 'fn', 'ln', 'ct', 'st', 'zp', 'country'] loop
+    if coalesce(am->>k, '') ~ '^[0-9a-f]{64}$' then usuario := usuario || jsonb_build_object(k, jsonb_build_array(am->>k)); end if;
+  end loop;
+  if not usuario ? 'country' then usuario := usuario || jsonb_build_object('country', jsonb_build_array(pc_sha('br'))); end if;
+  -- external_id: o telefone do cliente (quando já se sabe) e o código da visita
+  if coalesce(am->>'external_id', '') ~ '^[0-9a-f]{64}$' then ids := ids || jsonb_build_array(am->>'external_id'); end if;
+  if coalesce(extra->>'vid', '') <> '' then ids := ids || jsonb_build_array(pc_sha(left(extra->>'vid', 80))); end if;
+  if jsonb_array_length(ids) > 0 then usuario := usuario || jsonb_build_object('external_id', ids); end if;
+  -- navegador sem SHA-256: telefone e nome calculados aqui
   fone := pc_dig(extra->>'tel');
-  if length(fone) between 10 and 11 then
+  if not usuario ? 'ph' and length(fone) between 10 and 11 then
     usuario := usuario || jsonb_build_object('ph', jsonb_build_array(pc_sha('55' || fone)));
   end if;
   nomes := regexp_split_to_array(lower(trim(coalesce(extra->>'nome', ''))), '\s+');
-  if coalesce(nomes[1], '') <> '' then
+  if not usuario ? 'fn' and coalesce(nomes[1], '') <> '' then
     usuario := usuario || jsonb_build_object('fn', jsonb_build_array(pc_sha(nomes[1])));
     if array_length(nomes, 1) > 1 then
       usuario := usuario || jsonb_build_object('ln', jsonb_build_array(pc_sha(nomes[array_length(nomes, 1)])));
@@ -238,15 +249,19 @@ begin
 exception when others then null;
 end $$;
 
--- Os seis eventos do site: contam no painel e, com token, vão também para a Meta.
+-- Os sete eventos do site: contam no painel e, com token, vão também para a Meta.
+-- O mesmo ID de evento (o do navegador) só conta e só vai para a Meta uma vez: a compra de um pedido nunca sai duas vezes.
 create or replace function public.pc_evento(nome text, quanto numeric default 0, origem text default '', extra jsonb default '{}'::jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare novo bigint; recentes int;
+declare novo bigint; recentes int; id_ev text := nullif(left(coalesce(extra->>'id', ''), 100), '');
 begin
-  if nome not in ('PageView', 'ViewContent', 'InitiateCheckout', 'AddPaymentInfo', 'CarrinhoAbandonado', 'Purchase') then return; end if;
+  if nome not in ('PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'AddPaymentInfo', 'CarrinhoAbandonado', 'Purchase') then return; end if;
   select count(*) into recentes from pc_eventos where t > now() - interval '1 minute';
   if recentes > 3000 then return; end if;
-  insert into pc_eventos (ev, v, an) values (nome, coalesce(quanto, 0), left(coalesce(origem, ''), 60)) returning id into novo;
+  insert into pc_eventos (ev, v, an, eid) values (nome, coalesce(quanto, 0), left(coalesce(origem, ''), 60), id_ev)
+  on conflict (eid) where eid is not null do nothing
+  returning id into novo;
+  if novo is null then return; end if;   -- esse evento já tinha chegado
   if recentes < 600 then
     begin
       perform pc_meta_sincronizar();
