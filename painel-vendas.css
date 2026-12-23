@@ -55,6 +55,10 @@ svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .v-instalar div{flex:1;display:grid;line-height:1.25}
 .v-instalar b{font-size:15px}
 .v-instalar span{font-size:13px;color:rgba(255,244,230,.72)}
+.v-instalar span b{color:var(--caramelo2)}
+.v-ios-comp{width:16px;height:16px;vertical-align:-3px;margin:0 1px;color:var(--caramelo2)}
+.v-ios-nota{margin-top:4px;padding:12px 14px;border-radius:14px;background:rgba(255,244,230,.08);text-align:left;color:rgba(255,244,230,.82)}
+.v-ios-nota b{color:var(--caramelo2)}
 
 /* ---------- o valor do dia ---------- */
 .v-heroi{position:relative;padding:22px 20px 58px;color:var(--creme);

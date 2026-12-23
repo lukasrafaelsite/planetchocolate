@@ -1,5 +1,6 @@
 /* Aplicativo de vendas no celular do dono (planetchocolate.vercel.app/painel-vendas).
-   Instala pelo Chrome do Android (vendas.webmanifest + sw-vendas.js), entra com o login do painel e mostra:
+   Instala pelo Chrome do Android ou pelo Safari do iPhone ("Adicionar à Tela de Início"; vendas.webmanifest + sw-vendas.js),
+   entra com o login do painel e mostra:
    vendido hoje, total vendido no período, pedidos, média por pedido, itens mais saídos e os concluídos de hoje.
    Avisos: pedido novo ("Novo Pedido! #nº", produtos e valor) e pedido concluído (valor e total do dia) chegam como
    notificação, mesmo com o aplicativo fechado (api/aviso.js). */
@@ -32,6 +33,7 @@
   function mostrarEntrada(msg) {
     $("#app").hidden = true; $("#entrada").hidden = false;
     $("#e-erro").textContent = msg || "";
+    $("#e-ios").hidden = !(IOS && !instalado());   // no iPhone o aplicativo instalado tem o próprio login: instalar antes
     const s = B.sessao && B.sessao(); if (s && s.email) $("#e-email").value = s.email;
   }
   $("#entrada form").addEventListener("submit", async e => {
@@ -101,11 +103,30 @@
   setInterval(() => { if (!document.hidden && !$("#app").hidden) ler(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#app").hidden) { ler(); desenharAvisos(); } });
 
-  // ---------- instalar (Chrome do Android) ----------
+  // ---------- instalar: Android pelo botão do Chrome; iPhone pelo Safari (Compartilhar › Adicionar à Tela de Início) ----------
+  const UA = navigator.userAgent;
+  const IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // no iPhone só o Safari põe o aplicativo na tela (Chrome, Instagram e Facebook não)
+  const SAFARI_IOS = IOS && /Safari/i.test(UA) && !/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV|Line\//i.test(UA);
   const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInstalar = e; desenharInstalar(); });
   window.addEventListener("appinstalled", () => { promptInstalar = null; desenharInstalar(); toast("Aplicativo instalado. Abra pelo ícone Planet Vendas."); });
-  function desenharInstalar() { $("#instalar").hidden = !promptInstalar || instalado(); }
+  function desenharInstalar() {
+    const el = $("#instalar");
+    if (instalado()) { el.hidden = true; return; }
+    if (IOS) {
+      el.hidden = false; el.classList.add("ios");
+      el.innerHTML = SAFARI_IOS
+        ? `<div><b>Instale no iPhone</b><span>Toque em <b>Compartilhar</b> <svg class="v-ios-comp" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/></svg> aqui embaixo e depois em <b>Adicionar à Tela de Início</b>. Abra pelo ícone Planet Vendas.</span></div>`
+        : `<div><b>Abra no Safari para instalar</b><span>No iPhone, só o Safari põe o aplicativo na tela. Copie o endereço e abra no Safari.</span></div><button class="v-bt cara" type="button" data-copiar-end>Copiar</button>`;
+      return;
+    }
+    el.hidden = !promptInstalar;
+  }
+  document.addEventListener("click", async e => {
+    if (!e.target.closest("[data-copiar-end]")) return;
+    try { await navigator.clipboard.writeText(location.origin + "/painel-vendas"); toast("Endereço copiado. Cole no Safari."); } catch (x) { toast(location.origin + "/painel-vendas"); }
+  });
   document.addEventListener("click", async e => {
     if (!e.target.closest("[data-instalar]") || !promptInstalar) return;
     const p = promptInstalar; promptInstalar = null; p.prompt();
@@ -134,16 +155,24 @@
         if (h.platform) return h.platform;
       }
     } catch (e) {}
-    const m = navigator.userAgent.match(/Android[^;]*;\s*([^;)]+)/);
-    return m && m[1] !== "K" ? "Android · " + m[1].trim() : /Android/i.test(navigator.userAgent) ? "Celular Android" : "Computador";
+    if (IOS) return /iPad/i.test(UA) || !/iPhone|iPod/i.test(UA) ? "iPad" : "iPhone";
+    const m = UA.match(/Android[^;]*;\s*([^;)]+)/);
+    return m && m[1] !== "K" ? "Android · " + m[1].trim() : /Android/i.test(UA) ? "Celular Android" : "Computador";
   }
   async function desenharAvisos() {
     const st = $("#av-estado"), ac = $("#av-acoes"); if (!st) return;
     st.className = "v-avisos-st";
     if (B.modo !== "banco") { st.innerHTML = "O aviso no celular funciona com o banco de dados ligado."; ac.innerHTML = ""; return; }
-    if (!temPush()) { st.innerHTML = "Este navegador não recebe avisos. No celular Android, abra pelo <b>Chrome</b> e instale o aplicativo."; ac.innerHTML = ""; return; }
+    // iPhone: o aviso só existe no aplicativo instalado na tela (iOS 16.4 ou mais novo), aberto pelo ícone
+    if (IOS && !instalado()) { st.innerHTML = "No iPhone, o aviso só chega com o aplicativo <b>instalado</b>: no Safari, toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>, abra pelo ícone Planet Vendas e toque em “Ligar avisos”."; ac.innerHTML = ""; return; }
+    if (!temPush()) {
+      st.innerHTML = IOS ? "Este iPhone não recebe avisos de aplicativos: atualize para o <b>iOS 16.4</b> ou mais novo (Ajustes › Geral › Atualização de Software)."
+        : "Este navegador não recebe avisos. No celular Android, abra pelo <b>Chrome</b> e instale o aplicativo.";
+      ac.innerHTML = ""; return;
+    }
     if (Notification.permission === "denied") {
-      st.innerHTML = "<b>Avisos bloqueados neste celular.</b> Toque no cadeado ao lado do endereço (ou em Configurações › Apps › Planet Vendas › Notificações) e permita as notificações.";
+      st.innerHTML = IOS ? "<b>Avisos bloqueados neste iPhone.</b> Vá em Ajustes › Notificações › Planet Vendas e ligue “Permitir Notificações”."
+        : "<b>Avisos bloqueados neste celular.</b> Toque no cadeado ao lado do endereço (ou em Configurações › Apps › Planet Vendas › Notificações) e permita as notificações.";
       ac.innerHTML = ""; return;
     }
     const s = await inscricao().catch(() => null);

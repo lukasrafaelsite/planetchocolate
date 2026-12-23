@@ -195,9 +195,13 @@ MOTOBOY PELA CHARLUN (área "Motoboy" na página das operadoras e no painel; ban
    - Quem fala com a Charlun é o servidor do site (pasta api/, funções da Vercel). Ele prova quem é para o banco com o
      segredo PC_SERVIDOR (variável na Vercel); o banco guarda só o hash. O Client Secret nunca vai para o navegador.
 
-APLICATIVO DE VENDAS NO CELULAR DO DONO (Android; painel > "App celular"; banco/aplicativo-vendas.sql)
-   Endereço: planetchocolate.vercel.app/painel-vendas. Abre no Chrome do celular Android e toca em "Instalar":
-   fica o ícone "Planet Vendas" na tela do celular, abre em tela cheia como aplicativo. Entra com o e-mail e a senha
+APLICATIVO DE VENDAS NO CELULAR DO DONO (Android e iPhone; painel > "App celular"; banco/aplicativo-vendas.sql)
+   Endereço: planetchocolate.vercel.app/painel-vendas.
+   - Android: abre no Chrome e toca em "Instalar" (ou menu ⋮ > Instalar aplicativo).
+   - iPhone: abre no SAFARI (Chrome/Instagram/WhatsApp do iPhone não instalam), toca em Compartilhar (quadrado com a
+     seta) > Adicionar à Tela de Início. Entrar e ligar os avisos PELO ÍCONE (o aplicativo instalado no iPhone tem o
+     próprio login). Aviso no iPhone só com iOS 16.4 ou mais novo. O aplicativo mostra esse passo a passo sozinho no iPhone.
+   Fica o ícone "Planet Vendas" na tela do celular, abre em tela cheia como aplicativo. Entra com o e-mail e a senha
    do painel (só o dono; operadora não entra).
    - Mostra: vendido hoje (valor, pedidos e média), o que está a caminho, e por período (Hoje, 7 dias, Mês, Tudo):
      total vendido, quantidade de pedidos, média por pedido e itens mais saídos. Embaixo, os concluídos de hoje.

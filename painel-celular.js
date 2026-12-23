@@ -1,4 +1,4 @@
-/* Painel do administrador — área "App celular": instalar o aplicativo de vendas no Android
+/* Painel do administrador — área "App celular": instalar o aplicativo de vendas no Android e no iPhone
    (planetchocolate.vercel.app/painel-vendas) e ver os celulares que recebem o aviso de pedido concluído.
    O aplicativo em si: painel-vendas.html / painel-vendas.js. Banco: banco/aplicativo-vendas.sql */
 (function () {
@@ -8,7 +8,7 @@
   const B = U.B || window.BASE;
   const SITE = window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : location.origin);
   const LINK = SITE + "/painel-vendas";
-  const ANDROID = /Android/i.test(navigator.userAgent);
+  const CELULAR = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const ICO_CEL = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></svg>`;
   const ICO_COPIAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>`;
   const ICO_ZAP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9.5 9.5c.3 1.6 1.5 3.6 3.6 4.6l1.2-1.1 1.8.8c-.2 1.2-1.1 1.9-2.3 1.7-3-.5-5.4-3-5.9-5.9-.2-1.2.5-2.1 1.7-2.3l.8 1.8z"/></svg>`;
@@ -23,7 +23,7 @@
     rotulo: "App celular", icone: ICO_CEL,
     montar(el) {
       const dia = hojeConcluido();
-      el.innerHTML = cab({ olho: "Aplicativo de vendas · Android", titulo: "App no celular", texto: "Vendido hoje, total vendido, pedidos, média por pedido e itens mais saídos. E um aviso no celular quando o pedido chega e outro quando é concluído." })
+      el.innerHTML = cab({ olho: "Aplicativo de vendas · Android e iPhone", titulo: "App no celular", texto: "Vendido hoje, total vendido, pedidos, média por pedido e itens mais saídos. E um aviso no celular quando o pedido chega e outro quando é concluído." })
         + `<div class="miolo">${faixaDemo()}
         <div class="cel-grade">
           <section class="cel-vitrine" aria-hidden="true">
@@ -40,12 +40,13 @@
             <span class="olho">Como instalar</span>
             <h2 class="h2">Em 4 toques no celular</h2>
             <ol class="cel-lista-passos">
-              <li><b>Abra no Chrome do celular Android</b>
+              <li><b>Abra no celular: Android no Chrome, iPhone no Safari</b>
                 <div class="cel-link"><code>${esc(LINK.replace(/^https?:\/\//, ""))}</code><button type="button" class="bt linha mini" data-cel-copiar>${ICO_COPIAR}Copiar</button></div>
-                <div class="cel-botoes">${ANDROID ? `<a class="bt cara" href="${esc(LINK)}">Abrir o aplicativo</a>` : ""}<a class="bt zap mini" href="https://wa.me/?text=${encodeURIComponent("Aplicativo de vendas da Planet Chocolate: " + LINK)}" target="_blank" rel="noopener">${ICO_ZAP}Mandar o link pelo WhatsApp</a></div></li>
-              <li><b>Toque em “Instalar”</b><span>Aparece no alto do aplicativo. Se não aparecer: menu <b>⋮</b> do Chrome → <b>Instalar aplicativo</b>. O ícone <b>Planet Vendas</b> fica na tela do celular.</span></li>
-              <li><b>Entre com o mesmo e-mail e senha deste painel</b><span>Só o dono entra. As operadoras não veem os números.</span></li>
-              <li><b>Toque em “Ligar avisos neste celular”</b><span>Permita as notificações. Chega um aviso quando o pedido entra (produtos e valor) e outro quando é concluído (valor e total do dia), mesmo com o aplicativo fechado.</span></li>
+                <div class="cel-botoes">${CELULAR ? `<a class="bt cara" href="${esc(LINK)}">Abrir o aplicativo</a>` : ""}<a class="bt zap mini" href="https://wa.me/?text=${encodeURIComponent("Aplicativo de vendas da Planet Chocolate: " + LINK)}" target="_blank" rel="noopener">${ICO_ZAP}Mandar o link pelo WhatsApp</a></div>
+                <span>No iPhone, se o link abrir dentro do WhatsApp, toque no ícone de abrir no Safari.</span></li>
+              <li><b>Instale</b><span><b>Android:</b> toque em “Instalar”, no alto do aplicativo (ou menu <b>⋮</b> do Chrome → <b>Instalar aplicativo</b>).<br><b>iPhone:</b> toque em <b>Compartilhar</b> (o quadrado com a seta, embaixo) → <b>Adicionar à Tela de Início</b> → Adicionar.<br>O ícone <b>Planet Vendas</b> fica na tela do celular. Abra sempre por ele.</span></li>
+              <li><b>Entre com o mesmo e-mail e senha deste painel</b><span>Só o dono entra. As operadoras não veem os números. No iPhone, entre pelo ícone (o aplicativo instalado tem o próprio login).</span></li>
+              <li><b>Toque em “Ligar avisos neste celular”</b><span>Permita as notificações. Chega um aviso quando o pedido entra (produtos e valor) e outro quando é concluído (valor e total do dia), mesmo com o aplicativo fechado. No iPhone precisa do iOS 16.4 ou mais novo.</span></li>
             </ol>
           </section>
         </div>
