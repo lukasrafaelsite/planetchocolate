@@ -763,6 +763,12 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .cupom .c-comp{padding-left:4mm;font-size:9.2pt;line-height:1.25}
 .cupom .c-obs{margin-top:.6mm;padding-left:4mm}
 .cupom .c-total{margin-top:1mm;font-size:13.5pt}
+/* ainda não pago: "(COBRAR DO CLIENTE)" no meio, entre TOTAL e o valor (em papel estreito desce para a linha de baixo) */
+.cupom .c-total.cobra{align-items:center;gap:1mm}
+.cupom .c-total.cobra:not(.embaixo){font-size:12pt}
+.cupom .c-cobrar{flex:1 1 auto;min-width:0;text-align:center;font-size:7.4pt;font-weight:900;letter-spacing:0;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;white-space:nowrap}
+.cupom .c-total.embaixo{flex-wrap:wrap}
+.cupom .c-total.embaixo .c-cobrar{order:3;flex-basis:100%;margin-top:.3mm;font-size:8.5pt}
 .cupom .c-rot{font-size:8pt;letter-spacing:.14em;text-transform:uppercase}
 .cupom .c-pag,.cupom .c-end{margin-top:.6mm}
 .cupom .c-pe{margin-top:3mm;padding-top:2mm;border-top:.7mm solid #000;text-align:center;font-size:8pt;line-height:1.35}
@@ -832,6 +838,7 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .app-cupom .g{font-size:2em;line-height:1.12}
 .app-cupom .a{display:inline-block;margin:.3em 0;transform:scaleY(1.75);transform-origin:50% 60%}
 .app-cupom .i{color:#fffdf8;background:#1d1410}
+.app-cupom .u{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
 @media (max-width:980px){.app-grade{grid-template-areas:"programa" "estado" "lado"}}
 
 /* ---------- área Motoboy (Charlun): painel-entregas.js ---------- */

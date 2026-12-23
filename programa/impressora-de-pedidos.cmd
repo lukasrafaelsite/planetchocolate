@@ -219,10 +219,10 @@ function Cmd([string]$modo) {
   $E = [string][char]27; $G = [string][char]29
   if ($modo -eq 'bema') {
     return @{ ini = "$E@"; negrito = $E + 'E'; normal = $E + 'F'; grande = $E + 'W' + [char]1; pequeno = $E + 'W' + [char]0; alto = ''; baixo = ''
-      centro = $E + 'a' + [char]1; esquerda = $E + 'a' + [char]0; invertido = ''; desinvertido = ''; corte = ("`n" * 6) + $E + 'w' }
+      centro = $E + 'a' + [char]1; esquerda = $E + 'a' + [char]0; invertido = ''; desinvertido = ''; sub = $E + '-' + [char]1; fimSub = $E + '-' + [char]0; corte = ("`n" * 6) + $E + 'w' }
   }
   return @{ ini = "$E@"; negrito = $E + 'E' + [char]1; normal = $E + 'E' + [char]0; grande = $G + '!' + [char]0x11; pequeno = $G + '!' + [char]0; alto = $G + '!' + [char]0x01; baixo = $G + '!' + [char]0
-    centro = $E + 'a' + [char]1; esquerda = $E + 'a' + [char]0; invertido = $G + 'B' + [char]1; desinvertido = $G + 'B' + [char]0; corte = $E + 'd' + [char]4 + $G + 'V' + [char]66 + [char]0 }
+    centro = $E + 'a' + [char]1; esquerda = $E + 'a' + [char]0; invertido = $G + 'B' + [char]1; desinvertido = $G + 'B' + [char]0; sub = $E + '-' + [char]2; fimSub = $E + '-' + [char]0; corte = $E + 'd' + [char]4 + $G + 'V' + [char]66 + [char]0 }
 }
 function Faixa($sb, $c, [string]$t, [int]$n) {
   if ($c.invertido) {
@@ -273,7 +273,13 @@ function Cupom($p, [int]$via, [int]$vias, [bool]$teste) {
     $rot = 'Entrega'; $b = Limpo (V $end 'bairro'); if ($b) { $rot += ' (' + $b + ')' }
     foreach ($l in (Duas $rot $(if ($taxa -gt 0) { Brl $taxa } else { 'gratis' }) $n)) { Ln $sb $l }
   }
-  [void]$sb.Append($c.negrito + $c.alto); foreach ($l in (Duas 'TOTAL' (Brl $total) $n)) { Ln $sb $l }; [void]$sb.Append($c.baixo + $c.normal)
+  # ainda nao pago: "(COBRAR DO CLIENTE)" sublinhado no meio da linha do TOTAL (sem espaco, vai na linha de baixo, no centro)
+  $valT = Brl $total; $cob = '(COBRAR DO CLIENTE)'; $livre = $n - 5 - $cob.Length - $valT.Length
+  [void]$sb.Append($c.negrito + $c.alto)
+  if (V (V $p 'fin') 'recebido') { foreach ($l in (Duas 'TOTAL' $valT $n)) { Ln $sb $l } }
+  elseif ($livre -ge 2) { $a = [math]::Floor($livre / 2); [void]$sb.Append('TOTAL' + (' ' * $a) + $c.sub + $cob + $c.fimSub); Ln $sb ((' ' * ($livre - $a)) + $valT) }
+  else { foreach ($l in (Duas 'TOTAL' $valT $n)) { Ln $sb $l }; [void]$sb.Append($c.centro + $c.sub); Ln $sb $cob; [void]$sb.Append($c.fimSub + $c.esquerda) }
+  [void]$sb.Append($c.baixo + $c.normal)
   Ln $sb ('-' * $n)
   Ln $sb 'PAGAMENTO'
   $pag = Limpo (V $p 'pag'); $troco = Num (V $p 'troco')
@@ -493,7 +499,7 @@ $script:inicio = [DateTimeOffset]::UtcNow
 $script:desde = $null; $script:loja = $null; $script:pix = @{}; $script:falhas = @{}
 $script:ultimo = ''; $script:erro = ''; $script:sinal = [datetime]::MinValue; $script:pixVisto = [datetime]::MinValue; $script:avisouSinal = $false
 Write-Host ''
-Anota ('Impressora ligada em "' + $script:conf['impressora'] + '" - ' + $script:conf['colunas'] + ' letras por linha - ' + $script:conf['vias'] + ' via(s). Deixe esta janela aberta (pode minimizar).') 'Cyan'
+Anota ('Impressora ligada em "' + $script:conf['impressora'] + '" - ' + $script:conf['colunas'] + ' letras por linha - ' + $script:conf['vias'] + ' via(s). Deixe esta janela aberta (pode minimizar).') 'Cyan'
 Write-Host 'Nao precisa clicar aqui dentro: os pedidos saem sozinhos.' -ForegroundColor DarkGray
 
 function Imprime($p, [string]$porque) {

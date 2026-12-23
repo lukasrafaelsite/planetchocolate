@@ -224,6 +224,9 @@ IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da P
    - Papel 80 mm ou 58 mm, 1 ou 2 vias (por exemplo, uma para a cozinha e outra para o motoboy).
    - A área mostra o pedido em tamanho real (exemplo ou um dos 3 últimos) e o último pedido impresso.
    - Cada comanda da Produção tem o botão "Imprimir", para imprimir de novo quando precisar.
+   - Pedido ainda não pago sai com "(COBRAR DO CLIENTE)" em negrito e sublinhado no meio da linha do TOTAL.
+     Papel estreito (58 mm, ou 32 letras por linha) ou valor muito grande: a frase vai na linha de baixo, no centro.
+     Pedido já marcado como pago não tem a frase (sai a faixa "PAGO").
    Para sair sem a janela de imprimir (o passo a passo também aparece na área Impressora):
    1) Instale o programa da impressora e deixe ela como impressora padrão do Windows
       (Configurações > Impressoras e scanners: desligue "Permitir que o Windows gerencie a impressora padrão").

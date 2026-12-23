@@ -110,8 +110,10 @@
         ${linha(`<b>${esc(x.qtd)}x</b> ${esc(x.nome)}`, brl((x.unit || 0) * x.qtd))}
         ${(x.resumo || []).map(r => `<div class="c-comp">${esc(grupo(r.grupo))}: ${esc(r.itens.map(t => t.replace(/^1x /, "")).join(", "))}</div>`).join("")}
         ${x.obs ? `<div class="c-obs">OBS: ${esc(x.obs)}</div>` : ""}</div>`).join("");
-    const sub = p.subtotal ?? (p.itens || []).reduce((s, x) => s + (x.unit || 0) * x.qtd, 0);
-    return `<div class="cupom${cls ?? folhaDe(c).cls}">
+    const sub = p.subtotal ?? (p.itens || []).reduce((s, x) => s + (x.unit || 0) * x.qtd, 0), folha = cls ?? folhaDe(c).cls;
+    // "(COBRAR DO CLIENTE)" vai no meio da linha do TOTAL; papel estreito ou valor comprido: desce para a linha de baixo, no centro
+    const valorT = brl(p.total), embaixo = /l58|l48/.test(folha) || valorT.length > (/l72/.test(folha) ? 9 : 10);
+    return `<div class="cupom${folha}">
       <div class="c-loja">${esc(L.nome || "Pedido")}</div>
       ${teste ? `<div class="c-teste">TESTE DA IMPRESSORA</div>` : ""}
       <div class="c-num"><b>Nº ${esc(p.numero)}</b><span>${dm(p.quando)}<br>${hm(p.quando)}</span></div>
@@ -120,7 +122,7 @@
       <hr>${itens}<hr>
       ${linha("Subtotal", brl(sub))}
       ${p.tipo === "entrega" ? linha(`Entrega${e && e.bairro ? " (" + esc(e.bairro) + ")" : ""}`, p.taxa ? brl(p.taxa) : "grátis") : ""}
-      ${linha("TOTAL", brl(p.total), "c-total")}
+      ${pago ? linha("TOTAL", brl(p.total), "c-total") : `<div class="c-linha c-total cobra${embaixo ? " embaixo" : ""}"><span>TOTAL</span><span class="c-cobrar">(COBRAR DO CLIENTE)</span><span>${valorT}</span></div>`}
       <hr>
       <div class="c-rot">Pagamento</div>
       <div class="c-pag">${esc(p.pag || "")}${p.troco ? ` · troco para R$ ${esc(p.troco)}` : ""}</div>
@@ -240,9 +242,9 @@
   const ESC = "\x1b", GS = "\x1d";
   const CMD = {
     escpos: { ini: ESC + "@", negrito: ESC + "E\x01", normal: ESC + "E\x00", grande: GS + "!\x11", pequeno: GS + "!\x00", alto: GS + "!\x01", baixo: GS + "!\x00",
-      centro: ESC + "a\x01", esquerda: ESC + "a\x00", invertido: GS + "B\x01", desinvertido: GS + "B\x00", corte: ESC + "d\x04" + GS + "V\x42\x00" },
+      centro: ESC + "a\x01", esquerda: ESC + "a\x00", invertido: GS + "B\x01", desinvertido: GS + "B\x00", sub: ESC + "-\x02", fimSub: ESC + "-\x00", corte: ESC + "d\x04" + GS + "V\x42\x00" },
     bema: { ini: ESC + "@", negrito: ESC + "E", normal: ESC + "F", grande: ESC + "W\x01", pequeno: ESC + "W\x00", alto: "", baixo: "",
-      centro: ESC + "a\x01", esquerda: ESC + "a\x00", invertido: "", desinvertido: "", corte: "\n".repeat(6) + ESC + "w" },
+      centro: ESC + "a\x01", esquerda: ESC + "a\x00", invertido: "", desinvertido: "", sub: ESC + "-\x01", fimSub: ESC + "-\x00", corte: "\n".repeat(6) + ESC + "w" },
   };
   const TROCA = { "\u00ba": "o", "\u00aa": "a", "\u00b7": "-", "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u2022": "*", "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'" };
   const TROCA_RE = new RegExp("[" + Object.keys(TROCA).join("") + "]", "g");
@@ -298,13 +300,18 @@
     const total = +p.total || 0, taxa = +p.taxa || 0, end = p.endereco;
     duas("Subtotal", brlTxt(p.subtotal ?? soma), n).forEach(ln);
     if (p.tipo === "entrega") { const b = txt(end && end.bairro); duas("Entrega" + (b ? " (" + b + ")" : ""), taxa > 0 ? brlTxt(taxa) : "gratis", n).forEach(ln); }
-    s += k.negrito + k.alto; duas("TOTAL", brlTxt(total), n).forEach(ln); s += k.baixo + k.normal;
+    // ainda não pago: "(COBRAR DO CLIENTE)" sublinhado no meio da linha do TOTAL (sem espaço, vai na linha de baixo, no centro)
+    const fin = p.fin || {}, valorT = brlTxt(total), COBRAR = "(COBRAR DO CLIENTE)", livre = n - 5 - COBRAR.length - valorT.length;
+    s += k.negrito + k.alto;
+    if (fin.recebido) duas("TOTAL", valorT, n).forEach(ln);
+    else if (livre >= 2) { const a = Math.floor(livre / 2); s += "TOTAL" + " ".repeat(a) + k.sub + COBRAR + k.fimSub; ln(" ".repeat(livre - a) + valorT); }
+    else { duas("TOTAL", valorT, n).forEach(ln); s += k.centro + k.sub; ln(COBRAR); s += k.fimSub + k.esquerda; }
+    s += k.baixo + k.normal;
     ln("-".repeat(n));
     ln("PAGAMENTO");
     const troco = numTxt(p.troco); let pag = txt(p.pag); if (troco > 0) pag += " - troco para " + brlTxt(troco);
     quebra(pag, n).forEach(ln);
     if (troco > total) { s += k.negrito; ln("LEVAR TROCO: " + brlTxt(troco - total)); s += k.normal; }
-    const fin = p.fin || {};
     if (fin.recebido) faixa((fin.forma === "pix_site" ? "PAGO NO PIX - " : "PAGO - ") + brlTxt(fin.valor ?? total));
     if (p.descartaveis === true) { s += k.negrito; ln("Mandar descartaveis: SIM"); s += k.normal; } else if (p.descartaveis === false) ln("Sem descartaveis");
     if (end) {
@@ -326,11 +333,11 @@
     const k = CMD[c.modo === "bema" ? "bema" : "escpos"];
     const cmds = Object.entries(k).filter(([n, v]) => v && n !== "corte").sort((a, b) => b[1].length - a[1].length);
     const corte = s.lastIndexOf(k.corte); if (corte >= 0) s = s.slice(0, corte);
-    let st = { b: 0, g: 0, a: 0, c: 0, i: 0 }, partes = [], txtAqui = "";
+    let st = { b: 0, g: 0, a: 0, c: 0, i: 0, u: 0 }, partes = [], txtAqui = "";
     const linhas = [], fecha = () => { if (txtAqui) partes.push(Object.assign({ t: txtAqui }, st)); txtAqui = ""; };
-    const muda = { ini: () => { st = { b: 0, g: 0, a: 0, c: 0, i: 0 }; }, negrito: () => { st.b = 1; }, normal: () => { st.b = 0; }, grande: () => { st.g = 1; st.a = 0; },
+    const muda = { ini: () => { st = { b: 0, g: 0, a: 0, c: 0, i: 0, u: 0 }; }, negrito: () => { st.b = 1; }, normal: () => { st.b = 0; }, grande: () => { st.g = 1; st.a = 0; },
       pequeno: () => { st.g = 0; st.a = 0; }, baixo: () => { st.g = 0; st.a = 0; }, alto: () => { st.a = 1; }, centro: () => { st.c = 1; }, esquerda: () => { st.c = 0; },
-      invertido: () => { st.i = 1; }, desinvertido: () => { st.i = 0; } };
+      invertido: () => { st.i = 1; }, desinvertido: () => { st.i = 0; }, sub: () => { st.u = 1; }, fimSub: () => { st.u = 0; } };
     for (let i = 0; i < s.length;) {
       const cmd = cmds.find(([, v]) => s.startsWith(v, i));
       if (cmd) { fecha(); muda[cmd[0]](); i += cmd[1].length; continue; }
@@ -338,7 +345,7 @@
       if (ch === "\n") { fecha(); linhas.push({ c: st.c, partes }); partes = []; } else if (ch >= " ") txtAqui += ch;
     }
     fecha(); if (partes.length) linhas.push({ c: st.c, partes });
-    return `<div class="app-cupom" style="--col:${+c.colunas || 42}">${linhas.map(l => `<div class="ac-l${l.c ? " c" : ""}">${l.partes.map(x => `<span class="${[x.b && "b", x.g && "g", x.a && "a", x.i && "i"].filter(Boolean).join(" ")}">${esc(x.t)}</span>`).join("") || "&nbsp;"}</div>`).join("")}</div>`;
+    return `<div class="app-cupom" style="--col:${+c.colunas || 42}">${linhas.map(l => `<div class="ac-l${l.c ? " c" : ""}">${l.partes.map(x => `<span class="${[x.b && "b", x.g && "g", x.a && "a", x.i && "i", x.u && "u"].filter(Boolean).join(" ")}">${esc(x.t)}</span>`).join("") || "&nbsp;"}</div>`).join("")}</div>`;
   }
 
   // ---------- impressão pelo aplicativo (uma de cada vez, na ordem em que chegaram) ----------
