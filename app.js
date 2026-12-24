@@ -64,14 +64,18 @@
     if (hoje) for (const [a, b] of hoje.faixas) {
       const fim = min(b) <= min(a) ? min(b) + 1440 : min(b);
       if (m >= min(a) && m < fim) return { aberto: true, txt: "Aberto até " + hora(b) };
-      if (m < min(a)) return { aberto: false, txt: "Fechado • abre às " + hora(a) };
+      if (m < min(a)) return { aberto: false, txt: "Fechado • abre às " + hora(a), abre: "hoje às " + hora(a) };
     }
     for (let i = 1; i <= 7; i++) {
       const dd = DIAS[(agora.getUTCDay() + i) % 7], h = (L.horarios || []).find(x => x.dia === dd);
-      if (h && h.faixas.length) return { aberto: false, txt: `Fechado • abre ${i === 1 ? "amanhã" : dd.toLowerCase()} às ${hora(h.faixas[0][0])}` };
+      if (h && h.faixas.length) { const q = `${i === 1 ? "amanhã" : dd.toLowerCase()} às ${hora(h.faixas[0][0])}`; return { aberto: false, txt: "Fechado • abre " + q, abre: q }; }
     }
-    return { aberto: false, txt: "Fechado" };
+    return { aberto: false, txt: "Fechado", abre: "" };
   }
+  // loja fechada: nada entra no carrinho; o botão e o aviso dizem quando ela abre
+  const lojaFechada = () => !statusLoja().aberto;
+  const botaoFechada = () => { const s = statusLoja(); return s.abre ? "Fechado · abre " + s.abre : "Loja fechada agora"; };
+  const avisoFechada = () => { const s = statusLoja(); return "A loja está fechada agora." + (s.abre ? " Abre " + s.abre + "." : ""); };
 
   // ---------- preços ----------
   // grupo com "grátis": quantas escolhas saem de graça antes de começar a cobrar (só quando o grupo soma os preços)
@@ -390,9 +394,9 @@
     if (L.logo_topo) { h1.innerHTML = `<img src="${esc(L.logo_topo)}" alt="${esc(L.nome)}" class="logo-nome">`; logo.hidden = true; }
     else { h1.textContent = L.nome; if (L.logo) logo.style.backgroundImage = `url('${L.logo}')`; else logo.textContent = (L.nome || "?").trim()[0]; }
     if (L.logo) { const f = document.createElement("link"); f.rel = "icon"; f.href = L.logo; document.head.appendChild(f); }
-    const st = statusLoja(), sEl = $("#status-aberto");
-    sEl.textContent = st.txt; sEl.className = st.aberto ? "aberto" : "fechado";
+    const st = statusLoja();
     montarPc(st);
+    aplicarHorario();
     montarPromo();
 
     // abas
@@ -429,11 +433,33 @@
     $("#rodape").textContent = L.descricao || "";
     espiarRolagem();
   }
+  // ---------- loja aberta ou fechada ----------
+  // Fechada: o site fica em preto e branco e mais escuro (html.loja-fechada, estilo.css); só o aviso de quando abre
+  // fica colorido. Confere de novo a cada 30 s e ao voltar para a aba: abriu ou fechou, tudo muda sozinho.
+  let fechadaAntes = null;
+  function aplicarHorario() {
+    const st = statusLoja(), fechada = !st.aberto;
+    document.documentElement.classList.toggle("loja-fechada", fechada);
+    const sEl = $("#status-aberto"); if (sEl) { sEl.textContent = st.txt; sEl.className = st.aberto ? "aberto" : "fechado"; }
+    const ps = $("#pc-status"); if (ps) { ps.textContent = st.txt; ps.className = "pc-status " + (st.aberto ? "aberto" : "fechado"); }
+    const av = $("#fechado-aviso");
+    if (av) {
+      av.hidden = !fechada;
+      av.innerHTML = fechada ? `<span class="fa-lua" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>
+        <div class="fa-txt"><span class="fa-olho">Loja fechada</span><b>${st.abre ? "Abre " + esc(st.abre) : "Fechada agora"}</b>
+        <small>Dá para olhar o cardápio. Os pedidos voltam quando a loja abrir.</small></div>` : "";
+    }
+    if (fechadaAntes !== null && fechadaAntes !== fechada) pilha.forEach(x => { if (x._horario) x._horario(); });
+    fechadaAntes = fechada;
+  }
+  setInterval(aplicarHorario, 30000);
+  setTimeout(() => document.documentElement.classList.add("horario-vivo"), 1500);   // abre já do jeito certo; só a troca com a página aberta é suave
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) aplicarHorario(); });
+
   // ---------- computador: barra de cima e vitrine ao lado da promoção ----------
   function montarPc(st) {
     const marca = $("#pc-marca"), status = $("#pc-status"), vit = $("#pc-vitrine");
     if (marca) marca.innerHTML = L.logo_topo ? `<img src="${esc(L.logo_topo)}" alt="${esc(L.nome)}">` : `<b>${esc(L.nome)}</b>`;
-    if (status) { status.textContent = st.txt; status.className = "pc-status " + (st.aberto ? "aberto" : "fechado"); }
     if (!vit) return;
     const ic = {
       moto: `<svg viewBox="0 0 24 24"><circle cx="6" cy="16.5" r="3"/><circle cx="18" cy="16.5" r="3"/><path d="M9 16.5h5l2-6h-4M13 6.5h3l2 4"/></svg>`,
@@ -692,12 +718,15 @@
       }).join("");
     }
     function atualizar() {
-      const u = unitario(), btn = $(".btn-principal", el), f = faltando();
+      const u = unitario(), btn = $(".btn-principal", el), f = faltando(), fechada = editarIdx === null && lojaFechada();
       $(".tot", el).textContent = u > 0 ? brl(u) : "";
-      btn.classList.toggle("falta", f.length > 0);
+      btn.classList.toggle("falta", f.length > 0 && !fechada);
+      // loja fechada: o botão diz quando ela abre (e não põe no carrinho)
+      btn.classList.toggle("fechado", fechada);
+      $("span", btn).textContent = fechada ? botaoFechada() : editarIdx !== null ? "Salvar alterações" : "Adicionar ao carrinho";
       // o botão sempre diz "Adicionar ao carrinho"; se falta escolha obrigatória, avisa logo acima dele
       const av = $(".falta-aviso", el);
-      av.hidden = !f.length;
+      av.hidden = fechada || !f.length;
       if (f.length) {
         const nome = f[0].g.titulo.replace(/[:\s]+$/, ""), q = qtdGrupo(f[0].path);
         av.innerHTML = `Falta: <b>${esc(/^(escolh|selecion|monte|adicione)/i.test(nome) ? nome : "Escolha " + nome.toLowerCase())}</b>${q ? ` <small>(${q} de no mínimo ${f[0].g.min})</small>` : ""}`;
@@ -740,6 +769,7 @@
       else if (t.dataset.menos !== undefined) mexer(gEl, +t.dataset.menos, -1);
       else if (t.dataset.x === "partilhar") compartilhar(p.nome);
       else if (t.dataset.x === "avancar") {
+        if (editarIdx === null && lojaFechada()) { atualizar(); return toast(avisoFechada()); }
         const f = faltando();
         if (f.length) {
           const gf = $(`[data-g="${f[0].path}"]`, el);
@@ -766,6 +796,7 @@
         itens: Object.entries(sel[t.path]).filter(([, q]) => q > 0).map(([oi, q]) => `${q}x ${t.g.opcoes[oi].nome}`)
       }));
     }
+    el._horario = atualizar;   // a loja abriu ou fechou com a tela aberta
     render();
   }
   const contaOpcoes = p => (p.adicionais || []).reduce((s, g) => s + g.opcoes.length, 0);
@@ -781,6 +812,7 @@
       <button class="btn-texto" data-x="continuar">Continuar comprando</button></div>`, "modal");
     m.addEventListener("click", e => {
       const t = e.target.closest("[data-q],[data-x]"); if (!t) return;
+      if (+t.dataset.q > 0 && lojaFechada()) return toast(avisoFechada());
       if (t.dataset.q) { const antes = l.qtd; l.qtd = Math.max(1, l.qtd + +t.dataset.q); if (l.qtd > antes) pxAdicionou(l, l.qtd - antes); $(".q", m).textContent = l.qtd; salvar(); }
       else if (t.dataset.x === "continuar") fecharTudo();
       else if (t.dataset.x === "carrinho") fecharTudo(abrirCarrinho);
@@ -851,20 +883,25 @@
             </button>`).join("")}</div>
         </section>` : ""}`;
       $(".tot", el).textContent = brl(sub);
+      const bt = $("[data-x=avancar]", el), fechada = lojaFechada();
+      bt.classList.toggle("fechado", fechada); bt.classList.toggle("btn-avancar", !fechada);
+      $("span", bt).textContent = fechada ? botaoFechada() : "Confirmar pedido";
       primeira = false;
     }
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit]"); if (!t) return;
+      if ((t.dataset.rapido || +t.dataset.d > 0) && lojaFechada()) { render(); return toast(avisoFechada()); }
       if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (+t.dataset.d > 0) pxAdicionou(l, +t.dataset.d); if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
       else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (travado(p)) { render(); return toast(p.nome.trim() + " acabou agora."); } if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
       else if (t.dataset.edit) abrirProduto(porId(carrinho[+t.dataset.edit].id), +t.dataset.edit);
       else if (t.dataset.x === "mais") fecharTudo();
       else if (t.dataset.x === "avancar") {
+        if (lojaFechada()) { render(); return toast(avisoFechada()); }
         if (L.pedido_minimo && subtotal() < L.pedido_minimo) return toast("Pedido mínimo de " + brl(L.pedido_minimo));
         if (L.pergunta_descartaveis) perguntarDescartaveis(); else abrirCheckout(false);
       }
     });
-    el._render = render;
+    el._render = render; el._horario = render;
     render();
     conferirTravados(f => { render(); if (f.length) toast(acabou(f)); });
   }
@@ -949,7 +986,7 @@
       if (!st.pag) falta.push("forma de pagamento");
       if (falta.length) { erro.textContent = "Preencha: " + falta.join(", ") + "."; erro.scrollIntoView({ behavior: "smooth" }); return; }
       const fora = tirarTravados(); if (fora.length) return tirouTravados(fora);
-      if (!statusLoja().aberto) { erro.textContent = "A loja está fechada agora. " + statusLoja().txt + "."; return; }
+      if (lojaFechada()) { erro.textContent = avisoFechada(); return; }
       // dois toques seguidos no botão não viram dois pedidos (nem duas compras na Meta)
       if (Date.now() - enviadoEm < 4000) return;
       enviadoEm = Date.now();
@@ -1326,6 +1363,7 @@
     if (t.dataset.aba) { if (t.closest(".nav-baixo")) pingoMenu(t, true); return trocarAba(t.dataset.aba); }
     if (t.dataset.cat !== undefined) return irCategoria(t.dataset.cat);
     if (t.dataset.repetir !== undefined) {
+      if (lojaFechada()) return toast(avisoFechada());
       const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.repetir];
       p.itens.forEach(l => { const nl = JSON.parse(JSON.stringify(l)); carrinho.push(nl); pxAdicionou(nl); }); salvar(); return abrirCarrinho();
     }
@@ -1380,7 +1418,7 @@
   }
   (function chuvaDeChocolate() {
     setTimeout(() => {
-      if (!document.hidden) pingoMenu(botoesNav[Math.floor(Math.random() * botoesNav.length)]);
+      if (!document.hidden && !lojaFechada()) pingoMenu(botoesNav[Math.floor(Math.random() * botoesNav.length)]);   // loja fechada: sem gotas
       chuvaDeChocolate();
     }, 4000 + Math.random() * 4000);
   })();

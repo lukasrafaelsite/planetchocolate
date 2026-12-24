@@ -17,6 +17,11 @@ TUDO que muda fica no arquivo dados.js (abra com o Bloco de Notas ou VS Code):
    cashback_percentual . 0 = sem cashback (está desligado; coloque 12 para voltar)
    endereco ............ endereço da loja (aparece em "Retirar" e no perfil)
    horarios ............ dias e faixas, ex.: ["10:00","22:00"]. Pode ter 2 faixas no dia.
+                         Loja fechada (horário de Rondônia): o site fica em preto e branco e mais escuro, com a
+                         placa "Loja fechada / Abre hoje às 10h" (ou amanhã, ou o dia da semana). Dá para olhar o
+                         cardápio, mas nada entra no carrinho: o botão diz "Fechado · abre ... às ..." e o carrinho
+                         não segue para a finalização. Abriu ou fechou com o site aberto: muda sozinho (confere a cada 30 s).
+                         Cores e placa em estilo.css (html.loja-fechada, .fechado-aviso); regra em app.js (aplicarHorario).
    bairros ............. nome e taxa de entrega de cada bairro (taxa 0 = grátis)
    pagamentos_na_entrega lista das formas de pagamento
    pergunta_descartaveis true = pergunta se quer talheres/canudos

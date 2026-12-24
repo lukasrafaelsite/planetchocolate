@@ -1085,5 +1085,32 @@ html.escuro .pag-op.agora.marcado{box-shadow:inset 0 0 0 2px var(--caramelo)}
 .btn-avancar:active{filter:brightness(.94)}
 .btn-principal.btn-avancar:disabled{color:#6b6264;text-shadow:none;background:#CFC8C8;box-shadow:none}
 
+/* loja fechada (app.js > aplicarHorario): o site apaga as luzes, fica em preto e branco e mais escuro;
+   só a placa de quando abre continua acesa, em chocolate e caramelo */
+html.loja-fechada{--fundo:#DEDBD8}
+html.escuro.loja-fechada{--fundo:#121010}
+.loja-fechada :is(.topo-choc,.abas,#bloco-destaques,#categorias,#rodape,.pc-barra,.pc-cesta),
+.loja-fechada .folha.prod .corpo,.loja-fechada .folha.car:not(.aco,.pix,.obg) .corpo{filter:grayscale(1) brightness(.86) contrast(.96)}
+html.horario-vivo :is(.topo-choc,.abas,#bloco-destaques,#categorias,#rodape,.pc-barra,.pc-cesta){transition:filter .5s ease-out}
+.fechado-aviso{position:relative;display:flex;align-items:center;gap:16px;margin:16px 14px 6px;padding:18px 20px 18px 18px;border-radius:22px;overflow:hidden;
+  color:#FFF4E6;font-weight:500;background:radial-gradient(130% 160% at 100% 0%,rgba(227,167,90,.42),transparent 58%),linear-gradient(160deg,#4B2414,#2A130A);
+  box-shadow:0 22px 40px -22px rgba(42,19,10,.95),inset 0 0 0 1px rgba(246,206,142,.16);animation:fa-acende .6s ease-out both}
+.fechado-aviso[hidden]{display:none}
+.fechado-aviso::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background:radial-gradient(rgba(255,240,220,.07) 1px,transparent 1.2px) 0 0/14px 14px}
+.fa-lua{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;color:#2A130A;
+  background:radial-gradient(circle at 35% 30%,#FFE7BC,#E3A75A 70%);box-shadow:0 0 0 6px rgba(227,167,90,.16),0 0 28px 4px rgba(227,167,90,.45)}
+.fa-lua svg{width:26px;height:26px;fill:currentColor;stroke:none}
+.fa-txt{position:relative;z-index:1;min-width:0}
+.fa-olho{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--caramelo2)}
+.fa-txt b{display:block;margin:2px 0 4px;font-family:"Fraunces",Georgia,serif;font-size:25px;font-weight:700;line-height:1.08;letter-spacing:-.015em;color:#FFF4E6}
+.fa-txt small{display:block;font-size:13.5px;line-height:1.35;color:rgba(255,236,214,.72)}
+@keyframes fa-acende{from{opacity:0;transform:translateY(8px)}}
+/* botão com a loja fechada: escuro, diz quando abre e não deixa seguir */
+.btn-principal.fechado,.folha.prod .btn-principal.fechado,.folha.car .btn-principal.fechado{justify-content:center;cursor:not-allowed;color:#EDE6E0;text-shadow:none;filter:none;
+  background:linear-gradient(180deg,#5B4D46,#3B2F29);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,240,220,.1)}
+.btn-principal.fechado .tot{display:none}
+@media (prefers-reduced-motion:reduce){.fechado-aviso{animation:none}html.horario-vivo :is(.topo-choc,.abas,#bloco-destaques,#categorias,#rodape,.pc-barra,.pc-cesta){transition:none}}
+
 /* partes que só aparecem no computador (pc.css) */
 .pc-so{display:none}
