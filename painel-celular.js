@@ -61,7 +61,7 @@
         const teste = t.closest("[data-cel-teste]");
         if (teste) {
           teste.disabled = true;
-          try { const r = await B.avisoTeste(); aviso(r.enviados ? `Aviso de teste enviado para ${r.enviados} ${r.enviados === 1 ? "celular" : "celulares"}` : "Nenhum celular com aviso ligado ainda"); this.aparelhos(el); }
+          try { const r = await B.avisoTeste(); aviso(r.enviados ? `${r.avisos > 1 ? "Avisos de teste (pedido novo e concluído) enviados" : "Aviso de teste enviado"} para ${r.enviados} ${r.enviados === 1 ? "celular" : "celulares"}` : "Nenhum celular com aviso ligado ainda"); this.aparelhos(el); }
           catch (x) { aviso(x.message); }
           finally { teste.disabled = false; }
           return;
@@ -85,7 +85,7 @@
       if (!$("#cel-aparelhos", el)) return;
       alvo.innerHTML = topo(l.length) + (l.length
         ? `<ul class="cel-ap-lista">${l.map(a => `<li><span class="cel-ap-ico">${ICO_CEL}</span><div><b>${esc(a.aparelho || "Celular")}</b><small>Ligado em ${esc(dm(a.criado))}${a.usado ? ` · último aviso ${esc(dm(a.usado))} às ${esc(hm(a.usado))}` : ""}</small></div><button type="button" class="bt perigo mini" data-cel-tirar="${esc(a.endpoint)}" data-nome="${esc(a.aparelho || "")}">Parar</button></li>`).join("")}</ul>
-           <button type="button" class="bt cara" data-cel-teste>Mandar um aviso de teste</button>`
+           <button type="button" class="bt cara" data-cel-teste>Testar os avisos</button>`
         : `<p class="nota">Nenhum celular ainda. Depois de instalar, toque em “Ligar avisos neste celular” no aplicativo.</p>`);
     },
   };

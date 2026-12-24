@@ -98,11 +98,32 @@ async function novo(pedido) {
   return espalhar(d.subs, { titulo: `Novo Pedido! #${d.numero}`, corpo: (linha ? linha + "\n" : "") + `Valor ${brl(d.valor)}`, tag: "novo-" + pedido, url: "/painel-vendas" });
 }
 
-// aviso de teste (botão do aplicativo / do painel): igual ao de verdade, com o total do dia de agora
-async function teste() {
+// aviso de teste (botão do aplicativo / do painel): manda os dois avisos, com pedidos de verdade dos últimos dias.
+//   "Novo Pedido! #nº (teste)": o pedido que está em andamento (em análise, produção ou na rua); sem nenhum, o último que chegou.
+//   "Novo Pedido Concluído (teste)": o último entregue, com o total do dia de agora.
+// Os pedidos vêm com o login do dono (pc_movimento); venda de balcão e cancelado ficam de fora.
+async function teste(token) {
   const d = await rpc("pc_aviso_dados", { segredo: segredo(), dia: null });
   if (!(d.subs || []).length) return { celulares: 0, enviados: 0 };
-  return espalhar(d.subs, { titulo: "Novo Pedido Concluído (teste)", corpo: texto(0, d.dia_total), tag: "teste", url: "/painel-vendas", dia: +d.dia_total || 0 });
+  let peds = [];
+  if (token) {
+    try {
+      const m = await rpc("pc_movimento", { a_partir: new Date(Date.now() - 3 * 864e5).toISOString() }, token);
+      peds = ((m && m.pedidos) || []).filter(p => p && p.status !== "cancelado" && String(p.manual) !== "true");
+    } catch (e) {}
+  }
+  const chegada = p => Date.parse(p.quando) || 0, fim = p => Date.parse((p.horas && p.horas.entregue) || p.quando) || 0;
+  const porChegada = peds.slice().sort((a, b) => chegada(b) - chegada(a));
+  const doNovo = porChegada.find(p => ["recebido", "producao", "motoboy"].includes(p.status)) || porChegada[0];
+  const doFim = peds.filter(p => p.status === "entregue").sort((a, b) => fim(b) - fim(a))[0];
+  let avisos = 1;
+  if (doNovo) {
+    const linha = produtos(doNovo.itens);
+    await espalhar(d.subs, { titulo: `Novo Pedido! #${doNovo.numero} (teste)`, corpo: (linha ? linha + "\n" : "") + `Valor ${brl(doNovo.total)}`, tag: "teste-novo", url: "/painel-vendas" });
+    avisos = 2;
+  }
+  const r = await espalhar(d.subs, { titulo: "Novo Pedido Concluído (teste)", corpo: texto(doFim ? doFim.total : 0, d.dia_total), tag: "teste", url: "/painel-vendas", dia: +d.dia_total || 0 });
+  return Object.assign(r, { avisos, pedido_novo: doNovo ? String(doNovo.numero) : null, pedido_concluido: doFim ? String(doFim.numero) : null });
 }
 
 module.exports = { novo, concluido, teste, produtos, cifrar, vapid, brl, VAPID_PUB };

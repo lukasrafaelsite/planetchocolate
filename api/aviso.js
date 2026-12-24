@@ -5,7 +5,8 @@
 //                                   da loja e o aviso da Charlun.
 //                                   Os dois não precisam de login: o banco confere o pedido e se o aviso ainda não
 //                                   saiu (cada aviso sai uma vez só).
-//   { acao: "teste" }               com o login do dono (Authorization: Bearer): manda um aviso de teste.
+//   { acao: "teste" }               com o login do dono (Authorization: Bearer): manda os dois avisos de teste
+//                                   ("Novo Pedido!" e "Concluído") com os últimos pedidos de verdade.
 const { enviar, lerJson, rpc } = require("./_charlun");
 const { novo, concluido, teste } = require("./_aviso");
 
@@ -20,7 +21,7 @@ module.exports = async (req, res) => {
       try { dono = (await rpc("pc_eh_equipe", {}, tk)) === true; }
       catch (e) { if (e.status === 401) return enviar(res, 401, { erro: "Entre de novo no aplicativo." }); throw e; }
       if (!dono) return enviar(res, 403, { erro: "Só o dono da loja pode mandar o aviso de teste." });
-      return enviar(res, 200, await teste());
+      return enviar(res, 200, await teste(tk));
     }
     const pedido = parseInt(b.pedido, 10);
     if (!(pedido > 0)) return enviar(res, 400, { erro: "Falta o pedido." });

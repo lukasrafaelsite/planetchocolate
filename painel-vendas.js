@@ -178,7 +178,7 @@
     const s = await inscricao().catch(() => null);
     if (s && Notification.permission === "granted") {
       st.classList.add("ok"); st.innerHTML = "<b>Avisos ligados neste celular.</b> Chega um aviso quando o pedido entra (produtos e valor) e outro quando é concluído (valor e total do dia).";
-      ac.innerHTML = `<button class="v-bt cara" type="button" data-teste>Mandar um aviso de teste</button><button class="v-bt fantasma" type="button" data-desligar>Desligar</button>`;
+      ac.innerHTML = `<button class="v-bt cara" type="button" data-teste>Testar os avisos</button><button class="v-bt fantasma" type="button" data-desligar>Desligar</button>`;
       if (!desenharAvisos.salvo) { desenharAvisos.salvo = true; B.pushSalvar(s.toJSON(), await aparelho()).catch(() => {}); }   // mantém o banco em dia com este celular
     } else {
       st.innerHTML = "Toque no botão e permita as notificações. O aviso chega mesmo com o aplicativo fechado.";
@@ -211,7 +211,8 @@
       else if (b.hasAttribute("data-desligar")) await desligarAvisos();
       else if (b.hasAttribute("data-teste")) {
         const r = await B.avisoTeste();
-        toast(r.enviados ? (r.enviados === 1 ? "Aviso de teste enviado. Deve chegar em segundos." : `Aviso de teste enviado para ${r.enviados} celulares.`) : "Nenhum celular com aviso ligado.");
+        const o_que = r.avisos > 1 ? "Avisos de teste enviados (pedido novo e concluído)" : "Aviso de teste enviado";
+        toast(r.enviados ? (r.enviados === 1 ? `${o_que}. Devem chegar em segundos.` : `${o_que} para ${r.enviados} celulares.`) : "Nenhum celular com aviso ligado.");
       }
     } catch (x) { toast(x.message || "Não deu certo. Tente de novo."); }
     finally { b.disabled = false; desenharAvisos(); }
