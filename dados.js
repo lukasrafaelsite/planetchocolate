@@ -1085,49 +1085,49 @@ window.CARDAPIO = [
               {
                 "nome": "Cereja Artificial",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/0a751acfc0.jpg"
               },
               {
                 "nome": "Kiwi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/e87b46fddc.jpg"
               },
               {
                 "nome": "Banana",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/fed930dc68.jpg"
               },
               {
                 "nome": "Uva Roxa",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/69c0124e54.jpg"
               },
               {
                 "nome": "Uva verde (Sem Semente)",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/2c4dcd3204.jpg"
               },
               {
                 "nome": "Morango",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/d7289edb69.jpg"
               },
               {
                 "nome": "Abacaxi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/f68078ad11.jpg"
               },
               {
                 "nome": "Manga",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/04a985e42a.jpg"
               }
             ]
@@ -2002,49 +2002,49 @@ window.CARDAPIO = [
               {
                 "nome": "Cereja Artificial",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/0a751acfc0.jpg"
               },
               {
                 "nome": "Kiwi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/e87b46fddc.jpg"
               },
               {
                 "nome": "Banana",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/fed930dc68.jpg"
               },
               {
                 "nome": "Uva Roxa",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/69c0124e54.jpg"
               },
               {
                 "nome": "Uva verde (Sem Semente)",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/2c4dcd3204.jpg"
               },
               {
                 "nome": "Morango",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/d7289edb69.jpg"
               },
               {
                 "nome": "Abacaxi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/f68078ad11.jpg"
               },
               {
                 "nome": "Manga",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/04a985e42a.jpg"
               }
             ]
@@ -2303,49 +2303,49 @@ window.CARDAPIO = [
               {
                 "nome": "Cereja Artificial",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/0a751acfc0.jpg"
               },
               {
                 "nome": "Kiwi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/e87b46fddc.jpg"
               },
               {
                 "nome": "Banana",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/fed930dc68.jpg"
               },
               {
                 "nome": "Uva Roxa",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/69c0124e54.jpg"
               },
               {
                 "nome": "Uva verde (Sem Semente)",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/2c4dcd3204.jpg"
               },
               {
                 "nome": "Morango",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/d7289edb69.jpg"
               },
               {
                 "nome": "Abacaxi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/f68078ad11.jpg"
               },
               {
                 "nome": "Manga",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/04a985e42a.jpg"
               }
             ]
@@ -2604,49 +2604,49 @@ window.CARDAPIO = [
               {
                 "nome": "Cereja Artificial",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/0a751acfc0.jpg"
               },
               {
                 "nome": "Kiwi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/e87b46fddc.jpg"
               },
               {
                 "nome": "Banana",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/fed930dc68.jpg"
               },
               {
                 "nome": "Uva Roxa",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/69c0124e54.jpg"
               },
               {
                 "nome": "Uva verde (Sem Semente)",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/2c4dcd3204.jpg"
               },
               {
                 "nome": "Morango",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/d7289edb69.jpg"
               },
               {
                 "nome": "Abacaxi",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/f68078ad11.jpg"
               },
               {
                 "nome": "Manga",
                 "preco": 0,
-                "max": 4,
+                "max": 1,
                 "foto": "img/04a985e42a.jpg"
               }
             ]
@@ -2850,49 +2850,49 @@ window.CARDAPIO = [
               {
                 "nome": "Morango",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/d7289edb69.jpg"
               },
               {
                 "nome": "Kiwi",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/e87b46fddc.jpg"
               },
               {
                 "nome": "Banana",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/fed930dc68.jpg"
               },
               {
                 "nome": "Uva Roxa",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/69c0124e54.jpg"
               },
               {
                 "nome": "Uva verde (Sem Semente)",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/2c4dcd3204.jpg"
               },
               {
                 "nome": "Cereja Artificial",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/0a751acfc0.jpg"
               },
               {
                 "nome": "Manga",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/04a985e42a.jpg"
               },
               {
                 "nome": "Abacaxi",
                 "preco": 0,
-                "max": 5,
+                "max": 1,
                 "foto": "img/f68078ad11.jpg"
               }
             ]
