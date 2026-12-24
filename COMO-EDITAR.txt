@@ -74,8 +74,9 @@ PAINEL DA LOJA (arquivo painel.html)
    - Meta ....... número do pixel, conferência dos eventos e link de cada anúncio com o que ele trouxe.
    - Loja ....... nome, WhatsApp dos pedidos, logo, horários, formas de pagamento, bairros e taxas.
    Depois de usar o painel, o que vale é o que está salvo nele; dados.js vira só o ponto de partida.
-   Frutas dos fondues: nas frutas que já vêm no preço (Clássico, Dobro, Ice Açaí, Ice Sorvete, Brownie,
-   Brigadeiro e Roleta) cada fruta só pode ser escolhida uma vez: "2 a 4" quer dizer 2 a 4 frutas DIFERENTES.
+   Frutas dos fondues e da salada: nas frutas que já vêm no preço (Clássico, Dobro, Ice Açaí, Ice Sorvete,
+   Brownie, Brigadeiro, Roleta e Salada de Frutas 300ml/500ml) cada fruta só pode ser escolhida uma vez:
+   "2 a 4" quer dizer 2 a 4 frutas DIFERENTES.
    Em dados.js isso é o "max": 1 de cada fruta. No Monte o Seu as frutas são pagas e podem repetir (max 10).
 
 BANCO DE DADOS (arquivo banco.js)
