@@ -74,6 +74,9 @@ PAINEL DA LOJA (arquivo painel.html)
    - Meta ....... número do pixel, conferência dos eventos e link de cada anúncio com o que ele trouxe.
    - Loja ....... nome, WhatsApp dos pedidos, logo, horários, formas de pagamento, bairros e taxas.
    Depois de usar o painel, o que vale é o que está salvo nele; dados.js vira só o ponto de partida.
+   Botões de seguir: do carrinho até enviar o pedido são VERDES (Avançar para o carrinho, Confirmar pedido,
+   Enviar pedido e, no computador, Finalizar pedido): classe btn-avancar em app.js, cor em estilo.css (--avanca).
+   Antes do carrinho (Adicionar ao carrinho, Pedir agora) fica o caramelo do chocolate.
    Frutas dos fondues e da salada: nas frutas que já vêm no preço (Clássico, Dobro, Ice Açaí, Ice Sorvete,
    Brownie, Brigadeiro, Roleta e Salada de Frutas 300ml/500ml) cada fruta só pode ser escolhida uma vez:
    "2 a 4" quer dizer 2 a 4 frutas DIFERENTES.
@@ -216,6 +219,8 @@ APLICATIVO DE VENDAS NO CELULAR DO DONO (Android e iPhone; painel > "App celular
         quando o pedido chega:   Novo Pedido! #48211 / 2x Espeto de Morango, 1x Fondue Tradicional / Valor R$ 57,70
                                  (mais de 2 produtos: os 2 primeiros "e mais N itens")
         quando é concluído:      Novo Pedido Concluído / Valor R$ ... / Total do dia R$ ...  (o total vai somando)
+        quando a operadora trava um produto (página das operadoras > Produtos):
+                                 Produto travado / Fondue Clássico foi travado por Ana. / Saiu do cardápio do site até destravar.
      Cada aviso sai uma vez só por pedido; o de pedido novo só nos primeiros 30 min. Venda de balcão não avisa (mas
      entra no total). Pedido cancelado não tem aviso de cancelamento.
      Quem conclui pode ser a operadora (arrastar para Concluídos / "Entregue" / "Cliente retirou"), o painel, ou o
@@ -304,7 +309,13 @@ PÁGINA DAS OPERADORAS (planetchocolate.vercel.app/operadora)
      endereço com "Abrir no mapa", itens, troco a levar, Imprimir, Voltar etapa e Cancelar.
      Pedido novo chega com som. Busca por número, nome ou telefone; filtro Entrega/Retirada; Concluídos hoje.
    - Cozinha: tela escura só com os pedidos em produção, itens em letra grande e o botão Pronto.
-   - Esgotados: liga e desliga produto do cardápio do site na hora (acabou o morango? desliga o espeto).
+   - Produtos: todos os produtos do cardápio, por categoria, com busca. Acabou um produto: "Travar" (pede confirmação).
+     Ele some do cardápio do site na hora e só volta quando alguém tocar em "Destravar". Os travados ficam no topo,
+     com quem travou e a hora. Ao travar, o celular do dono recebe o aviso "Produto travado" (aplicativo de vendas).
+     Quem já tinha o produto no carrinho: o site confere ao abrir o carrinho e ao enviar, e tira o produto avisando
+     "... acabou e saiu do seu carrinho."
+     A trava fica numa lista própria no banco (pc_travados): vale com o cardápio do dados.js ou com o salvo no painel.
+     Precisa do banco/produtos-travados.sql rodado uma vez no Supabase.
    - Impressora: a mesma área do painel (cadastro da Bematech MP-4200 TH, imprimir sozinho, atalho).
      O atalho baixado nesta página abre a página das operadoras.
    A operadora NÃO entra no painel do administrador (Financeiro, Loja, Cardápio completo, Meta, Relatórios, Clientes):

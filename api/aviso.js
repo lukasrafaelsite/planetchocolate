@@ -5,10 +5,13 @@
 //                                   da loja e o aviso da Charlun.
 //                                   Os dois não precisam de login: o banco confere o pedido e se o aviso ainda não
 //                                   saiu (cada aviso sai uma vez só).
+//   { acao: "travado", produto }  produto travado na página das operadoras: "Produto travado", qual e quem travou.
+//                                   Quem chama: o banco (pg_net) e a página das operadoras. Sem login: o banco confere
+//                                   se o produto acabou de ser travado e se o aviso ainda não saiu.
 //   { acao: "teste" }               com o login do dono (Authorization: Bearer): manda os dois avisos de teste
 //                                   ("Novo Pedido!" e "Concluído") com os últimos pedidos de verdade.
 const { enviar, lerJson, rpc } = require("./_charlun");
-const { novo, concluido, teste } = require("./_aviso");
+const { novo, concluido, travado, teste } = require("./_aviso");
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return enviar(res, 405, { erro: "Use POST." });
@@ -22,6 +25,11 @@ module.exports = async (req, res) => {
       catch (e) { if (e.status === 401) return enviar(res, 401, { erro: "Entre de novo no aplicativo." }); throw e; }
       if (!dono) return enviar(res, 403, { erro: "Só o dono da loja pode mandar o aviso de teste." });
       return enviar(res, 200, await teste(tk));
+    }
+    if (b.acao === "travado") {
+      const produto = String(b.produto || "").trim();
+      if (!produto) return enviar(res, 400, { erro: "Falta o produto." });
+      return enviar(res, 200, await travado(produto));
     }
     const pedido = parseInt(b.pedido, 10);
     if (!(pedido > 0)) return enviar(res, 400, { erro: "Falta o pedido." });

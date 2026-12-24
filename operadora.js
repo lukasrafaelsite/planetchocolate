@@ -1,5 +1,5 @@
 /* Página das operadoras (/operadora): Meus pedidos (Em análise → Em produção → Prontos e na rua),
-   Cozinha (tela grande só com os itens), Esgotados (tira e volta produto do cardápio) e Impressora.
+   Cozinha (tela grande só com os itens), Produtos (trava o que acabou e destrava quando voltar) e Impressora.
    Entra com o login de operadora (banco/operadoras.sql) ou do dono. Não abre nada do painel do administrador:
    Financeiro, Loja, Cardápio completo, Meta, Relatórios e Clientes ficam só lá. */
 (function () {
@@ -28,7 +28,9 @@
   const ICO = {
     pedidos: svg('<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h4"/>'),
     cozinha: svg('<path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 3.5c-1 1.4 1 2.6 0 4M13 3.5c-1 1.4 1 2.6 0 4"/>'),
-    esgotados: svg('<circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/>'),
+    produtos: svg('<path d="M12 3.2 4 7.3v9.4l8 4.1 8-4.1V7.3z"/><path d="m4 7.3 8 4.1 8-4.1M12 11.4v9.4"/>'),
+    cadeado: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><path d="M12 14.6v2.2"/>'),
+    aberto: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V7.8a4 4 0 0 1 7.7-1.6"/><path d="M12 14.6v2.2"/>'),
     impressora: svg('<path d="M7 8.5V3.5h10v5"/><rect x="3" y="8.5" width="18" height="8.5" rx="2.2"/><path d="M7 14h10v6.5H7z"/><path d="M17 11.5h.01"/>'),
     x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), mais: svg('<path d="M12 5v14M5 12h14"/>'),
     lapis: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>'), certo: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
@@ -43,11 +45,11 @@
   };
 
   // ---------- dados ----------
-  const E = { loja: null, cardapio: [], pedidos: [], exemplos: "" };
+  const E = { loja: null, cardapio: [], travados: [], pedidos: [], exemplos: "" };
   const chave = p => p.id || p.numero;
   const P = window.PAINEL = { telas: {}, E, depoisDeLer: [] };
-  const ORDEM = ["pedidos", "cozinha", "esgotados", "entregas", "impressora"];
-  const ALIAS = { producao: "pedidos", "": "pedidos" };
+  const ORDEM = ["pedidos", "cozinha", "produtos", "entregas", "impressora"];
+  const ALIAS = { producao: "pedidos", esgotados: "produtos", "": "pedidos" };
   let atual = "", quem = null, desde = null, novosAgora = new Set(), relogio = 0, pixVisto = 0, lendo = false;
   const mapa = new Map();
 
@@ -142,9 +144,8 @@
   // =====================================================================
   function pintarMenu() {
     const ab = emAberto(), analise = ab.filter(p => p.status === "recebido").length, fazendo = ab.filter(p => p.status === "producao").length;
-    const esg = (E.cardapio || []).reduce((s, c) => s + (c.produtos || []).filter(p => p.pausado).length, 0);
-    const conta = { pedidos: analise, cozinha: fazendo, esgotados: esg, entregas: P.entregasAtivas ? P.entregasAtivas().length : 0 };
-    const botoes = ORDEM.filter(n => P.telas[n]).map(n => `<button data-ir="${n}" class="${n === atual ? "on" : ""}"${n === atual ? ' aria-current="page"' : ""}>${P.telas[n].icone}<span>${P.telas[n].rotulo}</span>${conta[n] ? `<b class="conta${n === "pedidos" ? " pulsa" : n === "esgotados" ? " cinza" : " calma"}">${conta[n]}</b>` : ""}</button>`).join("");
+    const conta = { pedidos: analise, cozinha: fazendo, produtos: (E.travados || []).length, entregas: P.entregasAtivas ? P.entregasAtivas().length : 0 };
+    const botoes = ORDEM.filter(n => P.telas[n]).map(n => `<button data-ir="${n}" class="${n === atual ? "on" : ""}"${n === atual ? ' aria-current="page"' : ""}>${P.telas[n].icone}<span>${P.telas[n].rotulo}</span>${conta[n] ? `<b class="conta${n === "pedidos" ? " pulsa" : n === "produtos" ? " trava" : " calma"}"${n === "produtos" ? ` title="${conta[n]} travado${conta[n] > 1 ? "s" : ""}"` : ""}>${conta[n]}</b>` : ""}</button>`).join("");
     // botão do programa da loja: mostra quando ele está ligado (o estado vem do painel-impressora.js)
     const lp = $("#lado-programa"), app = P.impApp && P.impApp();
     if (lp && app) {
@@ -176,11 +177,13 @@
   P.u = { B, $, $$, esc, r2, brl, p2, diaLocal, hm, dm, ha, quando, minutosDesde, agora: agoraBanco, telFmt, zap, CALDA, ICO, cab, faixaDemo, aviso, janela, confirmar, pintarMenu, remontar, ir, chave, caixa, formaDoPedido };
 
   // ---------- leitura ----------
-  const assinatura = () => E.pedidos.length + "|" + E.pedidos.slice(0, 120).map(p => chave(p) + p.status + ((p.fin || {}).recebido ? "r" : (p.fin || {}).espera ? "e" : "") + (p.entrega ? ":" + (p.entrega.status || "") + (p.entrega.atualizado || "") : "")).join() + "|" + JSON.stringify((E.cardapio || []).map(c => (c.produtos || []).filter(p => p.pausado).length));
+  const assinatura = () => E.pedidos.length + "|" + E.pedidos.slice(0, 120).map(p => chave(p) + p.status + ((p.fin || {}).recebido ? "r" : (p.fin || {}).espera ? "e" : "") + (p.entrega ? ":" + (p.entrega.status || "") + (p.entrega.atualizado || "") : "")).join() + "|" + JSON.stringify((E.cardapio || []).map(c => (c.produtos || []).filter(p => p.pausado).length)) + "|" + (E.travados || []).map(t => t.produto).join();
   async function ler(tudo) {
     const r = await B.operacao(tudo ? null : desde);
     if (r.loja) E.loja = Object.assign({}, window.LOJA || {}, r.loja);
     if (r.cardapio) E.cardapio = r.cardapio;
+    else if (!(E.cardapio || []).length) E.cardapio = JSON.parse(JSON.stringify(window.CARDAPIO || []));   // cardápio ainda não salvo no painel: o do dados.js
+    if (Array.isArray(r.travados)) E.travados = r.travados;
     if (r.quem) quem = r.quem;
     if (tudo || B.modo !== "banco") mapa.clear();
     (r.pedidos || []).forEach(p => mapa.set(chave(p), p));
@@ -492,50 +495,74 @@
   };
 
   // =====================================================================
-  // ESGOTADOS — tira e volta produto do cardápio do site
+  // PRODUTOS — acabou um produto: trava (some do site e o dono recebe um aviso); voltou: destrava
   // =====================================================================
-  P.telas.esgotados = {
-    rotulo: "Esgotados", icone: ICO.esgotados, busca: "",
+  // a trava guarda o código do produto, ou o nome quando ele não tem código (cardápio do dados.js)
+  const chaveProd = p => String(p.id || p.nome || "").trim();
+  const travaDe = p => (E.travados || []).find(t => t.produto === chaveProd(p) || t.produto === String(p.nome || "").trim());
+  // "a partir de": o menor preço com as escolhas obrigatórias (a mesma conta do cardápio)
+  function precoProd(p) {
+    let v = +p.preco || 0, ap = false;
+    (p.adicionais || []).forEach(g => {
+      if (!(g.min > 0)) return;
+      const ps = (g.opcoes || []).map(o => +o.preco || 0).sort((a, b) => a - b);
+      const gratis = g.modo_preco === "maior" || g.modo_preco === "media" ? 0 : Math.max(0, parseInt(g.gratis, 10) || 0);
+      const soma = g.modo_preco === "soma" ? ps.slice(gratis, g.min).reduce((s, x) => s + x, 0) : (ps[0] || 0);
+      if (soma > 0) { v += soma; ap = true; }
+    });
+    return (ap && !+p.preco ? "a partir de " : "") + brl(v);
+  }
+  P.telas.produtos = {
+    rotulo: "Produtos", icone: ICO.produtos, busca: "",
     montar(el) {
-      const todos = (E.cardapio || []).flatMap(c => c.produtos || []), esg = todos.filter(p => p.pausado);
       el.innerHTML = `<header class="cab op-cab"><div class="op-cab-linha">
-          <div><span class="olho">Cardápio do site</span><h1>Esgotados</h1></div>
-          <span class="op-loja${esg.length ? "" : " on"}"><i></i>${esg.length ? `${esg.length} ${esg.length === 1 ? "produto esgotado" : "produtos esgotados"}` : "Tudo à venda"}</span>
-          <div class="op-ferr"><label class="op-busca">${ICO.lupa}<input id="es-busca" type="search" placeholder="Procurar produto" value="${esc(this.busca)}" aria-label="Procurar produto"></label></div>
+          <div><span class="olho">Cardápio do site</span><h1>Produtos</h1></div>
+          <span class="op-loja" id="pr-estado"></span>
+          <div class="op-ferr"><label class="op-busca">${ICO.lupa}<input id="pr-busca" type="search" placeholder="Procurar produto" value="${esc(this.busca)}" aria-label="Procurar produto"></label></div>
         </div>${CALDA}</header>
-        <div class="op-miolo"><p class="nota es-nota">Acabou algum produto? Marque <b>Esgotado</b>: ele some do cardápio do site na hora. Quando voltar, marque de novo.</p><div id="es-lista"></div></div>`;
+        <div class="op-miolo">${faixaDemo()}<p class="nota es-nota">Acabou algum produto? Toque em <b>Travar</b>: ele some do cardápio do site na hora e o dono recebe um aviso no celular. Ele só volta quando alguém tocar em <b>Destravar</b>.</p>
+          <div id="pr-travados"></div><div id="pr-lista"></div></div>`;
       this.lista(el);
-      el.oninput = e => { if (e.target.id === "es-busca") { this.busca = e.target.value; this.lista(el); } };
-      el.onchange = async e => {
-        const i = e.target.closest("[data-pausa]"); if (!i) return;
-        const qual = i.dataset.pausa, pausar = !i.checked;   // a chave ligada = à venda
-        i.disabled = true;
+      el.oninput = e => { if (e.target.id === "pr-busca") { this.busca = e.target.value; this.lista(el); } };
+      el.onclick = async e => {
+        const b = e.target.closest("[data-travar],[data-destravar]"); if (!b || b.disabled) return;
+        const travar = b.dataset.travar !== undefined, qual = travar ? b.dataset.travar : b.dataset.destravar, nome = b.dataset.nome || qual;
+        if (travar && !(await confirmar({ titulo: `Travar ${nome}?`, texto: "Ele some do cardápio do site agora e só volta quando alguém destravar. O dono recebe um aviso no celular.", sim: "Travar", perigo: true }))) return;
+        $$(`[data-travar="${CSS.escape(qual)}"],[data-destravar="${CSS.escape(qual)}"]`, el).forEach(x => { x.disabled = true; });
         try {
-          await B.pausar(qual, pausar);
-          (E.cardapio || []).forEach(c => (c.produtos || []).forEach(p => { if ((p.id || p.nome) === qual) { if (pausar) p.pausado = true; else delete p.pausado; } }));
-          const nome = ((E.cardapio || []).flatMap(c => c.produtos || []).find(p => (p.id || p.nome) === qual) || {}).nome || "Produto";
-          aviso(pausar ? `${nome}: esgotado, saiu do cardápio` : `${nome}: voltou para o cardápio`);
+          E.travados = await B.travar(qual, nome, travar);
+          aviso(travar ? `${nome}: travado, saiu do cardápio do site` : `${nome}: destravado, voltou para o cardápio`);
         } catch (x) {
-          i.checked = !i.checked;
-          aviso(/cardapio_nao_salvo/.test(x.message || "") ? "O cardápio ainda não foi salvo no painel do administrador." : "Não deu para mudar agora. Confira a internet e tente de novo.");
+          const falta = x.status === 404 || /pc_travar|function/i.test(x.message || "");
+          aviso(falta ? "A trava de produto ainda não foi ligada no banco. Avise o dono da loja." : "Não deu para mudar agora. Confira a internet e tente de novo.");
         }
-        i.disabled = false; pintarMenu(); this.lista(el);
-        const cab = $(".op-loja", el), n = (E.cardapio || []).flatMap(c => c.produtos || []).filter(p => p.pausado).length;
-        if (cab) { cab.className = "op-loja" + (n ? "" : " on"); cab.innerHTML = `<i></i>${n ? `${n} ${n === 1 ? "produto esgotado" : "produtos esgotados"}` : "Tudo à venda"}`; }
+        pintarMenu(); this.lista(el);
       };
     },
     lista(el) {
-      const q = this.busca.trim().toLowerCase(), alvo = $("#es-lista", el); if (!alvo) return;
+      const tv = E.travados || [], q = this.busca.trim().toLowerCase();
+      const est = $("#pr-estado", el);
+      if (est) { est.className = "op-loja" + (tv.length ? "" : " on"); est.innerHTML = `<i></i>${tv.length ? `${tv.length} ${tv.length === 1 ? "produto travado" : "produtos travados"}` : "Tudo à venda"}`; }
+      // travados agora: no topo, com quem travou e quando, para destravar rápido
+      const topo = $("#pr-travados", el);
+      if (topo) topo.innerHTML = tv.length ? `<section class="pr-trav" aria-label="Travados agora">
+          <h2 class="pr-trav-tit">${ICO.cadeado}<span>Travados agora</span><small>fora do cardápio do site</small></h2>
+          <div class="pr-trav-lista">${tv.map(t => `<div class="pr-trav-it">
+            <span class="pr-trav-txt"><b>${esc(t.nome || t.produto)}</b><small>${t.por ? `por ${esc(t.por)} · ` : ""}${t.em ? quando(t.em) : ""}</small></span>
+            <button class="bt verde mini" data-destravar="${esc(t.produto)}" data-nome="${esc(t.nome || t.produto)}">${ICO.aberto}Destravar</button></div>`).join("")}</div>
+        </section>` : "";
+      const alvo = $("#pr-lista", el); if (!alvo) return;
       const cats = (E.cardapio || []).filter(c => !c.oculta).map(c => ({ c, ps: (c.produtos || []).filter(p => !q || String(p.nome).toLowerCase().includes(q)) })).filter(x => x.ps.length);
-      alvo.innerHTML = cats.length ? cats.map(({ c, ps }) => `<section class="es-cat"><h2 class="es-cat-tit">${esc(c.categoria || c.nome || "")}<span class="num">${ps.filter(p => p.pausado).length ? `${ps.filter(p => p.pausado).length} esgotado${ps.filter(p => p.pausado).length > 1 ? "s" : ""}` : ""}</span></h2>
-        <div class="es-lista">${ps.map(p => `<div class="es-prod${p.pausado ? " esg" : ""}">
-          <span class="es-foto">${p.foto ? `<img src="${esc(p.foto)}" alt="" loading="lazy">` : ""}</span>
-          <span class="es-nome"><b>${esc(p.nome)}</b><small class="num">${brl(p.preco)}</small></span>
-          <label class="liga"><input type="checkbox" data-pausa="${esc(p.id || p.nome)}" ${p.pausado ? "" : "checked"} aria-label="${esc(p.nome)} à venda"><i></i><span class="es-liga-t">${p.pausado ? "Esgotado" : "À venda"}</span></label>
-        </div>`).join("")}</div></section>`).join("")
+      alvo.innerHTML = cats.length ? cats.map(({ c, ps }) => { const n = ps.filter(travaDe).length; return `<section class="es-cat"><h2 class="es-cat-tit">${esc(c.categoria || c.nome || "")}<span class="num">${n ? `${n} travado${n > 1 ? "s" : ""}` : ""}</span></h2>
+        <div class="es-lista">${ps.map(p => { const t = travaDe(p), nome = String(p.nome).trim(); return `<div class="es-prod${t ? " esg" : p.pausado ? " pausa" : ""}">
+          <span class="es-foto">${p.foto ? `<img src="${esc(p.foto)}" alt="" loading="lazy">` : ""}${t ? `<i class="es-cad">${ICO.cadeado}</i>` : ""}</span>
+          <span class="es-nome"><b>${esc(nome)}</b><small>${t ? `Travado${t.por ? " por " + esc(t.por) : ""}${t.em ? " · " + hm(t.em) : ""}` : p.pausado ? "Pausado no painel do administrador" : `<span class="num">${precoProd(p)}</span>`}</small></span>
+          ${t ? `<button class="bt verde mini" data-destravar="${esc(t.produto)}" data-nome="${esc(nome)}">${ICO.aberto}Destravar</button>`
+            : p.pausado ? "" : `<button class="bt linha mini pr-travar" data-travar="${esc(chaveProd(p))}" data-nome="${esc(nome)}">${ICO.cadeado}Travar</button>`}
+        </div>`; }).join("")}</div></section>`; }).join("")
         : `<p class="op-vazio">${q ? "Nenhum produto com esse nome." : "O cardápio ainda não foi carregado."}</p>`;
     },
-    atualizar(el, mudou) { if (mudou && !$("#es-lista input:focus", el)) this.lista(el); },
+    atualizar(el, mudou) { if (mudou) this.lista(el); },
   };
 
   // =====================================================================

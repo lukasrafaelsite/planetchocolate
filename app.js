@@ -99,8 +99,10 @@
   const cbChip = () => L.cashback_percentual ? `<span class="chip-cb">${L.cashback_percentual}% cashback</span>` : "";
 
   // ---------- carrinho ----------
-  // produto que saiu do cardápio (ou mudou de nome) sai do carrinho guardado
-  let carrinho = JSON.parse(localStorage.getItem(CHAVE + "_carrinho") || "[]").filter(l => { const p = porId(l.id); return p && p.nome.trim() === String(l.nome).trim(); });
+  // produto que saiu do cardápio (ou mudou de nome) sai do carrinho guardado. Se ele só mudou de lugar (um produto
+  // de antes dele foi travado, pausado ou voltou), é achado pelo nome e continua no carrinho.
+  const doCarrinho = l => { const nome = String(l.nome).trim(), p = porId(l.id); return p && p.nome.trim() === nome ? p : PRODUTOS.find(x => x.nome.trim() === nome); };
+  let carrinho = JSON.parse(localStorage.getItem(CHAVE + "_carrinho") || "[]").map(l => { const p = doCarrinho(l); return p ? Object.assign(l, { id: p._id, cat: p._cat }) : null; }).filter(Boolean);
   // foto enviada pelo painel é grande demais para guardar no aparelho: fica só a referência do produto
   const semFoto = linhas => linhas.map(l => /^data:/.test(l.foto || "") ? { ...l, foto: "" } : l);
   const fotoDe = l => (porId(l.id) || l).foto || l.foto;
@@ -111,6 +113,16 @@
     b.hidden = !n; b.textContent = n;
     cestaPc(n);
   }
+  // produto que a loja travou (acabou) depois que a página abriu: sai do carrinho antes de fechar o pedido
+  function tirarTravados() {
+    if (!B || !B.estaTravado) return [];
+    const fora = carrinho.filter(l => B.estaTravado({ id: (porId(l.id) || {}).id, nome: String(l.nome).trim() }));
+    if (fora.length) { carrinho = carrinho.filter(l => !fora.includes(l)); salvar(); }
+    return fora;
+  }
+  const acabou = fora => { const n = [...new Set(fora.map(l => String(l.nome).trim()))]; return `${n.join(", ")} ${n.length === 1 ? "acabou e saiu" : "acabaram e saíram"} do seu carrinho.`; };
+  const conferirTravados = feito => { if (B && B.conferirTravados) B.conferirTravados().then(() => { const f = tirarTravados(); if (feito) feito(f); }).catch(() => {}); };
+  const travado = p => !!(B && B.estaTravado && p && B.estaTravado(p));
   // computador: carrinho na barra de cima e o pedido sempre à vista do lado
   function cestaPc(n) {
     const el = $("#pc-cesta"), cn = $("#pc-carrinho-n"), cv = $("#pc-carrinho-v"), v = subtotal();
@@ -121,7 +133,7 @@
     el.innerHTML = `<div class="pc-cesta-cab"><span class="pc-olho">Seu pedido</span><h3>${n ? `${n} ${n === 1 ? "item" : "itens"}` : "Ainda vazio"}</h3></div>
       ${n ? `<ul class="pc-cesta-lista">${carrinho.map(l => `<li><b class="num">${l.qtd}x</b><span>${esc(String(l.nome).trim())}${(l.resumo || []).length ? `<small>${esc(l.resumo.map(r => (r.itens || []).map(t => String(t).replace(/^1x /, "")).join(", ")).filter(Boolean).join(" · "))}</small>` : ""}</span><em class="num">${brl(l.unit * l.qtd)}</em></li>`).join("")}</ul>
         <div class="pc-cesta-tot"><span>Subtotal</span><b class="num">${brl(v)}</b></div>
-        <button class="btn-pedir" data-aba="carrinho">Finalizar pedido ${seta}</button>
+        <button class="btn-pedir btn-avancar" data-aba="carrinho">Finalizar pedido ${seta}</button>
         <p class="pc-cesta-nota">A taxa de entrega aparece quando você escolhe o bairro.</p>`
       : `<div class="pc-cesta-vazia"><span class="pc-cesta-pote" aria-hidden="true"></span><p>Escolha um doce no cardápio: ele aparece aqui, com o total.</p></div>`}`;
   }
@@ -555,7 +567,7 @@
     const sel = {};
     let obs = "";
     if (editarIdx !== null) { Object.assign(sel, JSON.parse(JSON.stringify(carrinho[editarIdx].sel))); obs = carrinho[editarIdx].obs || ""; }
-    else pxViu(p);
+    else { pxViu(p); if (B && B.conferirTravados) B.conferirTravados().catch(() => {}); }   // travado enquanto a página estava aberta: o "Adicionar" avisa
     const temObrig = (p.adicionais || []).some(g => g.min > 0 && g.opcoes.some(o => o.preco > 0));
     const pctOff = p.preco_de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0;
     const el = abrir(`
@@ -735,6 +747,7 @@
           const av = $(".falta-aviso", el); av.classList.remove("treme"); void av.offsetWidth; av.classList.add("treme");
           return;
         }
+        if (editarIdx === null && travado(p)) return toast(p.nome.trim() + " acabou agora. Escolha outro produto.");
         const linha = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), qtd: 1 };
         if (editarIdx !== null) { linha.qtd = carrinho[editarIdx].qtd; carrinho[editarIdx] = linha; salvar(); voltar(); return; }
         carrinho.push(linha); salvar(); pxAdicionou(linha);
@@ -764,7 +777,7 @@
       <h3>${esc(l.nome)} adicionado ao carrinho!</h3>
       <div class="linha-qtd"><b>Quantidade</b>
         <div class="stepper"><button data-q="-1" aria-label="Menos">−</button><span class="q num">${l.qtd}</span><button data-q="1" aria-label="Mais">+</button></div></div>
-      <div class="btns"><button class="btn-principal centro" data-x="carrinho">Avançar para o carrinho</button>
+      <div class="btns"><button class="btn-principal btn-avancar centro" data-x="carrinho">Avançar para o carrinho</button>
       <button class="btn-texto" data-x="continuar">Continuar comprando</button></div>`, "modal");
     m.addEventListener("click", e => {
       const t = e.target.closest("[data-q],[data-x]"); if (!t) return;
@@ -777,7 +790,7 @@
   // ============ CARRINHO ============
   function abrirCarrinho() {
     const el = abrir(`<div class="corpo"></div>
-      <div class="rodape-fixo"><button class="btn-principal" data-x="avancar"><span>Confirmar pedido</span><span class="preco tot"></span></button></div>`);
+      <div class="rodape-fixo"><button class="btn-principal btn-avancar" data-x="avancar"><span>Confirmar pedido</span><span class="preco tot"></span></button></div>`);
     el.classList.add("car");
     const svgLixo = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
     const svgLapis = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg>';
@@ -797,7 +810,7 @@
       }
       $(".rodape-fixo", el).hidden = false;
       const falta = L.pedido_minimo ? Math.max(0, L.pedido_minimo - sub) : 0;
-      const naoTem = PRODUTOS.filter(p => !(p.adicionais || []).length && !carrinho.some(l => l.id === p._id)).slice(0, 6);
+      const naoTem = PRODUTOS.filter(p => !(p.adicionais || []).length && !travado(p) && !carrinho.some(l => l.id === p._id)).slice(0, 6);
       corpo.innerHTML = `
         <header class="car-topo">${voltarBtn}
           <span class="eyebrow">Seu pedido · ${nItens} ${nItens === 1 ? "item" : "itens"}</span>
@@ -843,7 +856,7 @@
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit]"); if (!t) return;
       if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (+t.dataset.d > 0) pxAdicionou(l, +t.dataset.d); if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
-      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
+      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (travado(p)) { render(); return toast(p.nome.trim() + " acabou agora."); } if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
       else if (t.dataset.edit) abrirProduto(porId(carrinho[+t.dataset.edit].id), +t.dataset.edit);
       else if (t.dataset.x === "mais") fecharTudo();
       else if (t.dataset.x === "avancar") {
@@ -853,6 +866,7 @@
     });
     el._render = render;
     render();
+    conferirTravados(f => { render(); if (f.length) toast(acabou(f)); });
   }
 
   function perguntarDescartaveis() {
@@ -891,7 +905,7 @@
         <div class="resumo" id="resumo"></div>
         <div class="erro" id="erro"></div>
       </div></div>
-      <div class="rodape-fixo"><button class="btn-principal" data-x="enviar"><span>Enviar pedido</span><span class="preco tot"></span></button></div>`);
+      <div class="rodape-fixo"><button class="btn-principal btn-avancar" data-x="enviar"><span>Enviar pedido</span><span class="preco tot"></span></button></div>`);
     if (st.bairro !== "") $("#c-bairro", el).value = st.bairro;
     function taxa() { if (st.tipo !== "entrega") return 0; const b = (L.bairros || [])[$("#c-bairro", el).value]; return b ? b.taxa : 0; }
     function render() {
@@ -915,6 +929,10 @@
     el.addEventListener("input", e => { if (e.target.id === "c-nome" || e.target.id === "c-tel") { clearTimeout(esperaInicio); esperaInicio = setTimeout(checarInicio, 900); } });
     el.addEventListener("change", () => { render(); checarInicio(); });
     checarInicio();
+    const tirouTravados = f => { if (!carrinho.length) { fecharTudo(() => toast(acabou(f))); return; } render(); $("#erro", el).textContent = acabou(f) + " Confira o total e envie de novo."; };
+    conferirTravados(f => { if (f.length) tirouTravados(f); });
+    // enquanto preenche, confere de novo de tempo em tempo (a finalização fechada para de conferir)
+    const vigia = setInterval(() => { if (!el.isConnected) return clearInterval(vigia); conferirTravados(f => { if (f.length) tirouTravados(f); }); }, 20000);
     el.addEventListener("click", e => {
       const t = e.target.closest("[data-tipo],[data-pag],[data-x]"); if (!t) return;
       if (t.dataset.tipo) { st.tipo = t.dataset.tipo; render(); }
@@ -930,6 +948,7 @@
       if (st.tipo === "entrega" && (d.bairro === "" || !d.rua || !d.num)) falta.push("bairro, rua e número");
       if (!st.pag) falta.push("forma de pagamento");
       if (falta.length) { erro.textContent = "Preencha: " + falta.join(", ") + "."; erro.scrollIntoView({ behavior: "smooth" }); return; }
+      const fora = tirarTravados(); if (fora.length) return tirouTravados(fora);
       if (!statusLoja().aberto) { erro.textContent = "A loja está fechada agora. " + statusLoja().txt + "."; return; }
       // dois toques seguidos no botão não viram dois pedidos (nem duas compras na Meta)
       if (Date.now() - enviadoEm < 4000) return;

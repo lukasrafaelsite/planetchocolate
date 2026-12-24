@@ -116,6 +116,7 @@ end $$;
 
 -- ---------- SITE (qualquer visitante) ----------
 -- O que foi editado no painel: dados da loja e cardápio.
+-- O banco/produtos-travados.sql refaz esta função com os produtos travados: rode ele depois deste.
 create or replace function public.pc_site() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(

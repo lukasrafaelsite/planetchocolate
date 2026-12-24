@@ -73,24 +73,33 @@
       avisos: 0 };
   }
 
-  // o que foi editado no painel entra por cima do dados.js; pausado ou escondido não aparece para o cliente
-  function aplicarNoSite(loja, cardapio) {
+  // produto travado na página das operadoras (acabou): some do site até destravar. A trava guarda o código do
+  // produto, ou o nome quando ele não tem código (cardápio do dados.js); o site confere os dois.
+  let travados = new Set();
+  const lerTravados = l => new Set((Array.isArray(l) ? l : []).map(t => String(t && typeof t === "object" ? t.produto : t).trim()).filter(Boolean));
+  const estaTravado = p => !!p && [p.id, p.nome].some(k => k && travados.has(String(k).trim()));
+  // o que foi editado no painel entra por cima do dados.js; pausado, travado ou escondido não aparece para o cliente
+  function aplicarNoSite(loja, cardapio, trav) {
     if (loja) Object.assign(window.LOJA, loja);
     if (cardapio) window.CARDAPIO = cardapio;
+    travados = lerTravados(trav);
     window.CARDAPIO = window.CARDAPIO.filter(c => !c.oculta)
-      .map(c => Object.assign({}, c, { produtos: c.produtos.filter(p => !p.pausado) })).filter(c => c.produtos.length);
+      .map(c => Object.assign({}, c, { produtos: c.produtos.filter(p => !p.pausado && !estaTravado(p)) })).filter(c => c.produtos.length);
   }
 
   const BASE = window.BASE = {
     modo: "demonstracao",
     dig, ETAPAS,
     origem: NO_PAINEL ? "" : lerOrigem(),
+    estaTravado,
 
     // ---------- SITE: aplica o que foi editado no painel antes de montar a página ----------
     async prepararSite() {
-      const salvo = await Promise.race([Promise.all([ler("loja"), ler("cardapio")]), new Promise(r => setTimeout(() => r([]), 2500))]);
-      aplicarNoSite(salvo[0], salvo[1]);
+      const salvo = await Promise.race([Promise.all([ler("loja"), ler("cardapio"), ler("travados")]), new Promise(r => setTimeout(() => r([]), 2500))]);
+      aplicarNoSite(salvo[0], salvo[1], salvo[2]);
     },
+    // o carrinho e a finalização conferem de novo se algum produto foi travado depois que a página abriu
+    async conferirTravados() { travados = lerTravados(await ler("travados", [])); return travados; },
 
     // ---------- PAINEL: loja e cardápio ----------
     async loja() { return Object.assign(copia(window.LOJA), await ler("loja", {})); },
@@ -198,9 +207,17 @@
     // ---------- PÁGINA DAS OPERADORAS: pedidos dos últimos 3 dias, loja e cardápio ----------
     async operacao() {
       const s = BASE.sessao() || {}, limite = Date.now() - 3 * 864e5;
-      const [loja, cardapio, pedidos] = await Promise.all([BASE.loja(), BASE.cardapio(), ler("pedidos", [])]);
-      return { agora: agoraIso(), quem: { email: s.email || "", papel: "operadora", nome: "" }, loja, cardapio,
+      const [loja, cardapio, pedidos, trav] = await Promise.all([BASE.loja(), BASE.cardapio(), ler("pedidos", []), ler("travados", [])]);
+      return { agora: agoraIso(), quem: { email: s.email || "", papel: "operadora", nome: "" }, loja, cardapio, travados: trav,
         pedidos: pedidos.filter(p => !p.manual && new Date(p.quando).getTime() > limite) };
+    },
+    // travar (acabou) e destravar: "qual" é o código do produto (ou o nome); devolve a lista de travados
+    travar(qual, titulo, travar) {
+      const k = String(qual || "").trim(), t = String(titulo || "").trim(), s = BASE.sessao() || {};
+      if (!k) return Promise.reject(new Error("produto_invalido"));
+      return mudar("travados", l => travar
+        ? (l.some(x => x.produto === k) ? l : [{ produto: k, nome: t || k, por: String(s.email || "").split("@")[0], em: agoraIso() }].concat(l))
+        : l.filter(x => x.produto !== k && x.produto !== t), []);
     },
     // produto esgotado: some do site até voltar; "qual" é o código do produto (ou o nome, se não tiver código)
     pausar(qual, pausar) {
@@ -293,8 +310,13 @@
         d = await Promise.race([rpc("pc_site"), new Promise((_, nao) => setTimeout(() => nao(new Error("demorou")), 3500))]);
         try { localStorage.setItem(K_SITE, JSON.stringify(d)); } catch (e) {}
       } catch (e) { try { d = JSON.parse(localStorage.getItem(K_SITE) || "null"); } catch (x) {} }   // sem resposta do banco: usa a última cópia que este aparelho recebeu
-      aplicarNoSite(d && d.loja, d && d.cardapio);
+      aplicarNoSite(d && d.loja, d && d.cardapio, d && d.travados);
       despacharFila();
+    };
+    BASE.conferirTravados = async () => {
+      const l = await Promise.race([rpc("pc_travados_site"), espera(3000).then(() => null)]).catch(() => null);
+      if (Array.isArray(l)) travados = lerTravados(l);
+      return travados;
     };
     // o pedido fica numa fila neste aparelho até o banco confirmar que recebeu (a "ref" impede pedido em dobro)
     const lerFila = () => { try { return JSON.parse(localStorage.getItem(K_FILA) || "[]"); } catch (e) { return []; } };
@@ -368,9 +390,10 @@
     BASE.metaEnvios = () => mov.meta;
     // pedido concluído: avisa o servidor do site, que manda o aviso para o celular do dono (sai uma vez só por pedido)
     const siteApi = () => window.PC_API || (location.protocol === "file:" ? "https://planetchocolate.vercel.app" : "");
-    const avisar = (acao, qual) => {
-      try { fetch(siteApi() + "/api/aviso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, pedido: +qual }), keepalive: true }).catch(() => {}); } catch (e) {}
+    const avisarApi = corpo => {
+      try { fetch(siteApi() + "/api/aviso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo), keepalive: true }).catch(() => {}); } catch (e) {}
     };
+    const avisar = (acao, qual) => avisarApi({ acao, pedido: +qual });
     const avisarConcluido = qual => avisar("concluido", qual);
     avisarNovo = qual => avisar("novo", qual);
     BASE.mudarStatus = (qual, status) => rpcEquipe("pc_status", { pedido: +qual, novo: status }).then(() => { mov.lido = 0; if (status === "entregue") avisarConcluido(qual); });
@@ -379,6 +402,10 @@
     // página das operadoras (banco/operadoras.sql): sem data = tudo; com data = só o que mudou
     BASE.operacao = aPartir => rpcEquipe("pc_operacao", { a_partir: aPartir || null });
     BASE.pausar = (qual, pausar) => rpcEquipe("pc_pausar", { produto: String(qual), pausar: !!pausar });
+    // produto travado (banco/produtos-travados.sql): some do site até destravar; ao travar, o celular do dono recebe
+    // o aviso "Produto travado" (o banco também chama o servidor; sai uma vez só)
+    BASE.travar = (qual, titulo, travar) => rpcEquipe("pc_travar", { qual: String(qual), titulo: String(titulo || ""), travar: !!travar })
+      .then(lista => { if (travar) avisarApi({ acao: "travado", produto: String(qual).trim() }); return Array.isArray(lista) ? lista : []; });
     // programa de impressão (banco/programa.sql): botão Imprimir pede a ele; o painel vê se ele está ligado
     BASE.pedirImpressao = qual => rpcEquipe("pc_pedir_impressao", { pedido: +qual });
     BASE.programaEstado = () => rpcEquipe("pc_programa_estado");

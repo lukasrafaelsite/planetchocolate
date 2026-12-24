@@ -82,6 +82,7 @@ end $$;
 -- ---------- o que a página das operadoras lê ----------
 -- Sem data = carga inicial; com data = só o que mudou desde então.
 -- Pedidos dos últimos 3 dias (sem as vendas lançadas à mão no Financeiro) e, do dinheiro, só se está pago ou esperando o Pix.
+-- O banco/produtos-travados.sql refaz esta função com os produtos travados: rode ele depois deste.
 create or replace function public.pc_operacao(a_partir timestamptz default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare agora timestamptz := now(); eu record; l record; c record;

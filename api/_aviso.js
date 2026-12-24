@@ -98,6 +98,14 @@ async function novo(pedido) {
   return espalhar(d.subs, { titulo: `Novo Pedido! #${d.numero}`, corpo: (linha ? linha + "\n" : "") + `Valor ${brl(d.valor)}`, tag: "novo-" + pedido, url: "/painel-vendas" });
 }
 
+// produto travado na página das operadoras (acabou): "Produto travado", qual e quem travou (sai uma vez só por trava)
+async function travado(produto) {
+  const d = await rpc("pc_aviso_travado_preparar", { segredo: segredo(), qual: String(produto || "").slice(0, 120) });
+  if (!d || !d.enviar) return { enviados: 0, motivo: (d && d.motivo) || "" };
+  const nome = String(d.nome || produto).trim(), por = String(d.por || "").trim();
+  return espalhar(d.subs, { titulo: "Produto travado", corpo: `${nome} foi travado${por ? " por " + por : ""}.\nSaiu do cardápio do site até destravar.`, tag: "travado-" + String(produto).slice(0, 60), url: "/painel-vendas" });
+}
+
 // aviso de teste (botão do aplicativo / do painel): manda os dois avisos, com pedidos de verdade dos últimos dias.
 //   "Novo Pedido! #nº (teste)": o pedido que está em andamento (em análise, produção ou na rua); sem nenhum, o último que chegou.
 //   "Novo Pedido Concluído (teste)": o último entregue, com o total do dia de agora.
@@ -126,4 +134,4 @@ async function teste(token) {
   return Object.assign(r, { avisos, pedido_novo: doNovo ? String(doNovo.numero) : null, pedido_concluido: doFim ? String(doFim.numero) : null });
 }
 
-module.exports = { novo, concluido, teste, produtos, cifrar, vapid, brl, VAPID_PUB };
+module.exports = { novo, concluido, travado, teste, produtos, cifrar, vapid, brl, VAPID_PUB };
