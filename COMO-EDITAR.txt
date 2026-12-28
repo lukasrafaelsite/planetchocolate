@@ -325,6 +325,12 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    cumprimenta e pergunta o que a pessoa quer (sem foto). Quando ela diz (ex.: açaí), apresenta até 2 produtos, cada um numa
    mensagem com a foto: "Temos o X, que vem com: • ... • ... Esse sai por R$ ...", começando pelo maior tamanho, e depois
    diz que também tem o menor, se preferir.
+   Pedido organizado (pedido do dono, 28/12): a cada escolha mostra como o item está ficando e o que falta ("Seu açaí
+   então: morango e banana. Agora falta a cobertura") e lista só as opções da vez; com o item pronto oferece algo a mais
+   e mostra "Então ficou assim o seu pedido:" item por item → "Posso confirmar o seu pedido?" → endereço → taxa, total e
+   pagamento → nome e sobrenome → cria o pedido: "foi criado e já vai para a produção; quando o entregador sair, te aviso".
+   E avisa mesmo: quando o pedido passa para "saiu com o motoboy" (ou "pronto" na retirada), manda a mensagem ao cliente
+   (uma vez só, até 8 h depois do pedido; não avisa com o atendente desligado).
    Ele VENDE E ANOTA O PEDIDO NA CONVERSA (não manda link): mostra fotos e promoções, pergunta as escolhas, oferece uma vez
    algo a mais (adicional, bebida, tamanho maior, promoção), pergunta entrega/retirada, endereço, pagamento (troco) e
    descartáveis, confere o total com a MESMA conta do cardápio (ferramenta calcular_pedido, nunca de cabeça) e, quando o
