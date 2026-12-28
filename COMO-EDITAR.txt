@@ -348,9 +348,13 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    gelado ou bem chocolatudo? qual chocolate?) e indica até 2 produtos dizendo por quê. O que ela revela (ex.: "prefere
    meio amargo", "divide com o namorado") fica guardado no servidor da loja (agente/dados/clientes) e aparece no painel,
    na conversa aberta, como "Ele já sabe". Nunca guarda telefone, endereço, documento ou pagamento.
-   Oferece algo a mais (no máximo 2 vezes no pedido, sem insistir): um adicional que o produto permite ("Quer Nutella
-   por cima? + R$ 4,50") e, junto do "Então ficou assim o seu pedido", algo que combine, de preferência a promoção do
-   dia ("Quer aproveitar e levar a Salada de Fruta 500ml, que está com desconto hoje? Ou posso confirmar assim?").
+   Oferece algo a mais como VENDEDOR (no máximo 2 vezes no pedido): um adicional que o produto permite ("Vamos colocar
+   Nutella por cima? Com morango fica perfeito, é só + R$ 4,50.") e, logo depois do "Então ficou assim o seu pedido", a
+   promoção do dia no jeito do dono (28/12), com a foto: "Vamos aproveitar e já levar a promoção da Salada de Fruta
+   500ml? Ela é R$ 32,90 e tá saindo só por R$ 28,95 hoje. Você pode escolher até 4 frutas e 2 adicionais, sai muito bem
+   aqui." + "Vamos aproveitar? Se quiser, já te mando as opções pra escolher e eu adiciono ela no seu pedido."
+   (valores e escolhas sempre do cardápio). NUNCA dá a saída na oferta ("ou posso confirmar assim?", "ou quer desse
+   jeito?"): só quando o cliente diz não ele aceita ("Tudo bem!") e segue. Se escapar, o servidor tira essa frase.
    Conversa que parou no meio (painel > Atendente > "Conversa que parou no meio": Não retomar / 20 / 30 / 45 min / 1 h,
    padrão 30 min): se o cliente para de responder com um pedido em andamento ou depois de ver produtos, o atendente manda
    UMA mensagem gentil lembrando o que faltava ("Seu açaí ficou guardadinho aqui, só falta o endereço. Ainda quer?").
