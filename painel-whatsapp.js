@@ -21,7 +21,7 @@
     ["teste", "Só teste", "Responde só os números de teste."],
     ["ligado", "Ligado", "Responde todos os clientes."],
   ];
-  const S = { aba: null, estado: null, erroLinha: "", conversas: [], assConv: "", aberta: null, fio: null, assFio: "", blobs: new Map(), timer: 0, sim: [], simVer: [], simFotos: [], simEsperando: false, pendentes: 0, contado: 0 };
+  const S = { aba: null, estado: null, erroLinha: "", conversas: [], assConv: "", aberta: null, fio: null, assFio: "", blobs: new Map(), timer: 0, sim: [], simVer: [], simFotos: [], simEstado: {}, simEsperando: false, pendentes: 0, contado: 0 };
 
   // ---------- servidor da loja ----------
   async function api(caminho, corpo, ms) {
@@ -306,13 +306,15 @@
     const e = S.estado || {}, at = (e.atendente && e.atendente.config) || {}, s = (e.atendente && e.atendente.saude) || null;
     const nota = $("#wa-modo-nota", el);
     if (nota) nota.textContent = at.modo === "teste" && !(at.numerosTeste || []).length ? "No modo “Só teste” sem número de teste, ninguém recebe resposta. Coloque um número abaixo."
+      : at.modo === "teste" ? "No modo “Só teste”, o pedido fechado na conversa não vai para a cozinha."
       : at.modo === "ligado" && e.status !== "conectado" ? "Ligado, mas sem número conectado: conecte o número em Conexão." : at.modo === "ligado" ? "O atendente responde todos os clientes que escreverem para o número da loja." : "";
     const ch = $("#wa-chave-st", el), k = e.chave || {};
     if (ch) ch.innerHTML = k.tem ? `<b class="wa-ok">Chave salva · termina em ${esc(k.fim)}</b> Para trocar, cole a nova e salve.` : `<b class="wa-falta">Nenhuma chave.</b> Crie em platform.claude.com e cole aqui.`;
     const info = $("#wa-info", el);
     if (info) info.innerHTML = s ? `<dt>Cardápio</dt><dd>${s.produtos} produtos e ${s.fotos} fotos, lidos do site${s.cardapioLido ? ` às ${esc(hm(s.cardapioLido))}` : ""}${s.erroCardapio ? ` · <span class="wa-falta">última leitura falhou</span>` : ""}</dd>
       <dt>Preços, fotos e taxas</dt><dd>Os mesmos do cardápio do site. Produto travado ou pausado ele não oferece.</dd>
-      <dt>Pedidos</dt><dd>Manda o link do cardápio para pedir e responde em que etapa está o pedido do cliente.</dd>
+      <dt>Pedidos</dt><dd>Anota o pedido na conversa (escolhas, entrega, pagamento), confere o total com a conta do cardápio e, quando o cliente confirma, manda para a cozinha como um pedido do site. Responde também em que etapa está o pedido.</dd>
+      <dt>Vendas</dt><dd>Mostra fotos e promoções e oferece um adicional, uma bebida ou um tamanho maior antes de fechar.</dd>
       <dt>Modelo</dt><dd>${esc(/haiku/.test(s.modelo) ? "Claude Haiku (o mais econômico)" : s.modelo)}</dd>
       <dt>Respostas hoje</dt><dd class="num">${s.hojeRespostas || 0}</dd>` : `<dt>Situação</dt><dd class="wa-falta">O atendente não respondeu agora.</dd>`;
   }
@@ -332,7 +334,7 @@
     const corpo = $("#wa-corpo", el); if (!corpo) return;
     corpo.innerHTML = `<div class="wa-teste">
       <div class="wa-teste-lado"><span class="olho">Testar sem WhatsApp</span><h2 class="h2">Converse como se fosse um cliente</h2>
-        <p class="nota">O atendente responde aqui com o cardápio, os preços e as fotos de agora. Nada vai para o WhatsApp. Cada resposta custa cerca de um décimo de centavo de dólar na Anthropic.</p>
+        <p class="nota">O atendente responde e anota o pedido aqui, com o cardápio, os preços e as fotos de agora. Nada vai para o WhatsApp nem para a cozinha. Uma conversa até fechar o pedido custa cerca de 1 centavo de dólar na Anthropic.</p>
         <label class="cp"><span>Testar “cadê meu pedido” com o número</span><input id="wa-sim-num" inputmode="tel" placeholder="(69) 99999-9999 (opcional)"></label>
         <button class="bt linha" data-wa-sim-limpar>Começar de novo</button></div>
       <section class="wa-fio wa-sim"><div class="wa-msgs" id="wa-sim-msgs"></div>
@@ -344,7 +346,7 @@
     const cx = $("#wa-sim-msgs", el); if (!cx) return;
     cx.innerHTML = (S.simVer.length ? S.simVer.map(m => m.quem === "nota" ? `<p class="wa-nota-sist${m.ok ? " ok" : ""}">${esc(m.texto)}</p>`
       : `<div class="wa-b ${m.quem === "cliente" ? "wa-cli" : "wa-nos"}">${m.quem === "cliente" ? "" : `<span class="quem">Atendente</span>`}${m.foto ? `<img src="${esc(m.foto)}" alt="${esc(m.texto)}">` : ""}<span class="wa-t">${fmt(m.texto)}</span></div>`).join("")
-      : `<p class="wa-sim-dica">Experimente: “quanto custa o fondue clássico?”, “vocês entregam no Centro?”, “tem foto do espeto de morango?”</p>`)
+      : `<p class="wa-sim-dica">Experimente fazer um pedido: “oi”, “quero um fondue clássico”… e vá respondendo como um cliente.</p>`)
       + (S.simEsperando ? `<div class="wa-b wa-nos wa-digitando" aria-label="Digitando"><i></i><i></i><i></i></div>` : "");
     cx.scrollTop = cx.scrollHeight;
   }
@@ -353,12 +355,14 @@
     if (!texto || S.simEsperando) return;
     t.value = ""; S.simVer.push({ quem: "cliente", texto }); S.simEsperando = true; desenharSim(el);
     try {
-      const r = await api("/simular", { historico: S.sim, texto, nome: "Cliente de teste", numero: numeroCompleto(($("#wa-sim-num", el) || {}).value), fotosEnviadas: S.simFotos }, 95000);
+      const r = await api("/simular", Object.assign({}, S.simEstado, { historico: S.sim, texto, nome: "Cliente de teste", numero: numeroCompleto(($("#wa-sim-num", el) || {}).value), fotosEnviadas: S.simFotos }), 120000);
       if (r.erro) { S.simVer.push({ quem: "nota", texto: r.erro }); }
       else {
         (r.mensagens || []).forEach((m, i) => { S.simVer.push({ quem: "atendente", texto: m }); if (i === 0) (r.fotos || []).forEach(f => { if (f.url) S.simVer.push({ quem: "atendente", texto: f.nome, foto: f.url }); }); });
         if (!(r.mensagens || []).length) (r.fotos || []).forEach(f => { if (f.url) S.simVer.push({ quem: "atendente", texto: f.nome, foto: f.url }); });
+        if (r.pedido) S.simVer.push({ quem: "nota", ok: true, texto: `Pedido nº ${r.pedido.numero} fechado: ${r.pedido.total}. No teste, o pedido não vai para a cozinha.` });
         if (r.passar_para_pessoa) S.simVer.push({ quem: "nota", texto: `Aqui o atendente chamaria uma pessoa da loja${r.resumo_para_dono ? ": " + r.resumo_para_dono : "."}` });
+        S.simEstado = { rascunho: r.rascunho || null, pedidosFeitos: r.pedidosFeitos || [], ultimoPedido: r.ultimoPedido || null };
         S.sim.push({ role: "user", content: texto }, { role: "assistant", content: [...(r.mensagens || []), ...(r.fotos || []).map(f => `[enviou a foto: ${f.nome}]`)].join("\n") || "[sem resposta]" });
         S.simFotos.push(...(r.fotos || []).map(f => f.nome));
       }
@@ -429,6 +433,6 @@
       return;
     }
     if (t.closest("[data-wa-simular]")) return simular(el);
-    if (t.closest("[data-wa-sim-limpar]")) { S.sim = []; S.simVer = []; S.simFotos = []; desenharSim(el); }
+    if (t.closest("[data-wa-sim-limpar]")) { S.sim = []; S.simVer = []; S.simFotos = []; S.simEstado = {}; desenharSim(el); }
   }
 })();

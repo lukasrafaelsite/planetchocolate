@@ -1092,6 +1092,7 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .wa-sim{height:min(640px,calc(100dvh - 240px))}
 .wa-sim-dica{align-self:center;max-width:36ch;margin:auto 0;padding:14px 18px;border-radius:16px;text-align:center;font-size:14px;color:var(--txt2);background:var(--sup)}
 .wa-nota-sist{align-self:center;max-width:90%;padding:8px 14px;border-radius:12px;font-size:13.5px;text-align:center;color:#7A1F12;background:#FDE6E1}
+.wa-nota-sist.ok{color:#1B5E36;background:#E3F4E8;box-shadow:inset 0 0 0 1.5px rgba(42,123,75,.35);font-weight:700}
 .wa-digitando{display:flex;gap:5px;padding:14px 16px}
 .wa-digitando i{width:7px;height:7px;border-radius:50%;background:var(--caramelo2);animation:wa-pula 1.1s ease-in-out infinite}
 .wa-digitando i:nth-child(2){animation-delay:.15s}

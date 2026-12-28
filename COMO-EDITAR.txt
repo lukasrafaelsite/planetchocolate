@@ -317,10 +317,17 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    - Conexão: QR para conectar o número (Aparelhos conectados > Conectar aparelho) ou código pelo número; Desconectar.
    - Atendente: Desligado / Só teste (responde só os números de teste) / Ligado (todos); números de teste; o WhatsApp que
      recebe o aviso quando o atendente passa para uma pessoa; a chave da Anthropic (testada antes de salvar).
-   - Testar: conversa com o atendente aqui mesmo, sem WhatsApp (cada resposta custa uns US$ 0,0003).
+   - Testar: conversa com o atendente aqui mesmo, sem WhatsApp e sem mandar pedido para a cozinha (uma conversa até fechar
+     o pedido custa uns US$ 0,01).
    O atendente lê o cardápio do site (dados.js + o salvo no painel, sem travados/pausados) a cada 3 minutos: preços,
-   tamanhos, o que vem incluso, adicionais, fotos, horário, bairros e taxas. Para pedir, manda o link do cardápio; responde
-   em que etapa está o pedido do cliente (pc_pedidos_do_telefone); reclamação/problema → passa para uma pessoa.
+   tamanhos, o que vem incluso, adicionais, fotos, promoções, horário, bairros e taxas.
+   Ele VENDE E ANOTA O PEDIDO NA CONVERSA (não manda link): mostra fotos e promoções, pergunta as escolhas, oferece uma vez
+   algo a mais (adicional, bebida, tamanho maior, promoção), pergunta entrega/retirada, endereço, pagamento (troco) e
+   descartáveis, confere o total com a MESMA conta do cardápio (ferramenta calcular_pedido, nunca de cabeça) e, quando o
+   cliente confirma o resumo, registra o pedido igual a um pedido do site (pc_pedido_novo, an = "whatsapp"): vai para a
+   página das operadoras, a impressora e o aviso do aplicativo. Com a loja fechada, não fecha pedido.
+   No modo "Só teste" o pedido fechado NÃO vai para a cozinha (config pedidosDeVerdadeNoTeste no servidor).
+   Responde em que etapa está o pedido do cliente (pc_pedidos_do_telefone); reclamação/problema → passa para uma pessoa.
 
 PÁGINA DAS OPERADORAS (planetchocolate.vercel.app/operadora)
    Para as funcionárias verem e tocarem os pedidos, no formato da central de pedidos:
