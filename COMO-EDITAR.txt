@@ -351,6 +351,9 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    pergunta. Monta todos os itens do último pedido no mesmo tamanho e segue para o resumo e a promoção do dia.
    Jeito de escrever: várias mensagens curtas (uma ideia cada, até 4 por resposta), não um textão; emoji com gosto
    (😍 😋 🍓 🍫 🥰), 1 ou 2 na maioria das mensagens.
+   Nome do cliente (pedido do dono, 28/12: "fala muito o nome, fica falso"): só no cumprimento do começo e na mensagem
+   que fecha o pedido; usa o nome que está nos pedidos (o do WhatsApp pode ser apelido). Se o nome escapar no meio da
+   conversa, o servidor tira da frase ("Feito, Marta! Um morango…" vira "Feito! Um morango…").
    Descobre do que a pessoa gosta: quando está indecisa, pergunta uma coisa por vez (pra você ou pra dividir? fruta,
    gelado ou bem chocolatudo? qual chocolate?) e indica até 2 produtos dizendo por quê. O que ela revela (ex.: "prefere
    meio amargo", "divide com o namorado") fica guardado no servidor da loja (agente/dados/clientes) e aparece no painel,
