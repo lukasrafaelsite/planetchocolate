@@ -331,13 +331,31 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    pagamento → nome e sobrenome → cria o pedido: "foi criado e já vai para a produção; quando o entregador sair, te aviso".
    E avisa mesmo: quando o pedido passa para "saiu com o motoboy" (ou "pronto" na retirada), manda a mensagem ao cliente
    (uma vez só, até 8 h depois do pedido; não avisa com o atendente desligado).
-   Ele VENDE E ANOTA O PEDIDO NA CONVERSA (não manda link): mostra fotos e promoções, pergunta as escolhas, oferece uma vez
-   algo a mais (adicional, bebida, tamanho maior, promoção), pergunta entrega/retirada, endereço, pagamento (troco) e
+   Ele VENDE E ANOTA O PEDIDO NA CONVERSA (não manda link): mostra fotos e promoções, pergunta as escolhas, oferece
+   algo a mais (veja "Oferece algo a mais" abaixo), pergunta entrega/retirada, endereço, pagamento (troco) e
    descartáveis, confere o total com a MESMA conta do cardápio (ferramenta calcular_pedido, nunca de cabeça) e, quando o
    cliente confirma o resumo, registra o pedido igual a um pedido do site (pc_pedido_novo, an = "whatsapp"): vai para a
    página das operadoras, a impressora e o aviso do aplicativo. Com a loja fechada, não fecha pedido.
    No modo "Só teste" o pedido fechado NÃO vai para a cozinha (config pedidosDeVerdadeNoTeste no servidor).
    Responde em que etapa está o pedido do cliente (pc_pedidos_do_telefone); reclamação/problema → passa para uma pessoa.
+   Lembra do cliente (pedido do dono, 28/12; precisa do banco/atendente.sql rodado uma vez): lê os últimos 6 pedidos do
+   número (site e WhatsApp, com as escolhas), quantos já fez, o nome e o endereço da última entrega (pc_atendente_cliente,
+   que só responde com o segredo do servidor da loja; aqui no SQL fica só o hash). Com isso: cumprimenta pelo nome
+   ("que bom te ver de novo"), pergunta UMA vez se gostou do último pedido entregue (de 2 h a 45 dias), oferece repetir
+   o mesmo, confirma "entrego no mesmo endereço?", pergunta "vai ser no Pix de novo?" e não pede o nome de novo.
+   Se a pessoa não gostou, pede desculpas e passa para uma pessoa. Sem o SQL, segue funcionando sem o histórico.
+   Descobre do que a pessoa gosta: quando está indecisa, pergunta uma coisa por vez (pra você ou pra dividir? fruta,
+   gelado ou bem chocolatudo? qual chocolate?) e indica até 2 produtos dizendo por quê. O que ela revela (ex.: "prefere
+   meio amargo", "divide com o namorado") fica guardado no servidor da loja (agente/dados/clientes) e aparece no painel,
+   na conversa aberta, como "Ele já sabe". Nunca guarda telefone, endereço, documento ou pagamento.
+   Oferece algo a mais (no máximo 2 vezes no pedido, sem insistir): um adicional que o produto permite ("Quer Nutella
+   por cima? + R$ 4,50") e, junto do "Então ficou assim o seu pedido", algo que combine, de preferência a promoção do
+   dia ("Quer aproveitar e levar a Salada de Fruta 500ml, que está com desconto hoje? Ou posso confirmar assim?").
+   Conversa que parou no meio (painel > Atendente > "Conversa que parou no meio": Não retomar / 20 / 30 / 45 min / 1 h,
+   padrão 30 min): se o cliente para de responder com um pedido em andamento ou depois de ver produtos, o atendente manda
+   UMA mensagem gentil lembrando o que faltava ("Seu açaí ficou guardadinho aqui, só falta o endereço. Ainda quer?").
+   Uma vez por conversa e por dia, só com a loja aberta, até 3 h depois; se o cliente disse que não quer ou se despediu,
+   não manda. No Testar, o botão "Cliente parou de responder" mostra essa mensagem.
 
 PÁGINA DAS OPERADORAS (planetchocolate.vercel.app/operadora)
    Para as funcionárias verem e tocarem os pedidos, no formato da central de pedidos:

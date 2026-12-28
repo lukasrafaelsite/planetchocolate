@@ -21,7 +21,9 @@
     ["teste", "Só teste", "Responde só os números de teste."],
     ["ligado", "Ligado", "Responde todos os clientes."],
   ];
-  const S = { aba: null, estado: null, erroLinha: "", conversas: [], assConv: "", aberta: null, fio: null, assFio: "", blobs: new Map(), timer: 0, sim: [], simVer: [], simFotos: [], simEstado: {}, simEsperando: false, pendentes: 0, contado: 0 };
+  // quando o atendente retoma a conversa que parou no meio do pedido (0 = não retoma)
+  const TEMPOS_RETOMAR = [[0, "Não retomar"], [20, "20 min"], [30, "30 min"], [45, "45 min"], [60, "1 hora"]];
+  const S = { aba: null, estado: null, erroLinha: "", conversas: [], assConv: "", aberta: null, fio: null, assFio: "", blobs: new Map(), timer: 0, sim: [], simVer: [], simFotos: [], simEstado: {}, simPerfil: {}, simEsperando: false, pendentes: 0, contado: 0 };
 
   // ---------- servidor da loja ----------
   async function api(caminho, corpo, ms) {
@@ -185,7 +187,7 @@
     if (!f || f.id !== S.aberta) { if (novo) alvo.innerHTML = `<p class="nota wa-carregando">Carregando a conversa…</p>`; return; }
     if (f.erro) { alvo.innerHTML = `<p class="nota wa-carregando">${esc(f.erro)}</p>`; return; }
     const c = Object.assign({}, f.resumo || {}, { pausa: f.pausa });
-    const ass = (f.mensagens || []).length + "|" + ((f.mensagens || []).slice(-1)[0] || {}).id + "|" + JSON.stringify(f.pausa) + "|" + (P.E.pedidos || []).length;
+    const ass = (f.mensagens || []).length + "|" + ((f.mensagens || []).slice(-1)[0] || {}).id + "|" + JSON.stringify(f.pausa) + "|" + JSON.stringify(f.ficha && f.ficha.gostos) + "|" + (P.E.pedidos || []).length;
     if (ass === S.assFio && $("#wa-msgs", alvo)) return;
     const primeiraVez = !$("#wa-msgs", alvo) || alvo.dataset.id !== S.aberta;
     const caixa = $("#wa-msgs", alvo), noFim = !caixa || caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80;
@@ -197,7 +199,8 @@
         <div class="wa-fio-quem"><h2>${esc(nomeDe(c))}</h2><small>${c.numero ? `<a href="https://wa.me/${esc(String(c.numero).replace(/\D/g, ""))}" target="_blank" rel="noopener">${esc(fone(c.numero))}</a>` : "Número escondido pelo WhatsApp"}</small></div>
         ${c.pausa ? `<div class="wa-pausa${precisaPessoa(c) ? " pessoa" : ""}"><span>${precisaPessoa(c) ? `<b>Precisa de você.</b> ${esc(c.pausa.resumo || "")}` : "Atendente pausado nesta conversa"}<small>até ${esc(hm(c.pausa.pausadoAte))}${diaLocal(c.pausa.pausadoAte) !== diaLocal(Date.now()) ? " de " + esc(dm(c.pausa.pausadoAte)) : ""}</small></span><button class="bt linha mini" data-wa-retomar>Voltar o atendente</button></div>` : ""}
       </header>
-      ${peds.length ? `<div class="wa-peds" aria-label="Pedidos deste cliente">${peds.slice(0, 6).map(p => `<div class="wa-ped${desta.has(p.id || p.numero) ? " desta" : ""}">${ICO.recibo}<span><b>Pedido nº ${esc(p.numero)}</b><small>${esc(dm(p.quando))} às ${esc(hm(p.quando))} · ${esc(brl(p.total))}</small><em>${esc(ETAPA[p.status] || p.status)}${desta.has(p.id || p.numero) ? " · desta conversa" : ""}</em></span></div>`).join("")}</div>` : ""}`;
+      ${peds.length ? `<div class="wa-peds" aria-label="Pedidos deste cliente">${peds.slice(0, 6).map(p => `<div class="wa-ped${desta.has(p.id || p.numero) ? " desta" : ""}">${ICO.recibo}<span><b>Pedido nº ${esc(p.numero)}</b><small>${esc(dm(p.quando))} às ${esc(hm(p.quando))} · ${esc(brl(p.total))}</small><em>${esc(ETAPA[p.status] || p.status)}${desta.has(p.id || p.numero) ? " · desta conversa" : ""}</em></span></div>`).join("")}</div>` : ""}
+      ${f.ficha && (f.ficha.gostos || []).length ? `<div class="wa-ficha" aria-label="O que o atendente já sabe deste cliente"><span class="olho">Ele já sabe</span><ul>${f.ficha.gostos.map(g => `<li>${esc(g)}</li>`).join("")}</ul></div>` : ""}`;
     let ultimoDia = "";
     const msgs = (f.mensagens || []).map(m => {
       const d = diaLocal(m.quando), sep = d !== ultimoDia ? `<span class="wa-dia">${d === diaLocal(Date.now()) ? "Hoje" : esc(dm(m.quando))}</span>` : "";
@@ -296,6 +299,8 @@
       <section class="wa-card"><h3>Aviso quando precisar de alguém</h3><p class="nota">Quando o atendente passar o cliente para uma pessoa, este WhatsApp recebe um aviso com o resumo e o link da conversa.</p>
         <label class="cp"><input id="wa-aviso" inputmode="tel" placeholder="(69) 99999-9999" value="${esc(at.numeroAviso ? fone(at.numeroAviso) : "")}" data-wa-enter="#wa-aviso-bt"></label>
         <button class="bt cara" id="wa-aviso-bt" data-wa-salvar-aviso>Salvar</button></section>
+      <section class="wa-card"><h3>Conversa que parou no meio</h3><p class="nota">Se o cliente parar de responder antes de fechar o pedido, o atendente manda uma mensagem gentil, uma vez só, lembrando o que faltava. Só com a loja aberta.</p>
+        <div class="wa-tempos" role="radiogroup" aria-label="Quando retomar a conversa">${TEMPOS_RETOMAR.map(([v, t]) => { const r = at.recuperar || {}, on = v ? r.ligado !== false && +r.depoisMinutos === v : r.ligado === false; return `<button role="radio" aria-checked="${on}" class="${on ? "on" : ""}" data-wa-retomar-min="${v}">${t}</button>`; }).join("")}</div></section>
       <section class="wa-card"><h3>Chave da Anthropic</h3><p class="nota" id="wa-chave-st"></p>
         <div class="wa-linha-campo"><input class="cx" type="password" id="wa-chave" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-wa-enter="#wa-chave-bt" aria-label="Chave da Anthropic"><button class="bt cara" id="wa-chave-bt" data-wa-salvar-chave>Salvar</button></div></section>
       <section class="wa-card wa-info"><h3>O que ele sabe</h3><dl id="wa-info"></dl><button class="bt linha" data-wa-aba="testar">Testar o atendente</button></section>
@@ -314,7 +319,8 @@
     if (info) info.innerHTML = s ? `<dt>Cardápio</dt><dd>${s.produtos} produtos e ${s.fotos} fotos, lidos do site${s.cardapioLido ? ` às ${esc(hm(s.cardapioLido))}` : ""}${s.erroCardapio ? ` · <span class="wa-falta">última leitura falhou</span>` : ""}</dd>
       <dt>Preços, fotos e taxas</dt><dd>Os mesmos do cardápio do site. Produto travado ou pausado ele não oferece.</dd>
       <dt>Pedidos</dt><dd>Anota o pedido na conversa (escolhas, entrega, pagamento), confere o total com a conta do cardápio e, quando o cliente confirma, manda para a cozinha como um pedido do site. Responde também em que etapa está o pedido.</dd>
-      <dt>Vendas</dt><dd>Mostra fotos e promoções e oferece um adicional, uma bebida ou um tamanho maior antes de fechar.</dd>
+      <dt>Vendas</dt><dd>Mostra fotos, descobre do que a pessoa gosta para indicar e, antes de fechar, oferece um adicional que o produto permite e algo que combine com o pedido (de preferência a promoção do dia), sem insistir.</dd>
+      <dt>Clientes</dt><dd>Lembra dos pedidos de quem já comprou: pergunta se gostou do último, oferece repetir, confirma o mesmo endereço e guarda o que a pessoa gosta para a próxima vez.</dd>
       <dt>Modelo</dt><dd>${esc(/haiku/.test(s.modelo) ? "Claude Haiku (o mais econômico)" : s.modelo)}</dd>
       <dt>Respostas hoje</dt><dd class="num">${s.hojeRespostas || 0}</dd>` : `<dt>Situação</dt><dd class="wa-falta">O atendente não respondeu agora.</dd>`;
   }
@@ -335,8 +341,9 @@
     corpo.innerHTML = `<div class="wa-teste">
       <div class="wa-teste-lado"><span class="olho">Testar sem WhatsApp</span><h2 class="h2">Converse como se fosse um cliente</h2>
         <p class="nota">O atendente responde e anota o pedido aqui, com o cardápio, os preços e as fotos de agora. Nada vai para o WhatsApp nem para a cozinha. Uma conversa até fechar o pedido custa cerca de 1 centavo de dólar na Anthropic.</p>
-        <label class="cp"><span>Testar “cadê meu pedido” com o número</span><input id="wa-sim-num" inputmode="tel" placeholder="(69) 99999-9999 (opcional)"></label>
-        <button class="bt linha" data-wa-sim-limpar>Começar de novo</button></div>
+        <label class="cp"><span>Número do cliente (opcional)</span><input id="wa-sim-num" inputmode="tel" placeholder="(69) 99999-9999"></label>
+        <p class="nota wa-sim-num-nota">Com o número de quem já pediu, ele lembra dos pedidos dessa pessoa (pergunta se gostou, oferece repetir, confirma o endereço) e responde “cadê meu pedido”.</p>
+        <div class="wa-sim-acoes"><button class="bt linha" data-wa-sim-sumiu>Cliente parou de responder</button><button class="bt linha" data-wa-sim-limpar>Começar de novo</button></div></div>
       <section class="wa-fio wa-sim"><div class="wa-msgs" id="wa-sim-msgs"></div>
         <div class="wa-resp"><textarea id="wa-sim-txt" rows="1" placeholder="Escreva como o cliente escreveria…"></textarea><button class="bt cara so-ic" id="wa-sim-bt" data-wa-simular aria-label="Enviar">${ICO.enviar}</button></div></section>
     </div>`;
@@ -344,20 +351,25 @@
   }
   function desenharSim(el) {
     const cx = $("#wa-sim-msgs", el); if (!cx) return;
-    cx.innerHTML = (S.simVer.length ? S.simVer.map(m => m.quem === "nota" ? `<p class="wa-nota-sist${m.ok ? " ok" : ""}">${esc(m.texto)}</p>`
+    cx.innerHTML = (S.simVer.length ? S.simVer.map(m => m.quem === "nota" ? `<p class="wa-nota-sist${m.ok ? " ok" : m.info ? " info" : ""}">${esc(m.texto)}</p>`
       : `<div class="wa-b ${m.quem === "cliente" ? "wa-cli" : "wa-nos"}${m.foto ? " wa-com-foto" : ""}">${m.quem === "cliente" ? "" : `<span class="quem">Atendente</span>`}${m.foto ? `<img src="${esc(m.foto)}" alt="${esc(m.nomeFoto || "Foto do produto")}">` : ""}${m.texto ? `<span class="wa-t">${fmt(m.texto)}</span>` : ""}</div>`).join("")
       : `<p class="wa-sim-dica">Experimente fazer um pedido: “oi”, “quero um fondue clássico”… e vá respondendo como um cliente.</p>`)
       + (S.simEsperando ? `<div class="wa-b wa-nos wa-digitando" aria-label="Digitando"><i></i><i></i><i></i></div>` : "");
     cx.scrollTop = cx.scrollHeight;
   }
-  async function simular(el) {
-    const t = $("#wa-sim-txt", el); const texto = t && t.value.trim();
-    if (!texto || S.simEsperando) return;
-    t.value = ""; S.simVer.push({ quem: "cliente", texto }); S.simEsperando = true; desenharSim(el);
+  // retomar: testa a mensagem que o atendente manda quando o cliente para de responder no meio do pedido
+  async function simular(el, retomar) {
+    const t = $("#wa-sim-txt", el); const texto = retomar ? "" : t && t.value.trim();
+    if ((!texto && !retomar) || S.simEsperando) return;
+    if (retomar && !S.sim.length) return aviso("Converse um pouco com o atendente antes.");
+    if (!retomar) { t.value = ""; S.simVer.push({ quem: "cliente", texto }); }
+    S.simEsperando = true; desenharSim(el);
     try {
-      const r = await api("/simular", Object.assign({}, S.simEstado, { historico: S.sim, texto, nome: "Cliente de teste", numero: numeroCompleto(($("#wa-sim-num", el) || {}).value), fotosEnviadas: S.simFotos }), 120000);
+      const r = await api("/simular", Object.assign({}, S.simEstado, { historico: S.sim, texto, retomar: !!retomar, perfil: S.simPerfil, nome: "Cliente de teste", numero: numeroCompleto(($("#wa-sim-num", el) || {}).value), fotosEnviadas: S.simFotos }), 120000);
       if (r.erro) { S.simVer.push({ quem: "nota", texto: r.erro }); }
       else {
+        if (r.retomada) S.simVer.push({ quem: "nota", info: true, texto: `${r.retomadaMinutos === 60 ? "1 hora" : (r.retomadaMinutos || 30) + " minutos"} depois, sem resposta do cliente…` });
+        if (r.retomada && !(r.mensagens || []).length) S.simVer.push({ quem: "nota", info: true, texto: "O atendente achou melhor não mandar nada: a conversa já tinha terminado." });
         const msgs = (r.mensagens || []).map(m => typeof m === "string" ? { texto: m, foto: null } : m);
         for (let i = 0; i < msgs.length; i++) {
           const m = msgs[i];
@@ -368,8 +380,12 @@
         }
         if (r.pedido) S.simVer.push({ quem: "nota", ok: true, texto: `Pedido nº ${r.pedido.numero} fechado: ${r.pedido.total}. No teste, o pedido não vai para a cozinha.` });
         if (r.passar_para_pessoa) S.simVer.push({ quem: "nota", texto: `Aqui o atendente chamaria uma pessoa da loja${r.resumo_para_dono ? ": " + r.resumo_para_dono : "."}` });
+        if ((r.anotou || []).length) S.simVer.push({ quem: "nota", info: true, texto: `Anotou na ficha do cliente: ${r.anotou.join("; ")}` });
         S.simEstado = { rascunho: r.rascunho || null, pedidosFeitos: r.pedidosFeitos || [], ultimoPedido: r.ultimoPedido || null };
-        S.sim.push({ role: "user", content: texto }, { role: "assistant", content: msgs.map(m => (m.foto ? `[enviou a foto: ${m.foto.nome}] ` : "") + m.texto).join("\n") || "[sem resposta]" });
+        if (r.perfil) S.simPerfil = r.perfil;
+        const nossa = msgs.map(m => (m.foto ? `[enviou a foto: ${m.foto.nome}] ` : "") + m.texto).join("\n");
+        if (!retomar) S.sim.push({ role: "user", content: texto }, { role: "assistant", content: nossa || "[sem resposta]" });
+        else if (nossa) S.sim.push({ role: "assistant", content: nossa });
         S.simFotos.push(...msgs.filter(m => m.foto).map(m => m.foto.nome));
       }
     } catch (x) { S.simVer.push({ quem: "nota", texto: erroRede(x) }); }
@@ -426,6 +442,12 @@
       return salvarAtendente(el, { numerosTeste: l }, l.length ? `${l.length} ${l.length === 1 ? "número de teste salvo" : "números de teste salvos"}` : "Números de teste apagados");
     }
     if (t.closest("[data-wa-salvar-aviso]")) return salvarAtendente(el, { numeroAviso: numeroCompleto($("#wa-aviso", el).value) }, "Número para aviso salvo");
+    const tempo = t.closest("[data-wa-retomar-min]");
+    if (tempo) {
+      const v = +tempo.dataset.waRetomarMin, at = (S.estado && S.estado.atendente && S.estado.atendente.config) || {}, r = at.recuperar || {};
+      return salvarAtendente(el, { recuperar: v ? { ligado: true, depoisMinutos: v } : { ligado: false, depoisMinutos: +r.depoisMinutos || 30 } },
+        v ? `Retoma a conversa parada depois de ${v === 60 ? "1 hora" : v + " minutos"}` : "Não retoma conversa parada");
+    }
     if (t.closest("[data-wa-salvar-chave]")) {
       const b = t.closest("[data-wa-salvar-chave]"), campo = $("#wa-chave", el);
       if (!campo.value.trim()) return aviso("Cole a chave antes de salvar.");
@@ -439,6 +461,7 @@
       return;
     }
     if (t.closest("[data-wa-simular]")) return simular(el);
-    if (t.closest("[data-wa-sim-limpar]")) { S.sim = []; S.simVer = []; S.simFotos = []; S.simEstado = {}; desenharSim(el); }
+    if (t.closest("[data-wa-sim-sumiu]")) return simular(el, true);
+    if (t.closest("[data-wa-sim-limpar]")) { S.sim = []; S.simVer = []; S.simFotos = []; S.simEstado = {}; S.simPerfil = {}; desenharSim(el); }
   }
 })();
