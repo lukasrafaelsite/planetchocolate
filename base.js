@@ -399,6 +399,8 @@
     BASE.mudarStatus = (qual, status) => rpcEquipe("pc_status", { pedido: +qual, novo: status }).then(() => { mov.lido = 0; if (status === "entregue") avisarConcluido(qual); });
     BASE.vendaManual = v => rpcEquipe("pc_venda_manual", { v }).then(r => { mov.lido = 0; return r; });
     BASE.baixa = (qual, m) => rpcEquipe("pc_baixa", { pedido: +qual, mudanca: m }).then(() => { mov.lido = 0; });
+    // servidor do WhatsApp da loja (painel-whatsapp.js): entra com o mesmo login do painel
+    BASE.tokenPainel = forcar => tokenValido(!!forcar);
     // página das operadoras (banco/operadoras.sql): sem data = tudo; com data = só o que mudou
     BASE.operacao = aPartir => rpcEquipe("pc_operacao", { a_partir: aPartir || null });
     BASE.pausar = (qual, pausar) => rpcEquipe("pc_pausar", { produto: String(qual), pausar: !!pausar });

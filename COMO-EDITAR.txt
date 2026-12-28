@@ -305,6 +305,23 @@ IMPRESSORA DE CUPOM (painel > Impressora, no menu; ou o botão "Impressora" da P
    A impressão sozinha roda só na janela do atalho, para o pedido não sair duas vezes. Sem o atalho, ligue
    "Imprimir também nesta janela": cada pedido abre a janela de impressão e é só apertar Imprimir.
 
+WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
+   O WhatsApp da loja fica conectado num servidor próprio da loja (Hostinger, fora deste site), com um atendente de IA
+   (Claude Haiku, conta da Anthropic da loja). O painel conversa com esse servidor com o mesmo login do painel
+   (o servidor confere no banco se é o dono). O código do servidor fica em Desktop\MR\atendente-planet (não vai para este Git).
+   - Conversas: todas as conversas do número, a mais nova primeiro. Etiquetas: "Precisa de você" (o atendente passou para
+     uma pessoa), "Atendente pausado" e "Pedido nº ..." (o cliente fez pedido pelo site com o mesmo número depois que a
+     conversa começou). Abrindo a conversa: mensagens, fotos e áudios do cliente, os pedidos dele (marcando os "desta
+     conversa") e a caixa para responder como a loja. Respondendo por aqui (ou pelo celular), o atendente fica quieto
+     naquela conversa por 12 horas; "Voltar o atendente" tira a pausa.
+   - Conexão: QR para conectar o número (Aparelhos conectados > Conectar aparelho) ou código pelo número; Desconectar.
+   - Atendente: Desligado / Só teste (responde só os números de teste) / Ligado (todos); números de teste; o WhatsApp que
+     recebe o aviso quando o atendente passa para uma pessoa; a chave da Anthropic (testada antes de salvar).
+   - Testar: conversa com o atendente aqui mesmo, sem WhatsApp (cada resposta custa uns US$ 0,0003).
+   O atendente lê o cardápio do site (dados.js + o salvo no painel, sem travados/pausados) a cada 3 minutos: preços,
+   tamanhos, o que vem incluso, adicionais, fotos, horário, bairros e taxas. Para pedir, manda o link do cardápio; responde
+   em que etapa está o pedido do cliente (pc_pedidos_do_telefone); reclamação/problema → passa para uma pessoa.
+
 PÁGINA DAS OPERADORAS (planetchocolate.vercel.app/operadora)
    Para as funcionárias verem e tocarem os pedidos, no formato da central de pedidos:
    - Meus pedidos: três colunas, Em análise > Em produção > Prontos e na rua. Cada cartão tem número, cliente,

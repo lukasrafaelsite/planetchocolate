@@ -51,7 +51,7 @@
   // no banco os eventos chegam somados (n = quantos); na demonstração, um por linha
   const qtdEv = e => e.n || 1;
   const P = window.PAINEL = { telas: {}, E };
-  const ORDEM = ["inicio", "producao", "financeiro", "relatorios", "cardapio", "clientes", "meta", "loja", "entregas", "impressora", "celular"];
+  const ORDEM = ["inicio", "producao", "whatsapp", "financeiro", "relatorios", "cardapio", "clientes", "meta", "loja", "entregas", "impressora", "celular"];
   let atual = "", novosAgora = new Set(), relogioTique = 0, pixVisto = 0;
 
   // ---------- contas usadas em mais de uma área ----------
@@ -155,7 +155,7 @@
   // ---------- menu ----------
   function pintarMenu() {
     const recebidos = emAberto().filter(p => p.status === "recebido").length, parados = abandonados().filter(c => !c.contatado).length;
-    const conta = { producao: recebidos, clientes: parados };
+    const conta = { producao: recebidos, clientes: parados, whatsapp: P.contaWhatsapp || 0 };   // whatsapp: conversas que pedem uma pessoa (painel-whatsapp.js)
     const botoes = ORDEM.filter(n => P.telas[n]).map(n => `<button data-ir="${n}" class="${n === atual ? "on" : ""}"${n === atual ? ' aria-current="page"' : ""}>${P.telas[n].icone}<span>${P.telas[n].rotulo}</span>${conta[n] ? `<b class="conta${n === "producao" ? " pulsa" : ""}">${conta[n]}</b>` : ""}</button>`).join("");
     const baixo = $("#nav-baixo"), rolado = baixo.scrollLeft;
     $("#nav-lado").innerHTML = botoes; baixo.innerHTML = botoes; baixo.scrollLeft = rolado;
