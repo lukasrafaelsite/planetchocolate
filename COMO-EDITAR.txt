@@ -351,6 +351,10 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    pergunta. Monta todos os itens do último pedido no mesmo tamanho e segue para o resumo e a promoção do dia.
    Jeito de escrever: várias mensagens curtas (uma ideia cada, até 4 por resposta), não um textão; emoji com gosto
    (😍 😋 🍓 🍫 🥰), 1 ou 2 na maioria das mensagens.
+   Áudio (28/12): entende os áudios dos clientes. O servidor da loja transcreve (faster-whisper "small", sem custo e
+   sem mandar o áudio para fora; ~3 s para um áudio de 15 s) usando os nomes do cardápio como dica (acerta Nutella,
+   Ovomaltine, Açaí SUPREMO) e o atendente responde por escrito. Se algo vier estranho (bairro, produto), ele confirma.
+   No painel > Atendente > "O que ele sabe" aparece "Áudio: entende…" quando está funcionando.
    Nome do cliente (pedido do dono, 28/12: "fala muito o nome, fica falso"): só no cumprimento do começo e na mensagem
    que fecha o pedido; usa o nome que está nos pedidos (o do WhatsApp pode ser apelido). Se o nome escapar no meio da
    conversa, o servidor tira da frase ("Feito, Marta! Um morango…" vira "Feito! Um morango…").

@@ -321,6 +321,7 @@
       <dt>Pedidos</dt><dd>Anota o pedido na conversa (escolhas, entrega, pagamento), confere o total com a conta do cardápio e, quando o cliente confirma, manda para a cozinha como um pedido do site. Responde também em que etapa está o pedido.</dd>
       <dt>Vendas</dt><dd>Mostra fotos, descobre do que a pessoa gosta para indicar e, antes de fechar, oferece um adicional que o produto permite e algo que combine com o pedido (de preferência a promoção do dia), sem insistir.</dd>
       <dt>Clientes</dt><dd>Lembra dos pedidos de quem já comprou: pergunta se gostou do último, oferece repetir, confirma o mesmo endereço e guarda o que a pessoa gosta para a próxima vez.</dd>
+      <dt>Áudio</dt><dd>${s.audio ? "Entende os áudios dos clientes: transcreve aqui no servidor da loja, em poucos segundos, e responde por escrito." : s.audioLigado ? `<span class="wa-falta">O ouvido não respondeu agora:</span> por enquanto ele pede para o cliente escrever.` : "Desligado: pede para o cliente escrever."}</dd>
       <dt>Modelo</dt><dd>${esc(/haiku/.test(s.modelo) ? "Claude Haiku (o mais econômico)" : s.modelo)}</dd>
       <dt>Respostas hoje</dt><dd class="num">${s.hojeRespostas || 0}</dd>` : `<dt>Situação</dt><dd class="wa-falta">O atendente não respondeu agora.</dd>`;
   }
