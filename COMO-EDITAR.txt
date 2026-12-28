@@ -358,12 +358,20 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    gelado ou bem chocolatudo? qual chocolate?) e indica até 2 produtos dizendo por quê. O que ela revela (ex.: "prefere
    meio amargo", "divide com o namorado") fica guardado no servidor da loja (agente/dados/clientes) e aparece no painel,
    na conversa aberta, como "Ele já sabe". Nunca guarda telefone, endereço, documento ou pagamento.
-   Oferece algo a mais como VENDEDOR (no máximo 2 vezes no pedido): um adicional que o produto permite ("Vamos colocar
-   Nutella por cima? Com morango fica perfeito, é só + R$ 4,50.") e, logo depois do "Então ficou assim o seu pedido", a
-   promoção do dia no jeito do dono (28/12), com a foto: "Vamos aproveitar e já levar a promoção da Salada de Fruta
-   500ml? Ela é R$ 32,90 e tá saindo só por R$ 28,95 hoje. Você pode escolher até 4 frutas e 2 adicionais, sai muito bem
-   aqui." + "Vamos aproveitar? Se quiser, já te mando as opções pra escolher e eu adiciono ela no seu pedido."
-   (valores e escolhas sempre do cardápio). NUNCA dá a saída na oferta ("ou posso confirmar assim?", "ou quer desse
+   Oferece algo a mais como VENDEDOR, no máximo 2 vezes no pedido e só se houver espaço (com cliente com pressa, que
+   responde seco ou que já recusou, oferece menos ou nada): um adicional que o produto permite ("Vamos colocar Nutella
+   por cima? Com morango fica perfeito, é só + R$ 4,50.") e, depois do "Então ficou assim o seu pedido", uma coisa para
+   acompanhar que VARIA de atendimento para atendimento (pedido do dono, 28/12): o servidor sorteia no começo de cada
+   atendimento se a sugestão é a promoção do dia (de preferência a que tem desconto), uma bebida ou outro produto que
+   combine; para quem já é cliente, evita repetir o tipo da última vez. Jeito de cada uma, com a foto:
+   - promoção: "Vamos aproveitar e já levar a promoção da Salada de Fruta 500ml? Ela é R$ 32,90 e tá saindo só por
+     R$ 28,95 hoje. Você pode escolher até 4 frutas e 2 adicionais, sai muito bem aqui." + "Vamos aproveitar? Se quiser,
+     já te mando as opções pra escolher e eu adiciono ela no seu pedido."
+   - bebida: "Vamos levar uma Coca-Cola geladinha pra acompanhar? 🥤 Sai por R$ 8,00 e combina demais com o açaí. Tem
+     Fanta e água também."
+   - outro produto: "Vamos levar também um Espeto de Morango? 🍓 Morango fresquinho coberto no chocolate que você
+     escolher, sai por R$ 14,90."
+   Valores e escolhas sempre do cardápio. NUNCA dá a saída na oferta ("ou posso confirmar assim?", "ou quer desse
    jeito?"): só quando o cliente diz não ele aceita ("Tudo bem!") e segue. Se escapar, o servidor tira essa frase.
    Conversa que parou no meio (painel > Atendente > "Conversa que parou no meio": Não retomar / 20 / 30 / 45 min / 1 h,
    padrão 30 min): se o cliente para de responder com um pedido em andamento ou depois de ver produtos, o atendente manda
