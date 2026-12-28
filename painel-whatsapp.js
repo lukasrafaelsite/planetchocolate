@@ -345,7 +345,7 @@
   function desenharSim(el) {
     const cx = $("#wa-sim-msgs", el); if (!cx) return;
     cx.innerHTML = (S.simVer.length ? S.simVer.map(m => m.quem === "nota" ? `<p class="wa-nota-sist${m.ok ? " ok" : ""}">${esc(m.texto)}</p>`
-      : `<div class="wa-b ${m.quem === "cliente" ? "wa-cli" : "wa-nos"}">${m.quem === "cliente" ? "" : `<span class="quem">Atendente</span>`}${m.foto ? `<img src="${esc(m.foto)}" alt="${esc(m.texto)}">` : ""}<span class="wa-t">${fmt(m.texto)}</span></div>`).join("")
+      : `<div class="wa-b ${m.quem === "cliente" ? "wa-cli" : "wa-nos"}${m.foto ? " wa-com-foto" : ""}">${m.quem === "cliente" ? "" : `<span class="quem">Atendente</span>`}${m.foto ? `<img src="${esc(m.foto)}" alt="${esc(m.nomeFoto || "Foto do produto")}">` : ""}${m.texto ? `<span class="wa-t">${fmt(m.texto)}</span>` : ""}</div>`).join("")
       : `<p class="wa-sim-dica">Experimente fazer um pedido: “oi”, “quero um fondue clássico”… e vá respondendo como um cliente.</p>`)
       + (S.simEsperando ? `<div class="wa-b wa-nos wa-digitando" aria-label="Digitando"><i></i><i></i><i></i></div>` : "");
     cx.scrollTop = cx.scrollHeight;
@@ -358,13 +358,19 @@
       const r = await api("/simular", Object.assign({}, S.simEstado, { historico: S.sim, texto, nome: "Cliente de teste", numero: numeroCompleto(($("#wa-sim-num", el) || {}).value), fotosEnviadas: S.simFotos }), 120000);
       if (r.erro) { S.simVer.push({ quem: "nota", texto: r.erro }); }
       else {
-        (r.mensagens || []).forEach((m, i) => { S.simVer.push({ quem: "atendente", texto: m }); if (i === 0) (r.fotos || []).forEach(f => { if (f.url) S.simVer.push({ quem: "atendente", texto: f.nome, foto: f.url }); }); });
-        if (!(r.mensagens || []).length) (r.fotos || []).forEach(f => { if (f.url) S.simVer.push({ quem: "atendente", texto: f.nome, foto: f.url }); });
+        const msgs = (r.mensagens || []).map(m => typeof m === "string" ? { texto: m, foto: null } : m);
+        for (let i = 0; i < msgs.length; i++) {
+          const m = msgs[i];
+          if (i > 0) { S.simEsperando = false; desenharSim(el); await new Promise(ok => setTimeout(ok, 900 + Math.random() * 900)); S.simEsperando = true; desenharSim(el); }
+          await new Promise(ok => setTimeout(ok, Math.min(4500, Math.max(1200, (m.texto || "").length * 28))));
+          S.simVer.push({ quem: "atendente", texto: m.texto, foto: m.foto && m.foto.url, nomeFoto: m.foto && m.foto.nome });
+          desenharSim(el);
+        }
         if (r.pedido) S.simVer.push({ quem: "nota", ok: true, texto: `Pedido nº ${r.pedido.numero} fechado: ${r.pedido.total}. No teste, o pedido não vai para a cozinha.` });
         if (r.passar_para_pessoa) S.simVer.push({ quem: "nota", texto: `Aqui o atendente chamaria uma pessoa da loja${r.resumo_para_dono ? ": " + r.resumo_para_dono : "."}` });
         S.simEstado = { rascunho: r.rascunho || null, pedidosFeitos: r.pedidosFeitos || [], ultimoPedido: r.ultimoPedido || null };
-        S.sim.push({ role: "user", content: texto }, { role: "assistant", content: [...(r.mensagens || []), ...(r.fotos || []).map(f => `[enviou a foto: ${f.nome}]`)].join("\n") || "[sem resposta]" });
-        S.simFotos.push(...(r.fotos || []).map(f => f.nome));
+        S.sim.push({ role: "user", content: texto }, { role: "assistant", content: msgs.map(m => (m.foto ? `[enviou a foto: ${m.foto.nome}] ` : "") + m.texto).join("\n") || "[sem resposta]" });
+        S.simFotos.push(...msgs.filter(m => m.foto).map(m => m.foto.nome));
       }
     } catch (x) { S.simVer.push({ quem: "nota", texto: erroRede(x) }); }
     S.simEsperando = false; desenharSim(el);

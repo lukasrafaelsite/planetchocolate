@@ -1014,6 +1014,8 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .wa-b time{display:block;margin-top:2px;text-align:right;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
 .wa-b img{display:block;max-width:100%;max-height:280px;margin:3px 0 4px;border-radius:12px;background:var(--sup2)}
 .wa-b img:not([src]){width:200px;height:150px}
+.wa-b.wa-com-foto{width:min(300px,100%)}
+.wa-b.wa-com-foto img{width:100%;max-height:300px;object-fit:cover}
 .wa-tipo{display:block;font-style:italic;opacity:.75}
 .wa-ouvir{display:inline-flex;align-items:center;gap:7px;height:34px;margin:2px 0;padding:0 12px 0 8px;border-radius:17px;font-size:14px;font-weight:800;color:var(--choc);background:var(--sup2)}
 .wa-ouvir svg{width:18px;height:18px;fill:currentColor;stroke:none}

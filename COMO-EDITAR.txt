@@ -321,6 +321,10 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
      o pedido custa uns US$ 0,01).
    O atendente lê o cardápio do site (dados.js + o salvo no painel, sem travados/pausados) a cada 3 minutos: preços,
    tamanhos, o que vem incluso, adicionais, fotos, promoções, horário, bairros e taxas.
+   Jeito (pedido do dono, 28/12): calmo e com diálogo, uma pergunta por vez, no tempo de uma pessoa digitando. No "oi" só
+   cumprimenta e pergunta o que a pessoa quer (sem foto). Quando ela diz (ex.: açaí), apresenta até 2 produtos, cada um numa
+   mensagem com a foto: "Temos o X, que vem com: • ... • ... Esse sai por R$ ...", começando pelo maior tamanho, e depois
+   diz que também tem o menor, se preferir.
    Ele VENDE E ANOTA O PEDIDO NA CONVERSA (não manda link): mostra fotos e promoções, pergunta as escolhas, oferece uma vez
    algo a mais (adicional, bebida, tamanho maior, promoção), pergunta entrega/retirada, endereço, pagamento (troco) e
    descartáveis, confere o total com a MESMA conta do cardápio (ferramenta calcular_pedido, nunca de cabeça) e, quando o
