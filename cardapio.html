@@ -26,7 +26,7 @@
           --zap:#25D366; --zap2:#128C4A; }
   * { box-sizing:border-box; margin:0; padding:0; }
   [hidden] { display:none !important; }
-  html { background:var(--choc); scroll-behavior:smooth; scroll-padding-top:76px; }
+  html { background:var(--choc); scroll-padding-top:76px; }
   body { font-family:"Baloo 2",system-ui,sans-serif; color:var(--creme); min-height:100vh; -webkit-tap-highlight-color:transparent;
     background:radial-gradient(120% 50% at 100% 0%,rgba(227,167,90,.26),transparent 60%),
                linear-gradient(180deg,#3a1a0d 0,var(--choc) 520px,#1d0d06 100%); }
@@ -113,7 +113,7 @@
   .rodape { text-align:center; padding:26px 20px max(34px,env(safe-area-inset-bottom)); font-size:15px; color:rgba(255,244,230,.55); }
   .carregando { padding:40px 20px; text-align:center; color:rgba(255,244,230,.7); }
   @media (min-width:640px) { .lista { grid-template-columns:repeat(3,1fr); } .lista .prod.destaque { grid-column:span 2; } }
-  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .prod { transition:none; } }
+  @media (prefers-reduced-motion:reduce) { .prod { transition:none; } }
 </style>
 </head>
 <body>
@@ -225,6 +225,12 @@
     guardar();
   }
   document.addEventListener("click", ev => {
+    const aba = ev.target.closest("#abas a");
+    if (aba) {
+      const alvo = document.querySelector(aba.getAttribute("href"));
+      if (alvo) { ev.preventDefault(); window.scrollTo({ top: alvo.getBoundingClientRect().top + scrollY - 70, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+      return;
+    }
     const card = ev.target.closest(".prod"); if (!card) return;
     const nome = card.dataset.nome, it = TODOS.get(nome); if (!it) return;
     const x = ITENS.get(nome);
@@ -306,10 +312,16 @@
     if (s) { e.hidden = false; e.classList.toggle("fechada", !s.aberta); e.lastElementChild.textContent = s.texto; }
     // aba do grupo que está na tela fica acesa
     const abas = [...document.querySelectorAll("#abas a")];
+    // só desliza a barra de abas para o lado: scrollIntoView no iPhone (Safari e o navegador do WhatsApp) mexia na rolagem
+    // da página inteira e travava quem rolava para baixo (parava no Espetos)
+    const nav = document.getElementById("abas");
+    let ativa = "";
     const ver = new IntersectionObserver(ents => ents.forEach(en => {
-      if (!en.isIntersecting) return;
-      abas.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id));
-      const on = abas.find(a => a.classList.contains("on")); if (on) on.scrollIntoView({ block: "nearest", inline: "center" });
+      if (!en.isIntersecting || en.target.id === ativa) return;
+      ativa = en.target.id;
+      abas.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + ativa));
+      const on = abas.find(a => a.classList.contains("on"));
+      if (on) nav.scrollLeft = Math.max(0, on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2);
     }), { rootMargin: "-40% 0px -55% 0px" });
     document.querySelectorAll("section.cat").forEach(s => ver.observe(s));
   }
