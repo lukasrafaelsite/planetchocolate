@@ -337,15 +337,19 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    Pedido organizado (pedido do dono, 28/12): a cada escolha mostra como o item está ficando e o que falta ("Seu açaí
    então: morango e banana. Agora falta a cobertura") e lista só as opções da vez; com o item pronto oferece algo a mais
    e mostra "Então ficou assim o seu pedido:" item por item → "Posso confirmar o seu pedido?" → endereço → taxa, total e
-   pagamento → nome e sobrenome → cria o pedido: "foi criado e já vai para a produção; quando o entregador sair, te aviso".
-   E avisa mesmo: quando o pedido passa para "saiu com o motoboy" (ou "pronto" na retirada), manda a mensagem ao cliente
-   (uma vez só, até 8 h depois do pedido; não avisa com o atendente desligado).
+   pagamento → nome e sobrenome → cria o pedido: "foi criado e já vai para a produção; quando o motoboy pegar o seu
+   pedido, te aviso". E avisa mesmo: na entrega, "O motoboy acabou de pegar o seu pedido nº ... e já está a caminho 🛵"
+   (com o motoboy da Charlun, só quando ele pega de verdade, não quando é chamado ou chega na loja; sem Charlun, quando a
+   loja marca "Saiu para entrega"); na retirada, "Seu pedido nº ... está pronto. Pode vir buscar na loja" quando a loja
+   marca "Pronto para retirar" (uma vez só, até 8 h depois do pedido; não avisa com o atendente desligado).
    Ele VENDE E ANOTA O PEDIDO NA CONVERSA (não manda link): mostra fotos e promoções, pergunta as escolhas, oferece
    algo a mais (veja "Oferece algo a mais" abaixo), pergunta entrega/retirada, endereço, pagamento (troco) e
    descartáveis, confere o total com a MESMA conta do cardápio (ferramenta calcular_pedido, nunca de cabeça) e, quando o
    cliente confirma o resumo, registra o pedido igual a um pedido do site (pc_pedido_novo, an = "whatsapp"): vai para a
    página das operadoras, a impressora e o aviso do aplicativo. Com a loja fechada, não fecha pedido.
-   No modo "Só teste" o pedido fechado NÃO vai para a cozinha (config pedidosDeVerdadeNoTeste no servidor).
+   No modo "Só teste" o pedido fechado com os números de teste TAMBÉM vai para a cozinha, igual ao do site (pedido do
+   dono, 29/12: entra no sistema, imprime, motoboy e avisos; config pedidosDeVerdadeNoTeste = true no servidor). Só o
+   "Testar" do painel não manda pedido para a cozinha.
    Responde em que etapa está o pedido do cliente (pc_pedidos_do_telefone); reclamação/problema → passa para uma pessoa.
    Lembra do cliente (pedido do dono, 28/12; precisa do banco/atendente.sql rodado uma vez): lê os últimos 6 pedidos do
    número (site e WhatsApp, com as escolhas), quantos já fez, o nome e o endereço da última entrega (pc_atendente_cliente,

@@ -314,7 +314,7 @@
     const e = S.estado || {}, at = (e.atendente && e.atendente.config) || {}, s = (e.atendente && e.atendente.saude) || null;
     const nota = $("#wa-modo-nota", el);
     if (nota) nota.textContent = at.modo === "teste" && !(at.numerosTeste || []).length ? "No modo “Só teste” sem número de teste, ninguém recebe resposta. Coloque um número abaixo."
-      : at.modo === "teste" ? "No modo “Só teste”, o pedido fechado na conversa não vai para a cozinha."
+      : at.modo === "teste" ? "No modo “Só teste”, o atendente responde só os números abaixo; o pedido que ele fecha com eles vai para a cozinha como um pedido do site."
       : at.modo === "ligado" && e.status !== "conectado" ? "Ligado, mas sem número conectado: conecte o número em Conexão." : at.modo === "ligado" ? "O atendente responde todos os clientes que escreverem para o número da loja." : "";
     const ch = $("#wa-chave-st", el), k = e.chave || {};
     if (ch) ch.innerHTML = k.tem ? `<b class="wa-ok">Chave salva · termina em ${esc(k.fim)}</b> Para trocar, cole a nova e salve.` : `<b class="wa-falta">Nenhuma chave.</b> Crie em platform.claude.com e cole aqui.`;
