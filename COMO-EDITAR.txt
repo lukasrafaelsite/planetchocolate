@@ -358,6 +358,13 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    Nome do cliente (pedido do dono, 28/12: "fala muito o nome, fica falso"): só no cumprimento do começo e na mensagem
    que fecha o pedido; usa o nome que está nos pedidos (o do WhatsApp pode ser apelido). Se o nome escapar no meio da
    conversa, o servidor tira da frase ("Feito, Marta! Um morango…" vira "Feito! Um morango…").
+   Cliente sem nome no banco (pedido do dono, 28/12): ele não pergunta o nome no começo nem usa o nome do perfil do
+   WhatsApp (pode ser apelido). Pede junto dos dados de entrega ("Pra entrega, me passa seu nome, o bairro, a rua, o
+   número e um ponto de referência 😊"; na retirada, o nome para deixar separado) e guarda: vai no pedido e fica na ficha
+   do servidor da loja para a próxima vez.
+   Informação aos poucos (pedido do dono, 28/12): "que sabores tem?" → só os nomes, numa lista, sem tamanho e sem preço
+   ("Qual te chamou mais atenção? 😋"). Quando a pessoa se interessa por um, aí mostra a foto, o que vem e o preço,
+   começando pelo tamanho maior e depois dizendo que tem o menor.
    Descobre do que a pessoa gosta: quando está indecisa, pergunta uma coisa por vez (pra você ou pra dividir? fruta,
    gelado ou bem chocolatudo? qual chocolate?) e indica até 2 produtos dizendo por quê. O que ela revela (ex.: "prefere
    meio amargo", "divide com o namorado") fica guardado no servidor da loja (agente/dados/clientes) e aparece no painel,
