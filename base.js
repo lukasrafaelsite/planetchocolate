@@ -404,10 +404,10 @@
     // página das operadoras (banco/operadoras.sql): sem data = tudo; com data = só o que mudou
     BASE.operacao = aPartir => rpcEquipe("pc_operacao", { a_partir: aPartir || null });
     BASE.pausar = (qual, pausar) => rpcEquipe("pc_pausar", { produto: String(qual), pausar: !!pausar });
-    // produto travado (banco/produtos-travados.sql): some do site até destravar; ao travar, o celular do dono recebe
-    // o aviso "Produto travado" (o banco também chama o servidor; sai uma vez só)
+    // produto travado (banco/produtos-travados.sql): some do site até destravar; o celular do dono recebe "Item Pausado"
+    // e, ao destravar, "Item Despausado" (banco/item-despausado.sql; o banco também chama o servidor; sai uma vez só)
     BASE.travar = (qual, titulo, travar) => rpcEquipe("pc_travar", { qual: String(qual), titulo: String(titulo || ""), travar: !!travar })
-      .then(lista => { if (travar) avisarApi({ acao: "travado", produto: String(qual).trim() }); return Array.isArray(lista) ? lista : []; });
+      .then(lista => { avisarApi({ acao: travar ? "travado" : "destravado", produto: String(qual).trim() }); return Array.isArray(lista) ? lista : []; });
     // programa de impressão (banco/programa.sql): botão Imprimir pede a ele; o painel vê se ele está ligado
     BASE.pedirImpressao = qual => rpcEquipe("pc_pedir_impressao", { pedido: +qual });
     BASE.programaEstado = () => rpcEquipe("pc_programa_estado");

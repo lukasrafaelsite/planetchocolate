@@ -31,7 +31,7 @@
               <div class="cel-fone-tela">
                 <span class="cel-hora num">${hm(Date.now())}</span>
                 <span class="cel-data">${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}</span>
-                <div class="cel-noti"><img src="img/app-192.png" alt="" width="36" height="36"><div><small>Planet Vendas · agora</small><b>Novo Pedido Concluído</b><span>Valor R$ 57,70</span><span>Total do dia ${esc(brl(dia + 57.7))}</span></div></div>
+                <div class="cel-noti"><img src="img/app-192.png" alt="" width="36" height="36"><div><small>Planet Vendas · agora</small><b>Pedido Pago</b><span>Valor R$ 57,70</span><span>Total do dia ${esc(brl(dia + 57.7))}</span></div></div>
                 <div class="cel-noti atras"><img src="img/app-192.png" alt="" width="36" height="36"><div><small>Planet Vendas · 25 min</small><b>Novo Pedido! #48211</b><span>2x Espeto de Morango, 1x Fondue Tradicional</span><span>Valor R$ 57,70</span></div></div>
               </div>
             </div>

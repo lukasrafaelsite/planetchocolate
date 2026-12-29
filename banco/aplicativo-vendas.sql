@@ -6,7 +6,7 @@
 --     pedidos, média por pedido e itens mais saídos. Conta os pedidos CONCLUÍDOS (entregues ou retirados),
 --     que é quando o dinheiro entra (o pagamento é sempre na entrega), no dia em que foram concluídos.
 --   - Aviso no celular quando chega um pedido do site: "Novo Pedido! #nº · produtos · Valor".
---   - Aviso no celular quando um pedido do site é concluído: "Novo Pedido Concluído · Valor · Total do dia".
+--   - Aviso no celular quando um pedido do site é concluído: "Pedido Pago · Valor · Total do dia".
 --     Quem manda o aviso é o servidor do site (/api/aviso). O banco chama o servidor sozinho (pg_net) e as
 --     páginas da loja também chamam: cada aviso de cada pedido sai uma vez só (pc_avisos_novos e pc_avisos).
 --   - As chaves de cada celular (pc_push) só o servidor do site lê, com o segredo dele.

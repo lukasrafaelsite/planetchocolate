@@ -75,11 +75,11 @@ async function espalhar(subs, msg, pedido) {
 
 const texto = (valor, dia) => `Valor ${brl(valor)}\nTotal do dia ${brl(dia)}`;
 
-// pedido concluído (entregue ou retirado): o banco diz se o aviso deve sair (uma vez só) e para quais celulares
+// pedido concluído (entregue ou retirado = pago): "Pedido Pago". O banco diz se o aviso deve sair (uma vez só) e para quais celulares
 async function concluido(pedido) {
   const d = await rpc("pc_aviso_preparar", { segredo: segredo(), pedido: +pedido });
   if (!d || !d.enviar) return { enviados: 0, motivo: (d && d.motivo) || "" };
-  return espalhar(d.subs, { titulo: "Novo Pedido Concluído", corpo: texto(d.valor, d.dia_total), tag: "pedido-" + pedido, url: "/painel-vendas", dia: +d.dia_total || 0 }, pedido);
+  return espalhar(d.subs, { titulo: "Pedido Pago", corpo: texto(d.valor, d.dia_total), tag: "pedido-" + pedido, url: "/painel-vendas", dia: +d.dia_total || 0 }, pedido);
 }
 
 // os produtos do pedido numa linha: os 2 primeiros e o resto como "e mais N itens"
@@ -98,17 +98,26 @@ async function novo(pedido) {
   return espalhar(d.subs, { titulo: `Novo Pedido! #${d.numero}`, corpo: (linha ? linha + "\n" : "") + `Valor ${brl(d.valor)}`, tag: "novo-" + pedido, url: "/painel-vendas" });
 }
 
-// produto travado na página das operadoras (acabou): "Produto travado", qual e quem travou (sai uma vez só por trava)
+// item pausado (travado) na página das operadoras: "Item Pausado", qual e quem pausou (sai uma vez só por pausa)
 async function travado(produto) {
   const d = await rpc("pc_aviso_travado_preparar", { segredo: segredo(), qual: String(produto || "").slice(0, 120) });
   if (!d || !d.enviar) return { enviados: 0, motivo: (d && d.motivo) || "" };
   const nome = String(d.nome || produto).trim(), por = String(d.por || "").trim();
-  return espalhar(d.subs, { titulo: "Produto travado", corpo: `${nome} foi travado${por ? " por " + por : ""}.\nSaiu do cardápio do site até destravar.`, tag: "travado-" + String(produto).slice(0, 60), url: "/painel-vendas" });
+  return espalhar(d.subs, { titulo: "Item Pausado", corpo: `${nome} foi pausado${por ? " por " + por : ""}.\nSaiu do cardápio do site até despausar.`, tag: "travado-" + String(produto).slice(0, 60), url: "/painel-vendas" });
+}
+
+// item despausado (destravado): "Item Despausado", qual e quem despausou (banco/item-despausado.sql; sai uma vez só e
+// só se o aviso de pausa daquela vez tinha saído)
+async function destravado(produto) {
+  const d = await rpc("pc_aviso_destravado_preparar", { segredo: segredo(), qual: String(produto || "").slice(0, 120) });
+  if (!d || !d.enviar) return { enviados: 0, motivo: (d && d.motivo) || "" };
+  const nome = String(d.nome || produto).trim(), por = String(d.por || "").trim();
+  return espalhar(d.subs, { titulo: "Item Despausado", corpo: `${nome} foi despausado${por ? " por " + por : ""}.\nVoltou para o cardápio do site.`, tag: "despausado-" + String(produto).slice(0, 60), url: "/painel-vendas" });
 }
 
 // aviso de teste (botão do aplicativo / do painel): manda os dois avisos, com pedidos de verdade dos últimos dias.
 //   "Novo Pedido! #nº (teste)": o pedido que está em andamento (em análise, produção ou na rua); sem nenhum, o último que chegou.
-//   "Novo Pedido Concluído (teste)": o último entregue, com o total do dia de agora.
+//   "Pedido Pago (teste)": o último entregue, com o total do dia de agora.
 // Os pedidos vêm com o login do dono (pc_movimento); venda de balcão e cancelado ficam de fora.
 async function teste(token) {
   const d = await rpc("pc_aviso_dados", { segredo: segredo(), dia: null });
@@ -130,8 +139,8 @@ async function teste(token) {
     await espalhar(d.subs, { titulo: `Novo Pedido! #${doNovo.numero} (teste)`, corpo: (linha ? linha + "\n" : "") + `Valor ${brl(doNovo.total)}`, tag: "teste-novo", url: "/painel-vendas" });
     avisos = 2;
   }
-  const r = await espalhar(d.subs, { titulo: "Novo Pedido Concluído (teste)", corpo: texto(doFim ? doFim.total : 0, d.dia_total), tag: "teste", url: "/painel-vendas", dia: +d.dia_total || 0 });
+  const r = await espalhar(d.subs, { titulo: "Pedido Pago (teste)", corpo: texto(doFim ? doFim.total : 0, d.dia_total), tag: "teste", url: "/painel-vendas", dia: +d.dia_total || 0 });
   return Object.assign(r, { avisos, pedido_novo: doNovo ? String(doNovo.numero) : null, pedido_concluido: doFim ? String(doFim.numero) : null });
 }
 
-module.exports = { novo, concluido, travado, teste, produtos, cifrar, vapid, brl, VAPID_PUB };
+module.exports = { novo, concluido, travado, destravado, teste, produtos, cifrar, vapid, brl, VAPID_PUB };

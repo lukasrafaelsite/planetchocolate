@@ -9,8 +9,9 @@
 --   - A trava fica numa lista própria (pc_travados), com quem travou e quando. Vale com o
 --     cardápio do dados.js e com o cardápio salvo no painel: o produto é achado pelo código
 --     ou pelo nome.
---   - Ao travar, o celular do dono recebe o aviso "Produto travado" (aplicativo de vendas).
---     Cada trava avisa uma vez só.
+--   - Ao travar, o celular do dono recebe o aviso "Item Pausado" (aplicativo de vendas).
+--     Cada trava avisa uma vez só. O aviso "Item Despausado" (ao destravar) está no item-despausado.sql:
+--     se rodar este arquivo de novo, rode o item-despausado.sql depois.
 -- =====================================================================
 
 create table if not exists public.pc_travados (
@@ -103,7 +104,7 @@ begin
   return pc_travados_lista();
 end $$;
 
--- ---------- servidor do site (com o segredo dele): diz se o aviso "Produto travado" deve sair ----------
+-- ---------- servidor do site (com o segredo dele): diz se o aviso "Item Pausado" deve sair ----------
 -- Uma vez só por trava, nos primeiros 10 minutos. Destravou antes do aviso: não avisa.
 create or replace function public.pc_aviso_travado_preparar(segredo text, qual text) returns jsonb
 language plpgsql security definer set search_path = public as $$
