@@ -64,6 +64,9 @@
   const nomeDe = c => (c && (c.nome || fone(c.numero))) || "Cliente";
   const inicial = c => (nomeDe(c).replace(/[^A-Za-zÀ-ú0-9]/g, "")[0] || "?").toUpperCase();
   const precisaPessoa = c => c.pausa && c.pausa.motivo === "passou para uma pessoa";
+  // a equipe respondeu: a IA só entra se o cliente ficar uns minutos sem resposta
+  const comEquipe = c => c.pausa && c.pausa.motivo === "equipe na conversa";
+  const minEspera = c => Math.max(1, Math.round(((c.pausa && c.pausa.esperaSegundos) || 120) / 60));
   // *negrito* e _itálico_ do WhatsApp, sem abrir HTML
   const fmt = t => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g, "$1<i>$2</i>").replace(/\n/g, "<br>");
   const previa = u => !u ? "" : (u.peloRobo ? "Atendente: " : u.deMim ? "Loja: " : "") + (u.texto || { audio: "Áudio", imagem: "Foto", video: "Vídeo", documento: "Arquivo", figurinha: "Figurinha", localizacao: "Localização", contato: "Contato" }[u.tipo] || "Mensagem");
@@ -167,7 +170,7 @@
       return `<button class="wa-item${S.aberta === c.id ? " on" : ""}" data-wa-abrir="${esc(c.id)}">
         <span class="wa-av">${esc(inicial(c))}</span>
         <span class="wa-item-txt"><b>${esc(nomeDe(c))}</b><span>${esc(previa(u))}</span>
-          <span class="wa-chips">${precisaPessoa(c) ? `<em class="chip wa-pessoa">Precisa de você</em>` : c.pausa ? `<em class="chip wa-pausa">Atendente pausado</em>` : ""}${g ? `<em class="chip wa-pedido">Pedido nº ${esc(g.numero)}</em>` : ""}</span></span>
+          <span class="wa-chips">${precisaPessoa(c) ? `<em class="chip wa-pessoa">Precisa de você</em>` : comEquipe(c) ? `<em class="chip wa-pausa">Equipe atendendo</em>` : c.pausa ? `<em class="chip wa-pausa">Atendente pausado</em>` : ""}${g ? `<em class="chip wa-pedido">Pedido nº ${esc(g.numero)}</em>` : ""}</span></span>
         <span class="wa-item-lado">${u.quando ? esc(curto(u.quando)) : ""}</span>
       </button>`;
     }).join("");
@@ -197,7 +200,7 @@
         <button class="wa-voltar" data-wa-fechar aria-label="Voltar para as conversas">${ICO.voltar}</button>
         <span class="wa-av">${esc(inicial(c))}</span>
         <div class="wa-fio-quem"><h2>${esc(nomeDe(c))}</h2><small>${c.numero ? `<a href="https://wa.me/${esc(String(c.numero).replace(/\D/g, ""))}" target="_blank" rel="noopener">${esc(fone(c.numero))}</a>` : "Número escondido pelo WhatsApp"}</small></div>
-        ${c.pausa ? `<div class="wa-pausa${precisaPessoa(c) ? " pessoa" : ""}"><span>${precisaPessoa(c) ? `<b>Precisa de você.</b> ${esc(c.pausa.resumo || "")}` : "Atendente pausado nesta conversa"}<small>até ${esc(hm(c.pausa.pausadoAte))}${diaLocal(c.pausa.pausadoAte) !== diaLocal(Date.now()) ? " de " + esc(dm(c.pausa.pausadoAte)) : ""}</small></span><button class="bt linha mini" data-wa-retomar>Voltar o atendente</button></div>` : ""}
+        ${c.pausa ? `<div class="wa-pausa${precisaPessoa(c) ? " pessoa" : ""}"><span>${precisaPessoa(c) ? `<b>Precisa de você.</b> ${esc(c.pausa.resumo || "")}` : comEquipe(c) ? `<b>Equipe atendendo.</b> A IA só responde se o cliente ficar ${minEspera(c)} min sem resposta` : "Atendente pausado nesta conversa"}<small>até ${esc(hm(c.pausa.pausadoAte))}${diaLocal(c.pausa.pausadoAte) !== diaLocal(Date.now()) ? " de " + esc(dm(c.pausa.pausadoAte)) : ""}</small></span><button class="bt linha mini" data-wa-retomar>Voltar o atendente</button></div>` : ""}
       </header>
       ${peds.length ? `<div class="wa-peds" aria-label="Pedidos deste cliente">${peds.slice(0, 6).map(p => `<div class="wa-ped${desta.has(p.id || p.numero) ? " desta" : ""}">${ICO.recibo}<span><b>Pedido nº ${esc(p.numero)}</b><small>${esc(dm(p.quando))} às ${esc(hm(p.quando))} · ${esc(brl(p.total))}</small><em>${esc(ETAPA[p.status] || p.status)}${desta.has(p.id || p.numero) ? " · desta conversa" : ""}</em></span></div>`).join("")}</div>` : ""}
       ${f.ficha && (f.ficha.gostos || []).length ? `<div class="wa-ficha" aria-label="O que o atendente já sabe deste cliente"><span class="olho">Ele já sabe</span><ul>${f.ficha.gostos.map(g => `<li>${esc(g)}</li>`).join("")}</ul></div>` : ""}`;
@@ -219,7 +222,7 @@
       alvo.dataset.id = S.aberta;
       alvo.innerHTML = `<div id="wa-fio-cab">${cabeca}</div><div class="wa-msgs" id="wa-msgs">${msgs || `<p class="nota">Sem mensagens.</p>`}</div>
         <div class="wa-resp"><textarea id="wa-resp-txt" rows="1" placeholder="${conectado ? "Responder como a loja…" : "Conecte o número para responder"}"${conectado ? "" : " disabled"}></textarea><button class="bt cara so-ic" id="wa-resp-bt" data-wa-responder aria-label="Enviar"${conectado ? "" : " disabled"}>${ICO.enviar}</button></div>
-        <p class="wa-resp-nota">Respondendo por aqui, o atendente fica quieto nesta conversa por 12 horas.</p>`;
+        <p class="wa-resp-nota">Respondendo por aqui (ou pelo celular), a IA espera 2 minutos depois de cada mensagem do cliente e só responde se ninguém da loja responder.</p>`;
     } else {
       $("#wa-fio-cab", alvo).innerHTML = cabeca;
       $("#wa-msgs", alvo).innerHTML = msgs;
@@ -435,7 +438,7 @@
     if (modo) {
       const m = modo.dataset.waModo, at = (S.estado && S.estado.atendente && S.estado.atendente.config) || {};
       if (m === at.modo) return;
-      if (m === "ligado" && !await confirmar({ titulo: "Ligar o atendente para todos?", texto: "Ele vai responder todos os clientes que escreverem para o número da loja. Se alguém da loja responder uma conversa, ele fica quieto nela por 12 horas.", sim: "Ligar para todos" })) return;
+      if (m === "ligado" && !await confirmar({ titulo: "Ligar o atendente para todos?", texto: "Ele vai responder todos os clientes que escreverem para o número da loja. Se alguém da loja responder uma conversa, ele espera 2 minutos depois de cada mensagem do cliente e só responde se ninguém da loja responder.", sim: "Ligar para todos" })) return;
       return salvarAtendente(el, { modo: m }, m === "ligado" ? "Atendente ligado para todos" : m === "teste" ? "Atendente só para os números de teste" : "Atendente desligado");
     }
     if (t.closest("[data-wa-salvar-testes]")) {
