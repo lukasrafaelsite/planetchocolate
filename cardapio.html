@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cardápio · Planet Chocolate</title>
+<meta name="description" content="Escolha o que te deu vontade e finalize: a Bia recebe seu pedido no WhatsApp.">
+<meta property="og:title" content="Cardápio · Planet Chocolate">
+<meta property="og:description" content="Escolha o que te deu vontade e finalize: a Bia recebe seu pedido no WhatsApp.">
+<meta property="og:image" content="https://planetchocolate.vercel.app/img/9a41776406.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#2A130A">
+<link rel="icon" href="img/app-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<!--
+  Cardápio em link para o WhatsApp (pedido do dono, 29/12): o atendente manda este link quando o cliente pede o cardápio.
+  Foto, nome e o que vem, SEM preço. A pessoa adiciona um ou mais itens e toca em Finalizar pedido: com ?c=<token> (o link
+  que a Bia mandou) a escolha vai direto para o servidor da loja e a Bia responde no WhatsApp ("Recebi seu pedido aqui!...");
+  sem token (ou link vencido), abre o WhatsApp com a escolha escrita. Lê o mesmo cardápio do site (dados.js + o salvo no
+  painel) e esconde travados/pausados.
+-->
+<style>
+  :root { --choc:#2A130A; --choc2:#4B2414; --cacau:#7B3F1E; --caramelo:#E3A75A; --caramelo2:#F6CE8E; --creme:#FFF4E6;
+          --zap:#25D366; --zap2:#128C4A; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  html { background:var(--choc); scroll-behavior:smooth; scroll-padding-top:76px; }
+  body { font-family:"Baloo 2",system-ui,sans-serif; color:var(--creme); min-height:100vh; -webkit-tap-highlight-color:transparent;
+    background:radial-gradient(120% 50% at 100% 0%,rgba(227,167,90,.26),transparent 60%),
+               linear-gradient(180deg,#3a1a0d 0,var(--choc) 520px,#1d0d06 100%); }
+  a { color:inherit; text-decoration:none; }
+  .topo { padding:max(26px,env(safe-area-inset-top)) 20px 6px; max-width:760px; margin:0 auto; }
+  .marca { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .marca img { height:52px; }
+  .estado { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; font-size:13.5px; font-weight:800;
+    background:rgba(255,240,220,.08); box-shadow:inset 0 0 0 1.5px rgba(246,206,142,.25); white-space:nowrap; }
+  .estado i { width:8px; height:8px; border-radius:50%; background:var(--zap); box-shadow:0 0 0 4px rgba(37,211,102,.2); }
+  .estado.fechada i { background:#ff8a73; box-shadow:0 0 0 4px rgba(255,138,115,.2); }
+  .olho { display:block; margin-top:26px; font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--caramelo); }
+  h1 { font-family:"Fraunces",Georgia,serif; font-weight:700; font-size:clamp(38px,11vw,60px); line-height:.98; letter-spacing:-.02em; margin-top:6px;
+    background:linear-gradient(180deg,#FFE8C2 15%,var(--caramelo) 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { margin-top:10px; font-size:17px; line-height:1.35; color:rgba(255,244,230,.8); max-width:42ch; }
+  .sub b { color:var(--caramelo2); }
+  .abas { position:sticky; top:0; z-index:5; margin-top:18px; padding:10px 0; background:linear-gradient(180deg,rgba(29,13,6,.96),rgba(29,13,6,.86));
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); box-shadow:0 10px 24px -18px #000; }
+  .abas nav { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding:0 20px; max-width:760px; margin:0 auto; }
+  .abas nav::-webkit-scrollbar { display:none; }
+  .abas a { flex:none; padding:8px 15px; border-radius:999px; font-weight:800; font-size:15px; color:rgba(255,244,230,.78);
+    background:rgba(255,240,220,.07); box-shadow:inset 0 0 0 1.5px rgba(246,206,142,.18); }
+  .abas a.on { color:var(--choc); background:linear-gradient(180deg,#FBDCA6,var(--caramelo)); box-shadow:none; }
+  main { max-width:760px; margin:0 auto; padding:6px 16px 40px; }
+  section.cat { padding-top:22px; }
+  .cat h2 { font-family:"Fraunces",Georgia,serif; font-size:34px; line-height:1; letter-spacing:-.01em; color:#FFF0D9; padding:0 4px; }
+  .cat .dica { padding:4px 4px 0; font-size:15px; color:rgba(255,244,230,.6); }
+  .lista { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+  .prod { position:relative; display:flex; flex-direction:column; border-radius:24px; overflow:hidden;
+    background:linear-gradient(165deg,rgba(75,36,20,.95),rgba(42,19,10,.98)) padding-box,
+               linear-gradient(150deg,rgba(246,206,142,.6),rgba(123,63,30,.2) 45%,rgba(227,167,90,.5)) border-box;
+    border:2px solid transparent; box-shadow:0 22px 34px -26px #000; transition:transform .15s ease-out, box-shadow .15s ease-out; }
+  .prod:active { transform:scale(.98); }
+  .prod:focus-visible { outline:3px solid var(--caramelo2); outline-offset:2px; }
+  .prod .foto { aspect-ratio:1/1; background:#1a0b05 center/cover no-repeat; position:relative; }
+  .prod .foto:after { content:""; position:absolute; inset:auto 0 0; height:35%; background:linear-gradient(180deg,transparent,rgba(42,19,10,.85)); }
+  .prod .txt { display:flex; flex-direction:column; flex:1; padding:10px 14px 14px; }
+  .prod h3 { font-family:"Fraunces",Georgia,serif; font-weight:700; font-size:20px; line-height:1.08; color:#FFF0D9; }
+  .prod p { margin-top:5px; font-size:14px; line-height:1.28; color:rgba(255,244,230,.76); flex:1; }
+  .quero { margin-top:10px; display:flex; align-items:center; justify-content:center; gap:7px; padding:9px 10px; border-radius:999px;
+    font-weight:800; font-size:15px; color:#fff; background:linear-gradient(180deg,#36e07a,var(--zap) 45%,var(--zap2));
+    box-shadow:0 10px 20px -12px rgba(18,140,74,.95); }
+  .quero svg { width:18px; height:18px; flex:none; }
+  /* o primeiro de cada grupo em destaque, na largura toda */
+  .lista .prod.destaque { grid-column:1/-1; flex-direction:row; }
+  .lista .prod.destaque .foto { flex:0 0 46%; aspect-ratio:auto; min-height:210px; }
+  .lista .prod.destaque .foto:after { inset:0 0 0 auto; width:35%; height:auto; background:linear-gradient(90deg,transparent,rgba(42,19,10,.9)); }
+  .lista .prod.destaque .txt { flex:1 1 0; min-width:0; padding:16px 16px 16px 8px; justify-content:center; }
+  .lista .prod.destaque h3 { font-size:25px; }
+  .lista .prod.destaque p { flex:none; font-size:15px; }
+  .add { margin-top:10px; display:flex; align-items:center; justify-content:center; gap:6px; width:100%; padding:9px 10px; border:0; border-radius:999px;
+    font:inherit; font-weight:800; font-size:15px; color:var(--choc); cursor:pointer;
+    background:linear-gradient(180deg,#FBDCA6,var(--caramelo)); box-shadow:0 10px 20px -12px rgba(227,167,90,.95); }
+  .add:focus-visible, .qtd button:focus-visible, .fim:focus-visible { outline:3px solid var(--caramelo2); outline-offset:2px; }
+  .qtd { margin-top:10px; display:flex; align-items:center; justify-content:space-between; border-radius:999px; padding:3px;
+    background:rgba(255,240,220,.1); box-shadow:inset 0 0 0 2px rgba(246,206,142,.5); }
+  .qtd button { width:36px; height:36px; border:0; border-radius:50%; font:inherit; font-size:22px; font-weight:800; line-height:1; cursor:pointer;
+    color:var(--choc); background:linear-gradient(180deg,#FBDCA6,var(--caramelo)); }
+  .qtd b { font-size:18px; font-variant-numeric:tabular-nums; }
+  .prod.no { box-shadow:0 0 0 2px var(--caramelo2), 0 22px 34px -26px #000; }
+  .barra { position:fixed; left:0; right:0; bottom:0; z-index:8; padding:12px 16px max(14px,env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(29,13,6,.0),rgba(29,13,6,.92) 22%); transform:translateY(120%); transition:transform .22s ease-out; }
+  .barra.on { transform:none; }
+  .barra .caixa { max-width:760px; margin:0 auto; display:flex; align-items:center; gap:12px; padding:10px 10px 10px 16px; border-radius:22px;
+    background:linear-gradient(165deg,var(--choc2),var(--choc)); box-shadow:0 18px 40px -16px #000, inset 0 0 0 1.5px rgba(246,206,142,.35); }
+  .barra .resumo { flex:1; min-width:0; }
+  .barra .resumo b { display:block; font-size:16px; color:var(--caramelo2); }
+  .barra .resumo span { display:block; font-size:13.5px; color:rgba(255,244,230,.75); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fim { flex:none; display:flex; align-items:center; gap:7px; padding:12px 16px; border:0; border-radius:999px; font:inherit; font-weight:800; font-size:16px;
+    color:#fff; cursor:pointer; background:linear-gradient(180deg,#36e07a,var(--zap) 45%,var(--zap2)); box-shadow:0 12px 24px -12px rgba(18,140,74,.95); }
+  .fim svg { width:19px; height:19px; }
+  .fim[disabled] { opacity:.6; }
+  body.com-barra main { padding-bottom:120px; }
+  .pronto { position:fixed; inset:0; z-index:10; display:grid; place-items:center; padding:24px; background:rgba(20,9,4,.86); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  .pronto .caixa { max-width:420px; width:100%; text-align:center; padding:28px 22px 22px; border-radius:28px;
+    background:radial-gradient(120% 60% at 50% 0%,rgba(227,167,90,.25),transparent 60%),linear-gradient(170deg,var(--choc2),var(--choc));
+    box-shadow:0 30px 60px -20px #000, inset 0 0 0 1.5px rgba(246,206,142,.35); }
+  .pronto .marca-ok { width:72px; height:72px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(180deg,#3cc466,#137a36); box-shadow:0 14px 28px -12px rgba(19,122,54,.95); }
+  .pronto .marca-ok svg { width:36px; height:36px; }
+  .pronto h2 { font-family:"Fraunces",Georgia,serif; font-size:30px; line-height:1.05; color:#FFF0D9; }
+  .pronto p { margin-top:8px; font-size:16px; color:rgba(255,244,230,.82); }
+  .pronto .fim { margin:18px auto 0; justify-content:center; width:100%; text-decoration:none; }
+  .pronto .outra { display:block; width:100%; text-align:center; margin-top:12px; font-weight:700; color:var(--caramelo2); background:none; border:0; font:inherit; cursor:pointer; }
+  .rodape { text-align:center; padding:26px 20px max(34px,env(safe-area-inset-bottom)); font-size:15px; color:rgba(255,244,230,.55); }
+  .carregando { padding:40px 20px; text-align:center; color:rgba(255,244,230,.7); }
+  @media (min-width:640px) { .lista { grid-template-columns:repeat(3,1fr); } .lista .prod.destaque { grid-column:span 2; } }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .prod { transition:none; } }
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><img src="img/logo-nome.png" alt="Planet Chocolate"><span class="estado" id="estado" hidden><i></i><span></span></span></div>
+  <span class="olho">Cardápio</span>
+  <h1>O que te deu vontade hoje?</h1>
+  <p class="sub">Adicione o que te deu vontade e toque em <b>Finalizar pedido</b>. A Bia recebe aqui no WhatsApp e monta o resto com você.</p>
+</header>
+<div class="abas"><nav id="abas" aria-label="Grupos do cardápio"></nav></div>
+<main id="lista"><p class="carregando">Carregando o cardápio…</p></main>
+<p class="rodape">Planet Chocolate · pedidos pelo WhatsApp</p>
+<div class="barra" id="barra" aria-live="polite"><div class="caixa"><div class="resumo"><b id="barra-qtd"></b><span id="barra-itens"></span></div>
+  <button class="fim" id="fim"><span>Finalizar pedido</span></button></div></div>
+<div class="pronto" id="pronto" hidden><div class="caixa" role="dialog" aria-modal="true" aria-labelledby="pronto-t">
+  <span class="marca-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+  <h2 id="pronto-t">Pronto, a Bia recebeu!</h2><p id="pronto-txt"></p>
+  <a class="fim" id="pronto-zap" href="#"></a><button class="outra" id="pronto-outra">Escolher mais coisas</button></div></div>
+
+<script src="dados.js"></script>
+<script src="banco.js"></script>
+<script>
+(() => {
+  // O que aparece: nome na tela, o que vem (sem preço) e o texto que vai pro WhatsApp. "nomes" = como está no cardápio do
+  // site (tamanhos diferentes viram um card só). Produto novo que não estiver aqui aparece sozinho no fim do grupo dele.
+  const GRUPOS = [
+    { id: "fondues", titulo: "Fondues", dica: "Frutas fresquinhas no nosso chocolate premium", cat: /fondue/i, itens: [
+      { nomes: ["Fondue de Clássico"], nome: "Fondue Clássico", vem: "2 a 4 frutas frescas e chocolate ao leite, branco ou meio amargo · P, M ou G" },
+      { nomes: ["Fondue Dobro - o dobro de chocolate!"], nome: "Fondue Dobro", vem: "O dobro de chocolate, com 2 a 4 frutas · P, M ou G" },
+      { nomes: ["Fondue de Brownie!"], nome: "Fondue de Brownie", vem: "Brownie fofinho, frutas e chocolate premium · P, M ou G" },
+      { nomes: ["Fondue Brigadeiro"], nome: "Fondue Brigadeiro", vem: "Brigadeiros, frutas e chocolate premium · P, M ou G" },
+      { nomes: ["Fondue Ice Açaí"], nome: "Fondue Ice Açaí", vem: "Açaí, frutas frescas e chocolate premium · P, M ou G" },
+      { nomes: ["Fondue Ice Sorvete"], nome: "Fondue Ice Sorvete", vem: "Sorvete, frutas frescas e chocolate premium · P, M ou G" },
+      { nomes: ["Roleta de Fondue"], nome: "Roleta de Fondue", vem: "650 g de frutas (5 tipos), 165 g de chocolate e topping. Pra dividir!" },
+      { nomes: ["Monte o Seu Fondue!!"], nome: "Monte o seu Fondue", vem: "Você escolhe tudo: frutas, chocolate, sorvete, coberturas e adicionais" },
+    ]},
+    { id: "espetos", titulo: "Espetos", dica: "Fruta no palito, coberta no chocolate que você escolher", cat: /espeto/i, itens: [
+      { nomes: ["Espeto de Morango"], nome: "Espeto de Morango", vem: "Morangos frescos no chocolate ao leite, branco ou meio amargo" },
+      { nomes: ["Espeto Misto: Morango e Marshmalow"], nome: "Espeto Misto", vem: "Morango e marshmallow no chocolate à sua escolha" },
+      { nomes: ["Espeto de Uva"], nome: "Espeto de Uva", vem: "Uvas cobertas no chocolate à sua escolha" },
+      { nomes: ["Espeto de Banana"], nome: "Espeto de Banana", vem: "Banana coberta no chocolate à sua escolha" },
+      { nomes: ["Espeto de Mashmallow"], nome: "Espeto de Marshmallow", vem: "Marshmallow macio coberto no chocolate" },
+    ]},
+    { id: "acai", titulo: "Açaí", dica: "Cremoso, cheio de fruta", cat: /a[cç]a[ií]/i, itens: [
+      { nomes: ["Açaí SUPREMO 500ml", "Açaí SUPREMO 300ml"], nome: "Açaí SUPREMO", vem: "Até 2 frutas, até 2 coberturas (Nutella, pistache, Ovomaltine…) e o chocolate que você escolher · 300 ou 500 ml" },
+      { nomes: ["Açaí Sensação 500ml", "Açaí Sensação 300ml"], nome: "Açaí Sensação", vem: "Açaí tradicional, até 3 frutas e 1 adicional · 300 ou 500 ml" },
+    ]},
+    { id: "milk-shakes", titulo: "Milk Shakes", dica: "Cremosos, em 300 ou 500 ml", cat: /milk/i, itens: [
+      { nomes: ["Milk Shake de Nutella"], nome: "Milk Shake de Nutella", vem: "300 ou 500 ml" },
+      { nomes: ["Milk Shake de Pistache"], nome: "Milk Shake de Pistache", vem: "300 ou 500 ml" },
+      { nomes: ["Milk Shake de Ovomaltine"], nome: "Milk Shake de Ovomaltine", vem: "300 ou 500 ml" },
+      { nomes: ["Milk Shake de Chocolate"], nome: "Milk Shake de Chocolate", vem: "300 ou 500 ml" },
+      { nomes: ["Milk Shake de Morango"], nome: "Milk Shake de Morango", vem: "300 ou 500 ml" },
+      { nomes: ["Milk Shake de Maracujá"], nome: "Milk Shake de Maracujá", vem: "300 ou 500 ml" },
+    ]},
+    { id: "salada", titulo: "Salada de Frutas", dica: "Fresquinha, do jeito que você montar", cat: /salada/i, itens: [
+      { nomes: ["Salada de Fruta 500ml", "Salada de Frutas 300ml"], nome: "Salada de Frutas", vem: "Até 4 frutas frescas e 1 ou 2 adicionais (leite ninho, mel, granola, sorvete…) · 300 ou 500 ml" },
+    ]},
+    { id: "bebidas", titulo: "Bebidas", dica: "Pra acompanhar o seu doce", cat: /bebida|refri|suco/i, itens: [
+      { nomes: ["Coca-Cola Original"], nome: "Coca-Cola", vem: "Lata 350 ml" },
+      { nomes: ["Fanta Laranja"], nome: "Fanta Laranja", vem: "Lata 350 ml" },
+      { nomes: ["Água Mineral Sem Gás"], nome: "Água sem gás", vem: "Água mineral" },
+      { nomes: ["Água Mineral Com Gás"], nome: "Água com gás", vem: "Água mineral com gás" },
+    ]},
+  ];
+  const ZAP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.8 11.8 0 0 0 4.6 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>';
+  const GW = window.PC_WHATSAPP || "https://planet.189.73.130.189.sslip.io";   // servidor da loja (recebe o pedido)
+  const TOKEN = (new URLSearchParams(location.search).get("c") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  const K = "pc_cardapio_escolha_" + (TOKEN || "sem");
+  let ZAPNUM = "", ITENS = new Map();   // nome -> { nome, produtos, qtd }
+  try { for (const x of JSON.parse(sessionStorage.getItem(K) || "[]")) ITENS.set(x.nome, x); } catch (e) {}
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const limpa = s => String(s || "").replace(/\s+/g, " ").trim();
+  const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+  // loja aberta agora? (horário de Rondônia, igual ao site)
+  function situacao(L) {
+    const min = h => { const [a, b] = String(h).split(":").map(Number); return a * 60 + (b || 0); };
+    const hora = h => String(h).endsWith(":00") ? String(h).slice(0, 2).replace(/^0/, "") + "h" : h;
+    const agora = new Date(Date.now() - 240 * 60000), d = DIAS[agora.getUTCDay()], m = agora.getUTCHours() * 60 + agora.getUTCMinutes();
+    const hoje = (L.horarios || []).find(h => h.dia === d);
+    if (hoje) for (const [a, b] of hoje.faixas || []) {
+      const fim = min(b) <= min(a) ? min(b) + 1440 : min(b);
+      if (m >= min(a) && m < fim) return { aberta: true, texto: `Aberto agora · até ${hora(b)}` };
+      if (m < min(a)) return { aberta: false, texto: `Fechado · abre hoje às ${hora(a)}` };
+    }
+    for (let i = 1; i <= 7; i++) {
+      const dd = DIAS[(agora.getUTCDay() + i) % 7], h = (L.horarios || []).find(x => x.dia === dd);
+      if (h && h.faixas && h.faixas.length) return { aberta: false, texto: `Fechado · abre ${i === 1 ? "amanhã" : dd.toLowerCase()} às ${hora(h.faixas[0][0])}` };
+    }
+    return null;
+  }
+
+  const TODOS = new Map();   // nome -> item da tela
+  const qtdTotal = () => [...ITENS.values()].reduce((s, x) => s + x.qtd, 0);
+  function guardar() { try { sessionStorage.setItem(K, JSON.stringify([...ITENS.values()])); } catch (e) {} }
+  function pintar() {
+    document.querySelectorAll(".prod").forEach(el => {
+      const x = ITENS.get(el.dataset.nome), a = el.querySelector(".acao");
+      el.classList.toggle("no", !!x);
+      a.innerHTML = x ? `<span class="qtd"><button data-menos aria-label="Tirar um">−</button><b>${x.qtd}</b><button data-mais aria-label="Mais um">+</button></span>`
+                      : `<button class="add" data-add>Adicionar</button>`;
+    });
+    const n = qtdTotal();
+    document.getElementById("barra").classList.toggle("on", n > 0);
+    document.body.classList.toggle("com-barra", n > 0);
+    document.getElementById("barra-qtd").textContent = n === 1 ? "1 item" : `${n} itens`;
+    document.getElementById("barra-itens").textContent = [...ITENS.values()].map(x => `${x.qtd > 1 ? x.qtd + "x " : ""}${x.nome}`).join(", ");
+    guardar();
+  }
+  document.addEventListener("click", ev => {
+    const card = ev.target.closest(".prod"); if (!card) return;
+    const nome = card.dataset.nome, it = TODOS.get(nome); if (!it) return;
+    const x = ITENS.get(nome);
+    if (ev.target.closest("[data-add]")) ITENS.set(nome, { nome, produtos: it.produtos || [nome], qtd: 1 });
+    else if (ev.target.closest("[data-mais]") && x) x.qtd = Math.min(20, x.qtd + 1);
+    else if (ev.target.closest("[data-menos]") && x) { x.qtd -= 1; if (x.qtd < 1) ITENS.delete(nome); }
+    else return;
+    pintar();
+  });
+  const textoZap = () => `Oi! Vim pelo cardápio e quero: ${[...ITENS.values()].map(x => `${x.qtd}x ${x.nome}`).join(", ")}`;
+  const abrirZap = texto => { if (ZAPNUM) location.href = `https://wa.me/${ZAPNUM}${texto ? "?text=" + encodeURIComponent(texto) : ""}`; };
+  function pronto(titulo, texto, botao, href) {
+    document.getElementById("pronto-t").textContent = titulo;
+    document.getElementById("pronto-txt").textContent = texto;
+    const z = document.getElementById("pronto-zap"); z.innerHTML = ZAP + `<span>${esc(botao)}</span>`; z.href = href;
+    document.getElementById("pronto").hidden = false;
+  }
+  document.getElementById("pronto-outra").addEventListener("click", () => { document.getElementById("pronto").hidden = true; });
+  document.getElementById("fim").addEventListener("click", async () => {
+    if (!qtdTotal()) return;
+    const texto = textoZap();
+    if (!TOKEN) return abrirZap(texto);   // link sem identificação: volta pro WhatsApp com a escolha escrita
+    const bt = document.getElementById("fim"); bt.disabled = true; bt.firstElementChild.textContent = "Enviando…";
+    try {
+      const r = await fetch(GW + "/cardapio/pedido", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: TOKEN, itens: [...ITENS.values()] }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.erro || "Não deu para mandar."), { venceu: r.status === 404 });
+      const lista = [...ITENS.values()].map(x => `${x.qtd > 1 ? x.qtd + "x " : ""}${x.nome}`).join(", ");
+      ITENS = new Map(); pintar();
+      pronto("Pronto, a Bia recebeu!", `${lista}. Ela já te chamou no WhatsApp pra montar o resto com você.`, "Voltar pro WhatsApp", ZAPNUM ? `https://wa.me/${ZAPNUM}` : "#");
+    } catch (e) {
+      // link vencido ou servidor fora: manda pelo WhatsApp com a escolha escrita (o pedido não se perde)
+      pronto(e.venceu ? "Este link venceu" : "Não deu para mandar daqui", "Toque abaixo para mandar sua escolha pelo WhatsApp.", "Mandar pelo WhatsApp", ZAPNUM ? `https://wa.me/${ZAPNUM}?text=${encodeURIComponent(texto)}` : "#");
+    }
+    bt.disabled = false; bt.firstElementChild.textContent = "Finalizar pedido";
+  });
+
+  async function lerSite() {
+    const B = window.BANCO || {};
+    if (!B.url || !B.chave) return null;
+    try {
+      const r = await fetch(String(B.url).replace(/\/+$/, "") + "/rest/v1/rpc/pc_site", { method: "POST", headers: { apikey: B.chave, Authorization: "Bearer " + B.chave, "Content-Type": "application/json" }, body: "{}" });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+
+  function desenhar(L, C, travados) {
+    const zap = String(L.whatsapp || "").replace(/\D/g, "");
+    const disponivel = p => p && !p.pausado && ![p.id, p.nome].some(k => k && travados.has(limpa(k)));
+    const porNome = new Map();
+    C.filter(c => !c.oculta).forEach(c => (c.produtos || []).forEach(p => porNome.set(limpa(p.nome), Object.assign({ _cat: limpa(c.categoria) }, p))));
+    const usados = new Set();
+    const cards = GRUPOS.map(g => {
+      const itens = [];
+      for (const it of g.itens) {
+        const prods = it.nomes.map(n => porNome.get(n)).filter(Boolean);
+        prods.forEach(p => usados.add(limpa(p.nome)));
+        const vivos = prods.filter(disponivel);
+        if (vivos.length) itens.push({ nome: it.nome, vem: it.vem, foto: vivos[0].foto, produtos: vivos.map(p => limpa(p.nome)) });
+      }
+      // produto novo do grupo que ainda não está na lista acima: entra no fim, com o começo da descrição
+      for (const [n, p] of porNome) if (!usados.has(n) && g.cat.test(p._cat) && disponivel(p)) {
+        usados.add(n);
+        itens.push({ nome: n, vem: limpa(p.descricao).split(/(?<=[.!])\s/)[0].slice(0, 110), foto: p.foto, produtos: [n] });
+      }
+      return { g, itens };
+    }).filter(x => x.itens.length);
+    ZAPNUM = zap;
+    document.getElementById("abas").innerHTML = cards.map(({ g }, i) => `<a href="#${g.id}"${i === 0 ? ' class="on"' : ""}>${esc(g.titulo)}</a>`).join("");
+    document.getElementById("lista").innerHTML = cards.map(({ g, itens }) => `<section class="cat" id="${g.id}">
+      <h2>${esc(g.titulo)}</h2><p class="dica">${esc(g.dica)}</p>
+      <div class="lista">${itens.map((it, i) => { TODOS.set(it.nome, it); return `<article class="prod${i === 0 ? " destaque" : ""}" data-nome="${esc(it.nome)}">
+        <span class="foto" style="background-image:url('${esc(it.foto || "")}')"></span>
+        <span class="txt"><h3>${esc(it.nome)}</h3><p>${esc(it.vem)}</p><span class="acao"></span></span></article>`; }).join("")}</div></section>`).join("");
+    // o que já tinha escolhido (voltou para a página) e não existe mais sai da escolha
+    for (const n of [...ITENS.keys()]) if (!TODOS.has(n)) ITENS.delete(n);
+    pintar();
+    const s = situacao(L), e = document.getElementById("estado");
+    if (s) { e.hidden = false; e.classList.toggle("fechada", !s.aberta); e.lastElementChild.textContent = s.texto; }
+    // aba do grupo que está na tela fica acesa
+    const abas = [...document.querySelectorAll("#abas a")];
+    const ver = new IntersectionObserver(ents => ents.forEach(en => {
+      if (!en.isIntersecting) return;
+      abas.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id));
+      const on = abas.find(a => a.classList.contains("on")); if (on) on.scrollIntoView({ block: "nearest", inline: "center" });
+    }), { rootMargin: "-40% 0px -55% 0px" });
+    document.querySelectorAll("section.cat").forEach(s => ver.observe(s));
+  }
+
+  (async () => {
+    const salvo = await lerSite();
+    const L = Object.assign({}, window.LOJA || {}, (salvo && salvo.loja) || {});
+    const C = (salvo && salvo.cardapio) || window.CARDAPIO || [];
+    const travados = new Set(((salvo && salvo.travados) || []).map(limpa));
+    desenhar(L, C, travados);
+  })();
+})();
+</script>
+</body>
+</html>
