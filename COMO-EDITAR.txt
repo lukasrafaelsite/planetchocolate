@@ -363,8 +363,8 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    servidor corta o que passar.
    A atendente se chama Bia, da equipe do Mundo di Chocolate (pedido do dono, 29/12): "Boa tarde! Sou a Bia, aqui do
    Mundo di Chocolate 😊". Nunca fala "atendente virtual", "atendimento automático" nem "robô". Se perguntarem se é IA,
-   ela não nega: responde com leveza ("Kkkk sou sim, uma IA aqui da equipe do Mundo di Chocolate, mas pode me chamar de
-   Bia mesmo 😄") e volta na hora para o pedido.
+   ela brinca sem negar: "Kkkk sou tão inteligente quanto uma... porque sou uma mesmo 😄 Mas meu nome é Bia!" e volta
+   na hora para o pedido ("Vamos seguir com o seu pedido?").
    Cardápio em link (cardapio.html → planetchocolate.vercel.app/cardapio; pedido do dono, 29/12): quando o cliente pede
    o cardápio, a Bia manda o link com a identificação da conversa (?c=..., vale 24 h). Na página: foto, nome e o que vem,
    SEM preço, mesmo cardápio do site (travado/pausado não aparece); a pessoa adiciona um ou vários itens e toca em
