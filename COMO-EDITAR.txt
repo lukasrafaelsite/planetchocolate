@@ -319,8 +319,10 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
      a cada mensagem do cliente a IA espera 2 minutos; se ninguém da loja responder (a mensagem do cliente continua sendo
      a última da conversa), ela responde. Se a loja responder no tempo, ela fica quieta. Vale por 12 horas depois da
      última resposta da loja. Se a loja responder enquanto a IA está digitando, ela para de mandar na hora.
-     "Voltar o atendente" volta a IA a responder na hora. Quando a IA passa para uma pessoa ("Precisa de você"), ela
-     continua quieta naquela conversa por 12 horas.
+     "Voltar o atendente" volta a IA a responder na hora. Quando a IA passa para uma pessoa ("Precisa de você"), vale a
+     mesma regra: ela avisa a equipe e, se ninguém da loja responder em 2 minutos, segue atendendo (sabe que já chamou
+     alguém). Se o atendente reiniciar no meio, ele termina o que está mandando e responde depois as mensagens que
+     ficaram sem resposta (ficam gravadas).
    - Conexão: QR para conectar o número (Aparelhos conectados > Conectar aparelho) ou código pelo número; Desconectar.
    - Atendente: Desligado / Só teste (responde só os números de teste) / Ligado (todos); números de teste; o WhatsApp que
      recebe o aviso quando o atendente passa para uma pessoa; a chave da Anthropic (testada antes de salvar).
