@@ -361,6 +361,15 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    Jeito de escrever: várias mensagens curtas (uma ideia cada, até 4 por resposta), não um textão; emoji com moderação
    (pedido do dono, 28/12): no máximo 1 por mensagem e 2 por resposta, nenhum no resumo do pedido e nas listas; o
    servidor corta o que passar.
+   A atendente se chama Bia (pedido do dono, 29/12): "Boa tarde! Aqui é a Bia, da Planet Chocolate 😊".
+   Cardápio em link (cardapio.html → planetchocolate.vercel.app/cardapio; pedido do dono, 29/12): quando o cliente pede
+   o cardápio, a Bia manda o link com a identificação da conversa (?c=..., vale 24 h). Na página: foto, nome e o que vem,
+   SEM preço, mesmo cardápio do site (travado/pausado não aparece); a pessoa adiciona um ou vários itens e toca em
+   "Finalizar pedido": a escolha vai direto para o servidor da loja, aparece na conversa do painel ("🛒 Pedido pelo
+   cardápio: ...") e a Bia responde no WhatsApp ("Recebi seu pedido aqui! É um Açaí SUPREMO e um milk shake, né?") e
+   monta o resto com ela. Sem a identificação (link aberto direto) ou link vencido, o Finalizar abre o WhatsApp com a
+   escolha escrita. Os textos de cada produto ficam na lista GRUPOS dentro do cardapio.html; produto novo aparece
+   sozinho no fim do grupo dele, com o começo da descrição.
    Áudio (28/12): entende os áudios dos clientes. O servidor da loja transcreve (faster-whisper "small", sem custo e
    sem mandar o áudio para fora; ~3 s para um áudio de 15 s) usando os nomes do cardápio como dica (acerta Nutella,
    Ovomaltine, Açaí SUPREMO) e o atendente responde por escrito. Se algo vier estranho (bairro, produto), ele confirma.
