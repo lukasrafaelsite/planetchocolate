@@ -461,6 +461,11 @@ PROMOÇÃO E DESTAQUES POR DIA (painel > Cardápio > guia "Promoção e destaque
    Promoção ligada depois precisa ser colocada em algum dia (a lista de produtos mostra "Promoção sem dia").
    Fotos: podem ser deitadas (16:9) com o produto no meio; o site preenche o quadrado cortando as laterais.
 
+COMBOS (painel > Cardápio > Promoção e destaques > Combos da semana)
+   Criar combo: nome, produtos e quantidades, e a regra (um item de graça, com % de desconto, por um valor, ou o combo
+   todo por um preço), mais os dias. Só a Bia e o cardápio que ela manda mostram; o site não. O desconto é sobre o preço
+   do produto (com o tamanho); adicional pago continua pago. A Bia calcula sozinha e a linha sai no pedido com "combo".
+
 CARRINHO ABANDONADO (a Bia chama; rodar uma vez o banco/abandonados.sql)
    10 minutos sem finalizar: uma mensagem, com a loja aberta, uma vez por pessoa a cada 7 dias, até 30 por dia. Só quem
    deixou nome e WhatsApp no site. Ligar/desligar: painel > WhatsApp > Atendente. No modo "Só teste", só os números de teste.

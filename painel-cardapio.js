@@ -35,9 +35,20 @@
     E.loja.promocoes = f("promo", E.loja.promocoes || []); E.loja.destaques = f("dest", E.loja.destaques || []);
   }
   const tirarReferencias = nome => mexerNasListas((t, l) => l.filter(x => !(nomeDe(t, x) && igual(nomeDe(t, x), nome))));
-  const renomear = (antes, depois) => mexerNasListas((t, l) => l.map(x => { if (!igual(nomeDe(t, x), antes)) return x; return t === "promo" ? Object.assign({}, x, { produto: depois }) : depois; }));
+  const renomear = (antes, depois) => (combos().forEach(c => { c.itens.forEach(i => { if (igual(i.produto, antes)) i.produto = depois; }); if (c.regra.alvo && igual(c.regra.alvo, antes)) c.regra.alvo = depois; }), mexerNasListas)((t, l) => l.map(x => { if (!igual(nomeDe(t, x), antes)) return x; return t === "promo" ? Object.assign({}, x, { produto: depois }) : depois; }));
+  // ---------- combos: criados como um produto (nome, itens e regra) e colocados nos dias ----------
+  const combos = () => E.loja.combos || [];
+  const semanaCombo = () => [0, 1, 2, 3, 4, 5, 6].map(d => ((E.loja.semana_combo || [])[d] || []).filter(id => combos().some(c => c.id === id)));
+  const itensCombo = c => c.itens.map(i => `${i.qtd}x ${String(i.produto).trim()}`).join(" + ");
+  function regraCombo(c) {
+    const r = c.regra, alvo = String(r.alvo || "").trim();
+    return r.tipo === "fechado" ? `tudo por ${brl(r.valor)}` : `1 ${alvo} ${r.tipo === "gratis" ? "sai de graça" : r.tipo === "pct" ? `com ${r.valor}% de desconto` : `sai por ${brl(r.valor)}`}`;
+  }
+  const diasDoCombo = id => SEMANA.filter(([d]) => semanaCombo()[d].includes(id));
   async function salvar(msg) {
     garantirIds();
+    // combo com produto que não existe mais sai, junto com os dias dele
+    if (E.loja.combos) { E.loja.combos = E.loja.combos.filter(c => c.itens.every(i => porNome(i.produto))); E.loja.semana_combo = semanaCombo(); }
     mexerNasListas((t, l) => l.filter(x => !nomeDe(t, x) || porNome(nomeDe(t, x)))); // nome que não existe mais sai
     try { await Promise.all([B.salvarCardapio(E.cardapio), B.salvarLoja(E.loja)]); }
     catch (x) { x.avisado = true; aviso("Não deu para salvar agora. Confira a internet e tente de novo."); throw x; }
@@ -89,6 +100,102 @@
         };
       });
   }
+  const fotoCombo = c => (porNome(c.regra.tipo === "fechado" ? c.itens[0].produto : c.regra.alvo) || {}).foto;
+  function quadroCombo() {
+    const dias = semanaCombo(), hoje = B.diaDaLoja(), lista = combos();
+    return `<section class="bloco kan-bloco" data-tipo="combo"><span class="olho">Só a Bia e o cardápio do WhatsApp</span><h2 class="h2">Combos da semana<small>Crie o combo como um produto (nome, itens e regra) e escolha os dias. A Bia oferece e dá o desconto sozinha, e ele aparece no cardápio que ela manda. O site não mostra.</small></h2>
+      <button class="bt cara cb-novo" data-combo="novo">${ICO.mais}Criar combo</button>
+      ${lista.length ? `<ul class="cb-lista">${lista.map(c => { const d = diasDoCombo(c.id); return `<li data-id="${esc(c.id)}"><span class="kan-foto">${fotoHtml(fotoCombo(c), "")}</span>
+          <div><b>${esc(c.nome)}</b><small>${esc(itensCombo(c))}</small><em>${esc(regraCombo(c))}</em><small>${!d.length ? "Sem dia: não está valendo" : d.length === 7 ? "Todo dia" : d.map(s => s[1].slice(0, 3)).join(", ")}</small></div>
+          <span class="cb-acoes"><button data-combo="editar" aria-label="Editar combo" title="Editar">${ICO.lapis}</button><button data-combo="excluir" aria-label="Excluir combo" title="Excluir">${ICO.lixo}</button></span></li>`; }).join("")}</ul>` : ""}
+      <div class="kan">${SEMANA.map(([d, nome]) => `<div class="kan-col${d === hoje ? " hoje" : ""}" data-dia="${d}"><header><b>${nome}</b><span>${d === hoje ? "Hoje · " : ""}${dias[d].length}</span></header>
+          <ul>${dias[d].map((id, k) => { const c = lista.find(x => x.id === id); return `<li class="kan-item" data-k="${k}"><span class="kan-foto">${fotoHtml(fotoCombo(c), "")}</span><div class="kan-txt"><b>${esc(c.nome)}</b><small>${esc(regraCombo(c))}</small></div>
+            <div class="kan-acoes"><button data-kan="sobe" aria-label="Subir" title="Subir" ${k === 0 ? "disabled" : ""}>${ICO.cima}</button><button data-kan="desce" aria-label="Descer" title="Descer" ${k === dias[d].length - 1 ? "disabled" : ""}>${ICO.baixo}</button><button data-kan="tirar" aria-label="Tirar deste dia" title="Tirar deste dia">${ICO.x}</button></div></li>`; }).join("")}</ul>
+          <button class="kan-mais" data-kan="mais">${ICO.mais}Adicionar</button></div>`).join("")}</div></section>`;
+  }
+  function editorCombo(id, diaInicial, refaz) {
+    const atual = combos().find(c => c.id === id);
+    const c = atual ? JSON.parse(JSON.stringify(atual)) : { id: "c" + novoId(), nome: "", frase: "", itens: [{ produto: "", qtd: 3 }], regra: { tipo: "gratis", valor: 0, alvo: "" } };
+    const marcados = atual ? diasDoCombo(id).map(s => s[0]) : diaInicial != null ? [diaInicial] : SEMANA.map(s => s[0]);
+    const g = gaveta({
+      olho: atual ? "Editar" : "Novo", titulo: "Combo",
+      corpo: `<div class="cb-form">
+        <label class="cp"><span>Nome do combo</span><input id="cb-nome" maxlength="45" value="${esc(c.nome)}" placeholder="Leve 3 açaís e pague 2"></label>
+        <div class="cp"><span>O que vai no combo</span><div id="cb-itens"></div><button type="button" class="bt fantasma mini" data-mais-item>${ICO.mais}Outro produto</button></div>
+        <label class="cp"><span>Regra</span><select id="cb-tipo">${[["gratis", "Um item sai de graça"], ["pct", "Um item com desconto em %"], ["preco", "Um item sai por um valor"], ["fechado", "O combo todo por um preço"]].map(([v, t]) => `<option value="${v}"${c.regra.tipo === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="cp" id="cb-alvo-c"><span>Qual item ganha</span><select id="cb-alvo"></select></label>
+        <label class="cp" id="cb-valor-c"><span id="cb-valor-r"></span><input id="cb-valor" inputmode="decimal" value="${esc(c.regra.tipo === "pct" ? c.regra.valor || "" : din(c.regra.valor))}"></label>
+        <label class="cp"><span>Frase para chamar atenção (se quiser)</span><input id="cb-frase" maxlength="80" value="${esc(c.frase || "")}"></label>
+        <div class="cp"><span>Em quais dias</span><div class="cb-dias">${SEMANA.map(([d, n]) => `<label><input type="checkbox" value="${d}"${marcados.includes(d) ? " checked" : ""}>${n.slice(0, 3)}</label>`).join("")}</div></div>
+        <p class="cb-previa" aria-live="polite"></p></div>`,
+      pe: `<button class="bt cara" style="flex:1" data-salvar-combo>Salvar combo</button>`,
+    });
+    const el = g.el, v = s => $(s, el);
+    const opcoes = sel => `<option value="">Escolha o produto</option>` + todos().map(p => `<option value="${esc(p.nome)}"${igual(p.nome, sel) ? " selected" : ""}>${esc(p.nome.trim())}</option>`).join("");
+    const pintaItens = () => { v("#cb-itens").innerHTML = c.itens.map((i, k) => `<div class="cb-item" data-i="${k}"><input type="number" min="1" max="20" value="${i.qtd}" aria-label="Quantidade"><select aria-label="Produto">${opcoes(i.produto)}</select>${c.itens.length > 1 ? `<button type="button" class="ic-bt" data-tira-item aria-label="Tirar">${ICO.x}</button>` : ""}</div>`).join(""); };
+    const ler = () => {
+      c.nome = v("#cb-nome").value.replace(/\s+/g, " ").trim(); c.frase = v("#cb-frase").value.replace(/\s+/g, " ").trim();
+      c.itens = $$(".cb-item", el).map(l => ({ produto: $("select", l).value, qtd: Math.max(1, Math.min(20, parseInt($("input", l).value, 10) || 1)) }));
+      const tipo = v("#cb-tipo").value, escolhidos = c.itens.map(i => i.produto).filter(Boolean);
+      const alvo = escolhidos.includes(v("#cb-alvo").value) ? v("#cb-alvo").value : escolhidos[0] || "";
+      v("#cb-alvo").innerHTML = [...new Set(escolhidos)].map(n => `<option value="${esc(n)}"${n === alvo ? " selected" : ""}>${esc(n.trim())}</option>`).join("") || `<option value="">Escolha o produto acima</option>`;
+      v("#cb-alvo-c").hidden = tipo === "fechado"; v("#cb-valor-c").hidden = tipo === "gratis";
+      v("#cb-valor-r").textContent = tipo === "pct" ? "Desconto (%)" : tipo === "preco" ? "O item sai por (R$)" : "Preço do combo todo (R$)";
+      c.regra = { tipo, alvo: tipo === "fechado" ? "" : alvo, valor: tipo === "gratis" ? 0 : numero(v("#cb-valor").value) };
+      v(".cb-previa").textContent = escolhidos.length === c.itens.length && (tipo === "gratis" || c.regra.valor > 0) ? `${itensCombo(c)}: ${regraCombo(c)}.` : "";
+    };
+    pintaItens(); ler();
+    el.addEventListener("input", ler); el.addEventListener("change", ler);
+    el.addEventListener("click", async e => {
+      if (e.target.closest("[data-mais-item]")) { ler(); c.itens.push({ produto: "", qtd: 1 }); pintaItens(); return ler(); }
+      const t = e.target.closest("[data-tira-item]");
+      if (t) { ler(); c.itens.splice(+t.closest("[data-i]").dataset.i, 1); pintaItens(); return ler(); }
+      if (!e.target.closest("[data-salvar-combo]")) return;
+      ler();
+      if (c.nome.length < 3) return aviso("Dê um nome para o combo.");
+      if (c.itens.some(i => !i.produto)) return aviso("Escolha o produto de cada linha.");
+      const unidades = c.itens.reduce((s, i) => s + i.qtd, 0);
+      if (c.regra.tipo !== "fechado" && unidades < 2) return aviso("O combo precisa de pelo menos 2 unidades (a que compra e a que ganha).");
+      if (c.regra.tipo !== "gratis" && !(c.regra.valor > 0)) return aviso("Preencha o valor da regra.");
+      if (c.regra.tipo === "pct" && c.regra.valor > 100) return aviso("O desconto vai até 100%.");
+      const dias = semanaCombo(), quer = $$(".cb-dias input:checked", el).map(i => +i.value);
+      E.loja.combos = atual ? combos().map(x => x.id === c.id ? c : x) : combos().concat(c);
+      E.loja.semana_combo = dias.map((l, d) => quer.includes(d) ? (l.includes(c.id) ? l : l.concat(c.id)) : l.filter(x => x !== c.id));
+      g.fechar(); await refaz(quer.length ? "Combo salvo." : "Combo salvo sem dia: marque os dias para valer.");
+    });
+  }
+  async function cliqueCombo(e, refaz) {
+    const novo = e.target.closest("[data-combo]");
+    if (novo) {
+      const a = novo.dataset.combo, li = novo.closest("[data-id]"), c = li && combos().find(x => x.id === li.dataset.id);
+      if (a === "novo") return editorCombo(null, null, refaz);
+      if (a === "editar") return editorCombo(c.id, null, refaz);
+      if (!await confirmar({ titulo: `Excluir “${c.nome}”?`, texto: "Ele sai de todos os dias.", sim: "Excluir combo", perigo: true })) return;
+      E.loja.combos = combos().filter(x => x.id !== c.id); E.loja.semana_combo = semanaCombo(); return refaz("Combo excluído.");
+    }
+    const bt = e.target.closest("[data-kan]"); if (!bt) return;
+    const d = +bt.closest("[data-dia]").dataset.dia, acao = bt.dataset.kan, dias = semanaCombo(), l = dias[d];
+    if (acao === "mais") {
+      const livres = combos().filter(c => !l.includes(c.id));
+      if (!combos().length) return editorCombo(null, d, refaz);
+      const dia = SEMANA.find(s => s[0] === d)[1];
+      const r = await U.janela(`<form class="kan-escolha"><h3>Combo em ${dia.toLowerCase()}</h3>
+          ${livres.length ? `<ul>${livres.map(c => `<li><label><input type="checkbox" value="${esc(c.id)}"><span class="kan-foto">${fotoHtml(fotoCombo(c), "")}</span><span><b>${esc(c.nome)}</b><small>${esc(regraCombo(c))}</small></span></label></li>`).join("")}</ul>` : `<p>Todos os combos já estão neste dia.</p>`}
+          <button type="button" class="bt fantasma mini" data-criar>${ICO.mais}Criar um combo novo</button>
+          <div class="acoes"><button type="button" class="bt fantasma" data-n>Voltar</button>${livres.length ? `<button class="bt cara">Adicionar</button>` : ""}</div></form>`,
+        (v, sair) => {
+          $("[data-n]", v).onclick = () => sair(null); $("[data-criar]", v).onclick = () => sair("criar");
+          $("form", v).onsubmit = ev => { ev.preventDefault(); const ids = $$("ul input:checked", v).map(i => i.value); if (!ids.length) return aviso("Marque pelo menos um combo."); sair(ids); };
+        });
+      if (!r) return; if (r === "criar") return editorCombo(null, d, refaz);
+      l.push(...r);
+    } else {
+      const k = +bt.closest("[data-k]").dataset.k;
+      if (acao === "tirar") l.splice(k, 1);
+      else { const j = k + (acao === "sobe" ? -1 : 1); if (j < 0 || j >= l.length) return; [l[k], l[j]] = [l[j], l[k]]; }
+    }
+    E.loja.semana_combo = dias; return refaz(acao === "mais" ? "Adicionado." : undefined);
+  }
   async function cliqueQuadro(e, refaz) {
     const bt = e.target.closest("[data-kan]"); if (!bt) return;
     const tipo = bt.closest("[data-tipo]").dataset.tipo, d = +bt.closest("[data-dia]").dataset.dia, acao = bt.dataset.kan;
@@ -137,7 +244,7 @@
         titulo: "Cardápio", texto: aba === "semana" ? "Monte o que entra em promoção e nos destaques em cada dia. O site e a Bia seguem o dia de hoje." : "Toque num produto para mudar foto, nome, preço e complementos. O que você salva aqui já aparece no site.",
         acoes: `<button class="bt linha" data-nova-cat>${ICO.mais}Nova categoria</button><button class="bt cara" data-novo-prod="0">${ICO.mais}Novo produto</button>`,
       }) + `<div class="miolo"><nav class="abas" aria-label="Partes do cardápio">${[["produtos", "Produtos"], ["semana", "Promoção e destaques"]].map(([k, t]) => `<button data-card-aba="${k}" class="${aba === k ? "on" : ""}"${aba === k ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
-        ${aba === "semana" ? quadro("promo") + quadro("dest") : E.cardapio.map((c, ci) => `<section class="cat${c.oculta ? " oculta" : ""}" data-ci="${ci}">
+        ${aba === "semana" ? quadro("promo") + quadro("dest") + quadroCombo() : E.cardapio.map((c, ci) => `<section class="cat${c.oculta ? " oculta" : ""}" data-ci="${ci}">
           <div class="cat-cab"><h2>${esc(c.categoria)}<small>${c.produtos.length} ${c.produtos.length === 1 ? "produto" : "produtos"}${c.oculta ? " · escondida do site" : ""}</small></h2>
             <button class="ic-bt" data-cat="nome" aria-label="Mudar o nome da categoria" title="Mudar o nome">${ICO.lapis}</button>
             <button class="ic-bt" data-cat="sobe" aria-label="Subir categoria" title="Subir" ${ci === 0 ? "disabled" : ""}>${ICO.cima}</button>
@@ -155,7 +262,8 @@
     async clique(e, el) {
       const t = e.target, refaz = async msg => { $$(".kan", el).forEach(k => { rolagem[k.closest("[data-tipo]").dataset.tipo] = k.scrollLeft; }); await salvar(msg); const y = window.scrollY; this.montar(el); window.scrollTo(0, y); };
       const g = t.closest("[data-card-aba]");
-      if (g) { aba = g.dataset.cardAba; delete rolagem.promo; delete rolagem.dest; return this.montar(el); }
+      if (g) { aba = g.dataset.cardAba; delete rolagem.promo; delete rolagem.dest; delete rolagem.combo; return this.montar(el); }
+      if (t.closest('[data-tipo="combo"]')) return cliqueCombo(e, refaz);
       if (t.closest("[data-kan]")) return cliqueQuadro(e, refaz);
       if (t.closest("[data-nova-cat]")) {
         const nome = await perguntar({ titulo: "Nova categoria", rotulo: "Nome da categoria", sim: "Criar" }); if (!nome) return;
@@ -400,7 +508,7 @@
         l.nome = l.nome.trim(); l.bairros = l.bairros.filter(b => b.nome.trim()).map(b => ({ nome: b.nome.trim(), taxa: b.taxa || 0 }));
         l.horarios = DIAS.map(d => ({ dia: d, faixas: (l.horarios.find(x => x.dia === d) || { faixas: [] }).faixas }));
         // destaques, banner e pixel são mudados em outras áreas: valem os que estão guardados agora
-        ["destaques", "promocoes", "semana_promo", "semana_destaque", "pixel_meta"].forEach(k => { l[k] = E.loja[k]; });
+        ["destaques", "promocoes", "semana_promo", "semana_destaque", "combos", "semana_combo", "pixel_meta"].forEach(k => { l[k] = E.loja[k]; });
         E.loja = P.E.loja = l; await B.salvarLoja(l); this.sujo = false; aviso("Dados da loja salvos. Já valem no site.");
         $("#lado-marca").innerHTML = l.logo_topo ? `<img src="${esc(l.logo_topo)}" alt="${esc(l.nome)}">` : `<b>${esc(l.nome)}</b>`;
         U.pintarMenu(); this.montar(el);
