@@ -1239,3 +1239,21 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .cb-dias label{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:var(--sup2);font-weight:700;font-size:13.5px}
 .cb-dias input{width:17px;height:17px;accent-color:var(--cacau)}
 .cb-previa{font-weight:800;color:var(--cacau);min-height:1.2em}
+.wa-rel{display:flex;flex-direction:column;gap:30px;max-width:760px}
+.wa-rel-topo{padding:30px 28px;border-radius:28px;color:var(--creme);background:radial-gradient(80% 140% at 100% 0%,rgba(227,167,90,.5),transparent 62%),linear-gradient(160deg,var(--choc2),var(--choc));box-shadow:0 26px 40px -28px rgba(42,19,10,.9)}
+.wa-rel-topo .olho{color:var(--caramelo2)}
+.wa-rel-topo b{display:block;margin-top:4px;font-family:var(--serif);font-size:clamp(46px,13vw,76px);line-height:1;letter-spacing:-.03em}
+.wa-rel-topo p{margin-top:8px;opacity:.85}
+.wa-rel-bloco h3{font-family:var(--serif);font-size:23px}
+.wa-rel-funil{display:flex;align-items:flex-end;gap:18px;margin-top:10px}
+.wa-rel-funil p{flex:1;min-width:0}
+.wa-rel-funil b{display:block;font-family:var(--serif);font-size:52px;line-height:1;letter-spacing:-.02em}
+.wa-rel-funil span{display:block;font-size:13.5px;font-weight:700;color:var(--txt2)}
+.wa-rel-funil>i{align-self:center;font-style:normal;font-size:22px;color:var(--caramelo)}
+.wa-rel-funil .ganho b{color:var(--cacau)}
+.wa-rel-barra{height:12px;margin:12px 0 8px;border-radius:99px;overflow:hidden;background:var(--sup2)}
+.wa-rel-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cacau),var(--caramelo))}
+.wa-rel-mais div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1.5px dashed var(--linha)}
+.wa-rel-mais dt{font-weight:700}
+.wa-rel-mais dd{margin:0;font-family:var(--serif);font-size:24px}
+

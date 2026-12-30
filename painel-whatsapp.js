@@ -14,7 +14,7 @@
     voltar: svg('<path d="m15 5-7 7 7 7"/>'), enviar: svg('<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>'),
     play: svg('<path d="M8 5.5v13l10-6.5z"/>'), recibo: svg('<path d="M6 3.5h12v17l-2.5-1.6-2 1.6-2-1.6-2 1.6-2-1.6L6 20.5z"/><path d="M9 8.5h6M9 12h6"/>'),
   };
-  const ABAS = [["conversas", "Conversas"], ["conexao", "Conexão"], ["atendente", "Atendente"], ["imagens", "Imagens"], ["testar", "Testar"]];
+  const ABAS = [["conversas", "Conversas"], ["relatorio", "Relatório"], ["conexao", "Conexão"], ["atendente", "Atendente"], ["imagens", "Imagens"], ["testar", "Testar"]];
   const ETAPA = { recebido: "Em análise", producao: "Em produção", motoboy: "Saiu / pronto", entregue: "Concluído", cancelado: "Cancelado" };
   const MODOS = [
     ["desligado", "Desligado", "Ninguém recebe resposta automática."],
@@ -115,6 +115,55 @@
     if (aba === "atendente") desenharAtendente(el);
     if (aba === "imagens") abrirImagens(el);
     if (aba === "testar") desenharTeste(el);
+    if (aba === "relatorio") abrirRelatorio(el);
+  }
+
+  // ---------- relatório da atendente ----------
+  const PERIODOS = [["hoje", "Hoje"], ["7", "7 dias"], ["30", "30 dias"], ["tudo", "Desde o começo"]];
+  // começo do período no horário da loja (UTC−4)
+  const inicioPeriodo = p => p === "tudo" ? 0 : (Math.floor((Date.now() - 4 * 36e5) / 864e5) - (p === "hoje" ? 0 : +p - 1)) * 864e5 + 4 * 36e5;
+  // mesmo cliente com ou sem 55 e com ou sem o nono dígito
+  const mesmoTel = t => { let d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.startsWith("55")) d = d.slice(2); return d.slice(0, 2) + d.slice(-8); };
+  function contas(desde) {
+    const E = P.E, vale = E.pedidos.filter(p => p.status !== "cancelado").map(p => ({ p, em: +new Date(p.quando), tel: mesmoTel(p.tel_d || p.tel) }));
+    const dela = vale.filter(x => x.p.canal === "whatsapp" && x.em >= desde);
+    const chamados = E.checkouts.filter(c => c.bia && +new Date(c.bia) >= desde);
+    // recuperado: a pessoa pediu (no site ou na conversa) em até 3 dias depois de a Bia chamar
+    const voltou = new Map();
+    let recuperados = 0;
+    chamados.forEach(c => {
+      const em = +new Date(c.bia), tel = mesmoTel(c.tel_d || c.tel);
+      const dele = vale.filter(x => x.tel === tel && x.em > em && x.em - em < 3 * 864e5);
+      if (dele.length) { recuperados++; dele.forEach(x => voltou.set(x.p.id || x.p.numero, +x.p.total || 0)); }
+    });
+    const vendido = dela.reduce((s, x) => s + (+x.p.total || 0), 0);
+    return { pedidos: dela.length, clientes: new Set(dela.map(x => x.tel)).size, vendido, ticket: dela.length ? vendido / dela.length : 0,
+      chamados: chamados.length, recuperados, voltou: [...voltou.values()].reduce((a, b) => a + b, 0) };
+  }
+  async function abrirRelatorio(el) {
+    const corpo = $("#wa-corpo", el); if (!corpo) return;
+    S.periodo = S.periodo || "tudo";
+    const periodo = S.periodo, desde = inicioPeriodo(periodo), c = contas(desde);
+    let t = null, erro = "";
+    const pinta = () => {
+      if (S.aba !== "relatorio" || S.periodo !== periodo) return;
+      const n = v => t ? v : "…", parte = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
+      const funil = (titulo, de, rotDe, para, rotPara, dica) => `<section class="wa-rel-bloco"><h3>${titulo}</h3>
+        <div class="wa-rel-funil"><p><b class="num">${de}</b><span>${rotDe}</span></p><i aria-hidden="true">→</i><p class="ganho"><b class="num">${para}</b><span>${rotPara}</span></p></div>
+        <div class="wa-rel-barra" aria-hidden="true"><i style="width:${typeof de === "number" ? parte(para, de) : 0}%"></i></div><p class="nota">${dica}</p></section>`;
+      corpo.innerHTML = `<div class="wa-rel">
+        <div class="wa-tempos" role="radiogroup" aria-label="Período">${PERIODOS.map(([k, r]) => `<button role="radio" aria-checked="${k === periodo}" class="${k === periodo ? "on" : ""}" data-wa-periodo="${k}">${r}</button>`).join("")}</div>
+        <section class="wa-rel-topo"><span class="olho">A Bia já vendeu</span><b class="num">${brl(c.vendido)}</b>
+          <p>${c.pedidos} ${c.pedidos === 1 ? "pedido fechado" : "pedidos fechados"} por ela na conversa${c.pedidos ? ` · média de ${brl(c.ticket)} por pedido` : ""}</p></section>
+        ${erro ? `<p class="nota">${esc(erro)}</p>` : ""}
+        ${funil("Atendimentos", t ? t.conversas : "…", "clientes que ela atendeu", c.clientes, "fizeram pedido", t && t.conversas ? `${parte(c.clientes, t.conversas)} de cada 100 atendidos compraram.` : "Conta cada cliente uma vez.")}
+        ${funil("Carrinhos abandonados", c.chamados, "que ela chamou", c.recuperados, "recuperados", c.recuperados ? `${brl(c.voltou)} voltaram em pedidos, até 3 dias depois de ela chamar.` : "Recuperado é quem pediu em até 3 dias depois de ela chamar, no site ou na conversa.")}
+        <dl class="wa-rel-mais"><div><dt>Mensagens que ela mandou</dt><dd class="num">${n(t && t.respostas)}</dd></div><div><dt>Áudios de clientes que ela ouviu</dt><dd class="num">${n(t && t.audios)}</dd></div></dl>
+        <p class="nota">Pedidos cancelados não entram. O painel guarda os pedidos dos últimos 200 dias e os carrinhos dos últimos 45.</p></div>`;
+    };
+    pinta();
+    try { t = await api("/relatorio?desde=" + desde); } catch (x) { erro = erroRede(x); }
+    pinta();
   }
 
   // ---------- leitura de tempos em tempos (só com a área aberta) ----------
@@ -463,6 +512,7 @@
   // =====================================================================
   async function clique(e, el) {
     const t = e.target;
+    const per = t.closest("[data-wa-periodo]"); if (per) { S.periodo = per.dataset.waPeriodo; return abrirRelatorio(el); }
     const aba = t.closest("[data-wa-aba]"); if (aba) { if (aba.dataset.waAba === "conversas") S.assConv = ""; irAba(el, aba.dataset.waAba); window.scrollTo(0, 0); return; }
     const ver = t.closest("[data-wa-img-ver]");
     if (ver) return void verFoto({ src: ver.dataset.waImgVer, nome: "Capa do cardápio" });

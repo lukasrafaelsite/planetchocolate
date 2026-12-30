@@ -475,6 +475,10 @@ QUANDO A LOJA FECHA NO MEIO DO ATENDIMENTO
    A Bia avisa que encerrou e pergunta se pode chamar amanhã. Se sim, chama quando a loja abrir. Se não, agradece e conta a
    promoção ou o combo de amanhã (se tiver).
 
+RELATÓRIO DA BIA (painel > WhatsApp > Relatório)
+   Quanto ela vendeu, clientes atendidos e quantos compraram, carrinhos chamados e recuperados (pediu em até 3 dias), por
+   hoje, 7, 30 dias ou desde o começo.
+
 CARDÁPIO NO COMPUTADOR (pc.css, só a partir de 1024 px de largura)
    Barra de cima presa com a marca, se está aberto, o menu (Cardápio, Promoções, Meus pedidos, Acompanhar pedido)
    e o Carrinho com a quantidade e o valor. No topo, a frase da loja (descricao), os tempos de entrega e de retirada
