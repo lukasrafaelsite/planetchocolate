@@ -188,7 +188,7 @@
   const TOKEN = (new URLSearchParams(location.search).get("c") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   const K = "pc_cardapio_escolha_" + (TOKEN || "sem");
   let ZAPNUM = "", ITENS = new Map();   // nome -> { nome, produtos, qtd }
-  try { for (const x of JSON.parse(sessionStorage.getItem(K) || "[]")) ITENS.set(x.nome, x); } catch (e) {}
+  try { if (Date.now() - +sessionStorage.getItem(K + "_t") > 864e5) sessionStorage.removeItem(K); for (const x of JSON.parse(sessionStorage.getItem(K) || "[]")) ITENS.set(x.nome, x); } catch (e) {}   // escolha com mais de 1 dia é zerada
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const limpa = s => String(s || "").replace(/\s+/g, " ").trim();
   const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -213,7 +213,7 @@
 
   const TODOS = new Map();   // nome -> item da tela
   const qtdTotal = () => [...ITENS.values()].reduce((s, x) => s + x.qtd, 0);
-  function guardar() { try { sessionStorage.setItem(K, JSON.stringify([...ITENS.values()])); } catch (e) {} }
+  function guardar() { try { sessionStorage.setItem(K, JSON.stringify([...ITENS.values()])); sessionStorage.setItem(K + "_t", Date.now()); } catch (e) {} }
   function pintar() {
     document.querySelectorAll(".prod").forEach(el => {
       const x = ITENS.get(el.dataset.nome), a = el.querySelector(".acao");
