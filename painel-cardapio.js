@@ -132,7 +132,7 @@
   const fotoCombo = c => (porNome(c.regra.tipo === "fechado" ? c.itens[0].produto : c.regra.alvo) || {}).foto;
   function quadroCombo() {
     const dias = semanaCombo(), hoje = B.diaDaLoja(), lista = combos();
-    return `<section class="bloco kan-bloco" data-tipo="combo"><span class="olho">Só a Bia e o cardápio do WhatsApp</span><h2 class="h2">Combos da semana<small>Crie o combo como um produto (nome, itens e regra) e escolha os dias. A Bia oferece e dá o desconto sozinha, e ele aparece no cardápio que ela manda. O site não mostra.</small></h2>
+    return `<section class="bloco kan-bloco" data-tipo="combo"><span class="olho">Só a Bia e o cardápio do WhatsApp</span><h2 class="h2">Combos da semana<small>Crie o combo como um produto (nome, itens e regra) e escolha os dias. A Bia oferece e dá o desconto sozinha, e ele aparece no cardápio que ela manda. O site não mostra. Itens iguais levam as mesmas escolhas; no milk shake o cliente escolhe o sabor de cada um.</small></h2>
       <button class="bt cara cb-novo" data-combo="novo">${ICO.mais}Criar combo</button>
       ${lista.length ? `<ul class="cb-lista">${lista.map(c => { const d = diasDoCombo(c.id);
         const ref = d.some(s => s[0] === hoje) || !d.length ? hoje : d[0][0], valor = (contaCombo(c, ref) || {}).por;
