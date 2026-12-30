@@ -13,7 +13,7 @@ begin
   if not pc_atendente_ok(segredo) then raise exception 'sem_acesso' using errcode = '42501'; end if;
   with ultimos as (
     select distinct on (tel_d) id, tel_d, quando, atualizado, dados from pc_checkouts
-    where atualizado > now() - make_interval(hours => greatest(1, least(horas, 24))) and length(tel_d) >= 10
+    where atualizado > now() - make_interval(hours => greatest(1, least(horas, 720))) and length(tel_d) >= 10
     order by tel_d, atualizado desc)
   select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'tel', c.tel_d, 'nome', c.dados->>'nome', 'itens', c.dados->'itens') order by c.atualizado), '[]'::jsonb)
   into r

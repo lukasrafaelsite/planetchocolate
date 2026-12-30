@@ -467,9 +467,13 @@ COMBOS (painel > Cardápio > Promoção e destaques > Combos da semana)
    do produto (com o tamanho); adicional pago continua pago. A Bia calcula sozinha e a linha sai no pedido com "combo".
 
 CARRINHO ABANDONADO (a Bia chama; rodar uma vez o banco/abandonados.sql)
-   10 minutos sem finalizar: uma mensagem, com a loja aberta, uma vez por pessoa a cada 7 dias, até 30 por dia. Só quem
+   10 minutos sem finalizar: uma mensagem, com a loja aberta (se fechada ou a menos de 30 min de fechar, fica para quando abrir), com 3 min entre uma e outra, uma vez por pessoa a cada 7 dias, até 30 por dia. Só quem
    deixou nome e WhatsApp no site. Ligar/desligar: painel > WhatsApp > Atendente. No modo "Só teste", só os números de teste.
    Se a pessoa disser que agora não, a Bia agradece, encerra e deixa o link do cardápio dela (vale 30 dias), sem insistir.
+
+QUANDO A LOJA FECHA NO MEIO DO ATENDIMENTO
+   A Bia avisa que encerrou e pergunta se pode chamar amanhã. Se sim, chama quando a loja abrir. Se não, agradece e conta a
+   promoção ou o combo de amanhã (se tiver).
 
 CARDÁPIO NO COMPUTADOR (pc.css, só a partir de 1024 px de largura)
    Barra de cima presa com a marca, se está aberto, o menu (Cardápio, Promoções, Meus pedidos, Acompanhar pedido)
