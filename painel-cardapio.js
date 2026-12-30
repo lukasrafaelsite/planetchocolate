@@ -1,7 +1,7 @@
 /* Painel da loja — Cardápio (produtos, preços, fotos, promoção, banner, destaques, categorias) e Loja (dados gerais). */
 (function () {
   const P = window.PAINEL, E = P.E, U = P.u;
-  const { B, $, $$, esc, brl, r2, ICO, cab, aviso, gaveta, confirmar, perguntar, precoMinimo } = U;
+  const { B, $, $$, esc, brl, r2, ICO, cab, aviso, gaveta, confirmar, perguntar, precoMinimo, verFoto } = U;
   const igual = (a, b) => String(a || "").trim() === String(b || "").trim();
   const novoId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const todos = () => E.cardapio.flatMap(c => c.produtos);
@@ -127,7 +127,10 @@
         else if (p.pausado) delete p.pausado; else p.pausado = true;
         return refaz(k === "pausa" ? (p.pausado ? "Pausado: saiu do cardápio até você reativar." : "Voltou para o cardápio.") : undefined);
       }
-      if (t.closest("[data-editar]")) abrirEditor(a.p.id, 0, () => this.montar(el));
+      const editar = () => abrirEditor(a.p.id, 0, () => this.montar(el));
+      // tocar na foto abre ela grande; o nome e o lápis abrem a edição
+      if (t.closest(".prod-foto") && a.p.foto) return void verFoto({ src: a.p.foto, nome: a.p.nome.trim(), editar: true }).then(r => r === "editar" && editar());
+      if (t.closest("[data-editar]")) editar();
     },
   };
   // frase que aparece no banner junto do produto
@@ -218,6 +221,7 @@
       }
     });
     el.addEventListener("click", async e => {
+      if (e.target.closest("#ed-foto img")) return void verFoto({ src: r.foto, nome: $("#ed-nome", el).value.trim() || "foto" });
       const t = e.target, g = t.closest("[data-g]");
       if (t.closest("[data-tirar-foto]")) { r.foto = ""; $("#ed-foto", el).innerHTML = fotoHtml(""); t.closest("[data-tirar-foto]").hidden = true; return; }
       if (t.closest("[data-novo-grupo]")) { r.adicionais.push({ titulo: "", min: 0, max: 1, modo_preco: "soma", opcoes: [{ nome: "", preco: 0, max: 1 }] }); pintaGrupos(); return $(`[data-g="${r.adicionais.length - 1}"] [data-k="titulo"]`, el).focus(); }

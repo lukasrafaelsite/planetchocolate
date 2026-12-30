@@ -458,5 +458,35 @@
     mostrarEntrada(recusado ? "Sua entrada venceu. Entre de novo." : "Não deu para carregar o painel. Confira a internet e recarregue a página.");
   }) : mostrarEntrada());
   // o que as outras áreas usam
-  P.u = { B, $, $$, esc, r2, brl, p2, diaLocal, hm, dm, ha, quando, minutosDesde, telFmt, zap, pct, CALDA, ICO, cab, faixaDemo, aviso, gaveta, janela, confirmar, perguntar, vendidos, abandonados, precoMinimo, pintarMenu, remontar, lerMovimento, lerTudo, ir, chave, qtdEv, FORMAS, formaDoPedido, caixa, PERIODOS, faixa };
+  // foto grande, para ver, copiar ou baixar e editar fora
+  async function emPng(blob) {
+    const url = URL.createObjectURL(blob), img = new Image();
+    await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; img.src = url; });
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    return new Promise((ok, falha) => c.toBlob(b => b ? ok(b) : falha(new Error("sem imagem")), "image/png"));
+  }
+  const verFoto = ({ src, nome, editar }) => janela(
+    `<div class="visor"><h3>${esc(nome)}</h3><div class="visor-q"><img src="${esc(src)}" alt="${esc(nome)}"></div><p class="visor-medida"></p>
+      <div class="acoes"><button class="bt cara" data-copiar>Copiar imagem</button><button class="bt linha" data-baixar>Baixar</button>${editar ? `<button class="bt linha" data-editar-foto>Trocar no produto</button>` : ""}<button class="bt fantasma" data-n>Fechar</button></div></div>`,
+    (v, sair) => {
+      const img = $(".visor img", v), pegar = () => fetch(src).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); });
+      const medir = () => { $(".visor-medida", v).textContent = `${img.naturalWidth} × ${img.naturalHeight}`; };
+      if (img.complete && img.naturalWidth) medir(); else img.onload = medir;
+      $("[data-n]", v).onclick = () => sair(null);
+      if (editar) $("[data-editar-foto]", v).onclick = () => sair("editar");
+      $("[data-copiar]", v).onclick = async () => {
+        try { await navigator.clipboard.write([new ClipboardItem({ "image/png": pegar().then(emPng) })]); aviso("Imagem copiada"); }
+        catch (x) { aviso("Este aparelho não deixou copiar. Use o Baixar."); }
+      };
+      $("[data-baixar]", v).onclick = async () => {
+        try {
+          let b = await pegar(); if (!/jpe?g|png/.test(b.type)) b = await emPng(b); // webp nem todo editor abre
+          const a = document.createElement("a"); a.href = URL.createObjectURL(b);
+          a.download = (nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "foto") + (/png/.test(b.type) ? ".png" : ".jpg");
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        } catch (x) { aviso("Não consegui baixar agora. Confira a internet."); }
+      };
+    });
+  P.u = { B, $, $$, esc, r2, brl, p2, diaLocal, hm, dm, ha, quando, minutosDesde, telFmt, zap, pct, CALDA, ICO, cab, faixaDemo, aviso, gaveta, janela, verFoto, confirmar, perguntar, vendidos, abandonados, precoMinimo, pintarMenu, remontar, lerMovimento, lerTudo, ir, chave, qtdEv, FORMAS, formaDoPedido, caixa, PERIODOS, faixa };
 })();

@@ -5,7 +5,7 @@
 (function () {
   const P = window.PAINEL, U = P && P.u;
   if (!P || !U) return;
-  const { $, esc, aviso, cab, confirmar, brl, hm, dm, ha, diaLocal } = U;
+  const { $, esc, aviso, cab, confirmar, verFoto, brl, hm, dm, ha, diaLocal } = U;
   const B = U.B || window.BASE;
   const GW = window.PC_WHATSAPP || "https://planet.189.73.130.189.sslip.io";
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -342,26 +342,23 @@
   // =====================================================================
   // IMAGENS (as fotos que o atendente manda; mudar aqui não muda o site)
   const urlFoto = arquivo => GW + "/imagens/" + arquivo;
-  function linhaImagem(i, capa) {
-    const nome = capa ? "Capa do cardápio" : i.nome, apagada = i.origem === "apagada";
-    const selo = apagada ? `<em class="apagada">Sem foto para o atendente</em>` : i.origem === "trocada" ? `<em class="trocada">Trocada por você</em>` : i.arquivo ? `<em>Igual à do site</em>` : `<em class="apagada">${i.temSite === false ? "Produto sem foto no site" : "Copiando do site…"}</em>`;
+  function linhaImagem(i) {
+    const nome = "Capa do cardápio", apagada = i.origem === "apagada";
+    const selo = apagada ? `<em class="apagada">Sem capa: o link vai só em texto</em>` : i.origem === "trocada" ? `<em class="trocada">Trocada por você</em>` : i.arquivo ? `<em>Original</em>` : `<em class="apagada">Copiando do site…</em>`;
     return `<li class="wa-img${apagada ? " vazia" : ""}" data-wa-img-nome="${esc(i.nome)}">
-      <span class="wa-img-q">${i.arquivo ? `<a href="${esc(urlFoto(i.arquivo))}" target="_blank" rel="noopener"><img src="${esc(urlFoto(i.arquivo))}" alt="${esc(nome)}" loading="lazy"></a>` : `<i>sem foto</i>`}</span>
-      <div class="wa-img-txt"><b>${esc(nome)}</b>${selo}${i.pausado ? `<em class="apagada">Pausado no site</em>` : ""}<small></small></div>
+      <span class="wa-img-q">${i.arquivo ? `<button type="button" data-wa-img-ver="${esc(urlFoto(i.arquivo))}" aria-label="Ver ${nome} grande"><img src="${esc(urlFoto(i.arquivo))}" alt="${nome}"></button>` : `<i>sem foto</i>`}</span>
+      <div class="wa-img-txt"><b>${nome}</b>${selo}<small></small></div>
       <div class="wa-img-acoes">
         <label class="bt cara">${i.arquivo ? "Trocar" : "Enviar foto"}<input type="file" accept="image/jpeg,image/png,image/webp" data-wa-img-arq></label>
         ${i.arquivo ? `<button class="bt linha" data-wa-img="apagar">Apagar</button>` : ""}
-        ${i.origem === "trocada" || apagada ? `<button class="bt linha" data-wa-img="voltar">Usar a do site</button>` : ""}
+        ${i.origem === "trocada" || apagada ? `<button class="bt linha" data-wa-img="voltar">Voltar a original</button>` : ""}
       </div></li>`;
   }
   function desenharImagens(el) {
     const corpo = $("#wa-corpo", el); if (!corpo || S.aba !== "imagens" || !S.imagens) return;
-    const d = S.imagens, grupos = new Map();
-    d.produtos.forEach(p => { if (!grupos.has(p.categoria)) grupos.set(p.categoria, []); grupos.get(p.categoria).push(p); });
     corpo.innerHTML = `<div class="wa-imagens">
-      <p class="wa-img-aviso">Estas são as fotos que o <b>atendente</b> manda no WhatsApp. Trocar ou apagar aqui <b>não muda o site</b>. Produto novo é criado no Cardápio e aparece aqui sozinho.<span>Tamanho ideal: <b>quadrada, 1080 × 1080</b>, com o produto inteiro no meio.</span></p>
-      <h3>Capa que vai com o link do cardápio</h3><ul>${linhaImagem(d.capa, true)}</ul>
-      ${[...grupos].map(([g, l]) => `<h3>${esc(g)}</h3><ul>${l.map(p => linhaImagem(p)).join("")}</ul>`).join("")}</div>`;
+      <p class="wa-img-aviso">Aqui ficam só as imagens do atendente que <b>não são de produto</b>. As fotos dos produtos são as do site: troque no <b>Cardápio</b> (toque na foto para ver, copiar ou baixar) e ele passa a usar em poucos minutos.<span>Tamanho ideal: <b>quadrada, 1080 × 1080</b>, com o produto inteiro no meio.</span></p>
+      <h3>Capa que vai com o link do cardápio</h3><ul>${linhaImagem(S.imagens.capa)}</ul></div>`;
     corpo.querySelectorAll(".wa-img img").forEach(img => {
       const medir = () => {
         const w = img.naturalWidth, h = img.naturalHeight, m = img.closest(".wa-img").querySelector("small"); if (!w) return;
@@ -467,11 +464,13 @@
   async function clique(e, el) {
     const t = e.target;
     const aba = t.closest("[data-wa-aba]"); if (aba) { if (aba.dataset.waAba === "conversas") S.assConv = ""; irAba(el, aba.dataset.waAba); window.scrollTo(0, 0); return; }
+    const ver = t.closest("[data-wa-img-ver]");
+    if (ver) return void verFoto({ src: ver.dataset.waImgVer, nome: "Capa do cardápio" });
     const img = t.closest("[data-wa-img]");
     if (img) {
       const nome = img.closest(".wa-img").dataset.waImgNome, acao = img.dataset.waImg, rotulo = img.closest(".wa-img").querySelector("b").textContent;
-      if (acao === "apagar" && !await confirmar({ titulo: `Apagar a foto de ${rotulo}?`, texto: "O atendente passa a falar desse item sem foto. O site não muda, e dá para voltar com “Usar a do site”.", sim: "Apagar foto", perigo: true })) return;
-      return mudarImagem(el, { nome, acao }, acao === "apagar" ? "Foto apagada para o atendente" : "Voltou a foto do site");
+      if (acao === "apagar" && !await confirmar({ titulo: `Apagar a foto de ${rotulo}?`, texto: "O link do cardápio passa a ir só em texto. Dá para voltar com “Voltar a original”.", sim: "Apagar foto", perigo: true })) return;
+      return mudarImagem(el, { nome, acao }, acao === "apagar" ? "Capa apagada" : "Voltou a capa original");
     }
     const abrir = t.closest("[data-wa-abrir]");
     if (abrir) {

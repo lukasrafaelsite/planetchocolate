@@ -312,9 +312,9 @@ WHATSAPP DA LOJA E ATENDENTE DE IA (painel > "WhatsApp"; painel-whatsapp.js)
    O WhatsApp da loja fica conectado num servidor próprio da loja (Hostinger, fora deste site), com um atendente de IA
    (Claude Haiku, conta da Anthropic da loja). O painel conversa com esse servidor com o mesmo login do painel
    (o servidor confere no banco se é o dono). O código do servidor fica em Desktop\MR\atendente-planet (não vai para este Git).
-   - Imagens: as fotos que o atendente manda no WhatsApp, uma linha por produto do site e a capa que vai com o link.
-     Trocar ou Apagar vale só para o atendente (o site não muda); "Usar a do site" volta à original. Não cria produto:
-     produto novo nasce no Cardápio e aparece aqui sozinho. Ficam guardadas no servidor, em /opt/planet/imagens.
+   - Imagens: só as imagens do atendente que não são de produto (hoje, a capa que vai com o link do cardápio):
+     ver, trocar, apagar ou voltar à original, sem mudar o site. Fotos de produto são as do site: trocou no Cardápio,
+     o atendente passa a usar. No Cardápio, tocar na foto abre ela grande, para copiar ou baixar e editar.
      Tamanho ideal: quadrada, 1080 x 1080.
    - Conversas: todas as conversas do número, a mais nova primeiro. Etiquetas: "Precisa de você" (o atendente passou para
      uma pessoa), "Atendente pausado" e "Pedido nº ..." (o cliente fez pedido pelo site com o mesmo número depois que a
