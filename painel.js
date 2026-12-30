@@ -62,7 +62,7 @@
     const ultimoPedido = {}; E.pedidos.forEach(p => { if (!ultimoPedido[p.tel_d] || p.quando > ultimoPedido[p.tel_d]) ultimoPedido[p.tel_d] = p.quando; });
     // o pedido e a finalização podem chegar ao banco quase juntos e fora de ordem: 2 minutos de folga contam como a mesma compra
     const pediuDepois = c => ultimoPedido[c.tel_d] && new Date(ultimoPedido[c.tel_d]).getTime() > new Date(c.quando).getTime() - 120000;
-    return E.checkouts.filter(c => !c.pedido && !c.tirado && c.tel_d && (c.saiu || minutosDesde(c.quando) >= 15) && !pediuDepois(c));
+    return E.checkouts.filter(c => !c.pedido && !c.tirado && c.tel_d && !(c.itens && !c.itens.length) && (c.saiu || minutosDesde(c.quando) >= 10) && !pediuDepois(c));
   }
   // ---------- dinheiro: como cada venda entrou ----------
   const FORMAS = { pix_site: "Pix pelo site", pix_cnpj: "Pix no CNPJ", credito: "Maquininha · crédito", debito: "Maquininha · débito", cartao: "Maquininha", dinheiro: "Dinheiro", outro: "Outra forma" };

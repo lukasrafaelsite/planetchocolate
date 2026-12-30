@@ -305,6 +305,8 @@
         <button class="bt cara" id="wa-aviso-bt" data-wa-salvar-aviso>Salvar</button></section>
       <section class="wa-card"><h3>Conversa que parou no meio</h3><p class="nota">Se o cliente parar de responder antes de fechar o pedido, o atendente manda uma mensagem gentil, uma vez só, lembrando o que faltava. Só com a loja aberta.</p>
         <div class="wa-tempos" role="radiogroup" aria-label="Quando retomar a conversa">${TEMPOS_RETOMAR.map(([v, t]) => { const r = at.recuperar || {}, on = v ? r.ligado !== false && +r.depoisMinutos === v : r.ligado === false; return `<button role="radio" aria-checked="${on}" class="${on ? "on" : ""}" data-wa-retomar-min="${v}">${t}</button>`; }).join("")}</div></section>
+      <section class="wa-card"><h3>Carrinho abandonado</h3><p class="nota">Quem pôs no carrinho do site e não finalizou recebe uma mensagem da Bia depois de 10 minutos, uma vez só, com a loja aberta (no máximo 30 por dia). Vale para quem já deixou nome e WhatsApp no site.</p>
+        <div class="wa-tempos" role="radiogroup" aria-label="Chamar o carrinho abandonado">${[[1, "Chamar"], [0, "Não chamar"]].map(([v, t]) => { const on = ((at.abandono || {}).ligado !== false) === !!v; return `<button role="radio" aria-checked="${on}" class="${on ? "on" : ""}" data-wa-abandono="${v}">${t}</button>`; }).join("")}</div></section>
       <section class="wa-card"><h3>Chave da Anthropic</h3><p class="nota" id="wa-chave-st"></p>
         <div class="wa-linha-campo"><input class="cx" type="password" id="wa-chave" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" data-wa-enter="#wa-chave-bt" aria-label="Chave da Anthropic"><button class="bt cara" id="wa-chave-bt" data-wa-salvar-chave>Salvar</button></div></section>
       <section class="wa-card wa-info"><h3>O que ele sabe</h3><dl id="wa-info"></dl><button class="bt linha" data-wa-aba="testar">Testar o atendente</button></section>
@@ -515,6 +517,8 @@
       return salvarAtendente(el, { numerosTeste: l }, l.length ? `${l.length} ${l.length === 1 ? "número de teste salvo" : "números de teste salvos"}` : "Números de teste apagados");
     }
     if (t.closest("[data-wa-salvar-aviso]")) return salvarAtendente(el, { numeroAviso: numeroCompleto($("#wa-aviso", el).value) }, "Número para aviso salvo");
+    const aband = t.closest("[data-wa-abandono]");
+    if (aband) { const v = aband.dataset.waAbandono === "1"; return salvarAtendente(el, { abandono: { ligado: v } }, v ? "A Bia vai chamar quem deixar o carrinho" : "Carrinho abandonado desligado"); }
     const tempo = t.closest("[data-wa-retomar-min]");
     if (tempo) {
       const v = +tempo.dataset.waRetomarMin, at = (S.estado && S.estado.atendente && S.estado.atendente.config) || {}, r = at.recuperar || {};

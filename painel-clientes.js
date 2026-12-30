@@ -21,25 +21,28 @@
   P.telas.clientes = {
     rotulo: "Clientes", icone: ICO.clientes, aba: "abandonado", ordem: "recente", busca: "",
     montar(el) {
-      const ab = abandonados().sort((a, b) => (!!a.contatado - !!b.contatado) || (a.quando < b.quando ? 1 : -1)), falar = ab.filter(c => !c.contatado);
+      const ab = abandonados().sort((a, b) => (a.quando < b.quando ? 1 : -1));
+      // quem já foi chamado (pela Bia ou pela equipe) sai de "Carrinho abandonado" e fica em "Já falei"
+      const falar = ab.filter(c => !c.contatado), falados = ab.filter(c => c.contatado), jaFalei = this.aba === "falei", lista = jaFalei ? falados : falar;
       const cli = quemPediu(), parado = falar.reduce((s, c) => s + (c.valor || 0), 0);
       el.innerHTML = cab({
         olho: "Quem passou pelo cardápio", titulo: "Clientes",
         texto: "Quem começou a finalizar e não confirmou, para você chamar no WhatsApp, e quem já pediu, com o histórico de cada um.",
       }) + `<div class="miolo">${faixaDemo()}
-        <div class="abas" role="tablist"><button role="tab" data-aba="abandonado" class="${this.aba === "abandonado" ? "on" : ""}">Carrinho abandonado<b class="num">${falar.length}</b></button><button role="tab" data-aba="pediu" class="${this.aba === "pediu" ? "on" : ""}">Quem pediu<b class="num">${cli.length}</b></button></div>
+        <div class="abas" role="tablist"><button role="tab" data-aba="abandonado" class="${this.aba === "abandonado" ? "on" : ""}">Abandonados<b class="num">${falar.length}</b></button><button role="tab" data-aba="falei" class="${jaFalei ? "on" : ""}">Já falei<b class="num">${falados.length}</b></button><button role="tab" data-aba="pediu" class="${this.aba === "pediu" ? "on" : ""}">Quem pediu<b class="num">${cli.length}</b></button></div>
         <div id="cli-corpo"></div></div>`;
       const corpo = $("#cli-corpo", el);
-      if (this.aba === "abandonado") {
-        corpo.innerHTML = ab.length ? `<p class="parado"><b class="num">${brl(parado)}</b>parados em ${falar.length} ${falar.length === 1 ? "carrinho" : "carrinhos"} que você ainda não chamou.</p>
-          ${ab.map(c => `<div class="cli${c.contatado ? " falado" : ""}" data-id="${esc(c.id)}">
+      if (this.aba !== "pediu") {
+        corpo.innerHTML = lista.length ? `${jaFalei ? "" : `<p class="parado"><b class="num">${brl(parado)}</b>parados em ${falar.length} ${falar.length === 1 ? "carrinho" : "carrinhos"} que você ainda não chamou.</p>`}
+          ${lista.map(c => `<div class="cli" data-id="${esc(c.id)}">
             <div class="cli-nome">${esc(c.nome || "Sem nome")}<small class="num">${esc(telFmt(c.tel))}</small></div>
-            <div class="cli-meio"><span class="itens">${esc((c.itens || []).map(i => `${i.qtd}x ${i.nome}`).join(", "))}</span>começou ${quando(c.quando)}${c.an ? ` · veio do anúncio <b>${esc(nomeAnuncio(c.an))}</b>` : ""}${c.contatado ? " · <b>você já falou com essa pessoa</b>" : ""}</div>
+            <div class="cli-meio"><span class="itens">${esc((c.itens || []).map(i => `${i.qtd}x ${i.nome}`).join(", "))}</span>começou ${quando(c.quando)}${c.an ? ` · veio do anúncio <b>${esc(nomeAnuncio(c.an))}</b>` : ""}${c.contatado ? ` · <b>${c.bia ? "a Bia chamou" : "a loja chamou"} ${quando(c.contatado)}</b>` : ""}</div>
             <div class="cli-valor num">${brl(c.valor || 0)}<small>no carrinho</small></div>
             <div class="cli-acoes"><a class="bt zap mini" href="${zap(c.tel)}" target="_blank" rel="noopener" data-chamou>${ICO.zap}Chamar</a><button class="bt fantasma mini" data-falei>${c.contatado ? "Desmarcar" : "Já falei"}</button><button class="ic-bt" data-tirar aria-label="Tirar da lista" title="Tirar da lista">${ICO.x}</button></div>
           </div>`).join("")}
-          <p class="nota" style="margin-top:18px">Entra aqui quem colocou produto no carrinho, preencheu nome e WhatsApp e saiu sem confirmar (ou ficou mais de 15 minutos parado). Se a pessoa pedir depois, ela sai da lista sozinha.</p>`
-          : `<p class="vazio"><b>Nenhum carrinho abandonado</b>Quando alguém preencher nome e WhatsApp e não confirmar o pedido, aparece aqui para você chamar.</p>`;
+          <p class="nota" style="margin-top:18px">${jaFalei ? "Quem a Bia ou a loja já chamou. Se a pessoa pedir, ela sai daqui sozinha." : "Entra aqui quem colocou produto no carrinho e não confirmou o pedido (precisa já ter deixado nome e WhatsApp no site), depois de 10 minutos parado. Quando a Bia ou a loja chama, vai para Já falei."}</p>`
+          : jaFalei ? `<p class="vazio"><b>Ninguém chamado ainda</b>Quem a Bia ou a loja chamar aparece aqui.</p>`
+          : `<p class="vazio"><b>Nenhum carrinho para chamar</b>Quando alguém deixar um carrinho sem confirmar o pedido, aparece aqui.</p>`;
       } else {
         corpo.innerHTML = `<div class="ferramentas"><div class="busca">${ICO.lupa}<input id="cli-busca" placeholder="Nome, telefone ou bairro" aria-label="Procurar cliente" value="${esc(this.busca)}"></div>
           <div class="seg" role="group" aria-label="Ordem">${[["recente", "Mais recentes"], ["gasto", "Quem mais comprou"]].map(([k, t]) => `<button data-ordem="${k}" class="${this.ordem === k ? "on" : ""}">${t}</button>`).join("")}</div></div><div id="cli-lista"></div>`;

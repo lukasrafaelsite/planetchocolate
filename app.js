@@ -119,7 +119,7 @@
   // foto enviada pelo painel é grande demais para guardar no aparelho: fica só a referência do produto
   const semFoto = linhas => linhas.map(l => /^data:/.test(l.foto || "") ? { ...l, foto: "" } : l);
   const fotoDe = l => (porId(l.id) || l).foto || l.foto;
-  const salvar = () => { localStorage.setItem(CHAVE + "_carrinho", JSON.stringify(semFoto(carrinho))); badge(); };
+  const salvar = () => { localStorage.setItem(CHAVE + "_carrinho", JSON.stringify(semFoto(carrinho))); badge(); fichaDoCarrinho(); };
   const subtotal = () => carrinho.reduce((s, l) => s + l.unit * l.qtd, 0);
   function badge() {
     const n = carrinho.reduce((s, l) => s + l.qtd, 0), b = $("#badge-carrinho");
@@ -280,6 +280,21 @@
   // o painel guarda quem começou a finalizar (nome, WhatsApp e o que estava no carrinho) para a loja chamar depois
   let pxFichaGravada = Promise.resolve();   // a marca "pediu" só vai depois que a ficha chegou ao banco
   const pxFicha = (id, cli, valor) => { if (B && id) pxFichaGravada = Promise.resolve(B.checkout({ id, nome: cli.nome, tel: cli.tel, valor: dinheiro(valor), itens: carrinho.map(l => ({ qtd: l.qtd, nome: l.nome.trim() })) })).catch(() => {}); };
+  // quem já deixou nome e WhatsApp neste aparelho: o carrinho fica guardado desde o "Adicionar", para a loja poder chamar
+  const PX_CART = CHAVE + "_carrinho_id";
+  const novoIdCarrinho = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  let esperaFicha;
+  function fichaDoCarrinho() {
+    clearTimeout(esperaFicha);
+    esperaFicha = setTimeout(() => { try {
+      const pend = pxPendente(), aberto = pend && !pend.avisou ? pend : null;
+      const cli = (aberto && aberto.c) || JSON.parse(localStorage.getItem(CHAVE + "_cliente") || "null");
+      if (!cli || !cli.tel || !cli.nome) return;
+      let id = aberto ? aberto.id : sessionStorage.getItem(PX_CART);
+      if (!id) { if (!carrinho.length) return; id = novoIdCarrinho(); sessionStorage.setItem(PX_CART, id); }
+      pxFicha(id, cli, subtotal());
+    } catch (e) {} }, 1500);
+  }
   function pxIniciou(valor, cli) {
     if (!carrinho.length) return;
     if (sessionStorage.getItem(PX_INI)) { // já contou: só atualiza os dados
@@ -288,7 +303,7 @@
       return;
     }
     sessionStorage.setItem(PX_INI, "1");
-    const d = pxCarrinho(valor), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const d = pxCarrinho(valor), id = sessionStorage.getItem(PX_CART) || novoIdCarrinho();
     const guarda = { fbc: pxFbc(), fbp: pxCookie("_fbp") };   // fbc e fbp ficam com a finalização até a compra
     localStorage.setItem(PX_PEND, JSON.stringify(Object.assign({ t: Date.now(), d, avisou: false, id, c: { nome: cli.nome, tel: cli.tel }, px: guarda }, pxForma ? { f: pxForma } : {})));
     pxFicha(id, cli, valor);
@@ -318,7 +333,7 @@
     const p = pxPendente(), id = "order_" + numero + "_" + String(ref || "").slice(0, 6);
     if (B && p && p.id) pxFichaGravada.then(() => B.marcarCheckout(p.id, { pedido: numero }));
     if (!pxJaFeito(id)) { pxMarcar(id); pixel("Purchase", comForma({ ...pxCarrinho(total), order_id: String(numero) }, forma), id, cli, p && p.px); }
-    localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); sessionStorage.removeItem(PX_PAG); pxForma = ""; // o próximo pedido conta de novo
+    localStorage.removeItem(PX_PEND); sessionStorage.removeItem(PX_INI); sessionStorage.removeItem(PX_PAG); sessionStorage.removeItem(PX_CART); pxForma = ""; // o próximo pedido conta de novo
   }
   if (PIXELS.length) {
     !function (f, b, e, v, n, t, s) {
