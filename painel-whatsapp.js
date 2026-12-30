@@ -14,7 +14,7 @@
     voltar: svg('<path d="m15 5-7 7 7 7"/>'), enviar: svg('<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>'),
     play: svg('<path d="M8 5.5v13l10-6.5z"/>'), recibo: svg('<path d="M6 3.5h12v17l-2.5-1.6-2 1.6-2-1.6-2 1.6-2-1.6L6 20.5z"/><path d="M9 8.5h6M9 12h6"/>'),
   };
-  const ABAS = [["conversas", "Conversas"], ["conexao", "Conexão"], ["atendente", "Atendente"], ["testar", "Testar"]];
+  const ABAS = [["conversas", "Conversas"], ["conexao", "Conexão"], ["atendente", "Atendente"], ["imagens", "Imagens"], ["testar", "Testar"]];
   const ETAPA = { recebido: "Em análise", producao: "Em produção", motoboy: "Saiu / pronto", entregue: "Concluído", cancelado: "Cancelado" };
   const MODOS = [
     ["desligado", "Desligado", "Ninguém recebe resposta automática."],
@@ -113,6 +113,7 @@
     if (aba === "conversas") { S.assConv = ""; S.assFio = ""; corpo.innerHTML = `<div class="wa-conv${S.aberta ? " aberta" : ""}" id="wa-conv"><div class="wa-lista" id="wa-lista"></div><section class="wa-fio" id="wa-fio" aria-label="Conversa"></section></div>`; desenharLista(el); desenharFio(el, true); }
     if (aba === "conexao") desenharConexao(el);
     if (aba === "atendente") desenharAtendente(el);
+    if (aba === "imagens") abrirImagens(el);
     if (aba === "testar") desenharTeste(el);
   }
 
@@ -339,6 +340,71 @@
   }
 
   // =====================================================================
+  // IMAGENS (as fotos que o atendente manda; mudar aqui não muda o site)
+  const urlFoto = arquivo => GW + "/imagens/" + arquivo;
+  function linhaImagem(i, capa) {
+    const nome = capa ? "Capa do cardápio" : i.nome, apagada = i.origem === "apagada";
+    const selo = apagada ? `<em class="apagada">Sem foto para o atendente</em>` : i.origem === "trocada" ? `<em class="trocada">Trocada por você</em>` : i.arquivo ? `<em>Igual à do site</em>` : `<em class="apagada">${i.temSite === false ? "Produto sem foto no site" : "Copiando do site…"}</em>`;
+    return `<li class="wa-img${apagada ? " vazia" : ""}" data-wa-img-nome="${esc(i.nome)}">
+      <span class="wa-img-q">${i.arquivo ? `<a href="${esc(urlFoto(i.arquivo))}" target="_blank" rel="noopener"><img src="${esc(urlFoto(i.arquivo))}" alt="${esc(nome)}" loading="lazy"></a>` : `<i>sem foto</i>`}</span>
+      <div class="wa-img-txt"><b>${esc(nome)}</b>${selo}${i.pausado ? `<em class="apagada">Pausado no site</em>` : ""}<small></small></div>
+      <div class="wa-img-acoes">
+        <label class="bt cara">${i.arquivo ? "Trocar" : "Enviar foto"}<input type="file" accept="image/jpeg,image/png,image/webp" data-wa-img-arq></label>
+        ${i.arquivo ? `<button class="bt linha" data-wa-img="apagar">Apagar</button>` : ""}
+        ${i.origem === "trocada" || apagada ? `<button class="bt linha" data-wa-img="voltar">Usar a do site</button>` : ""}
+      </div></li>`;
+  }
+  function desenharImagens(el) {
+    const corpo = $("#wa-corpo", el); if (!corpo || S.aba !== "imagens" || !S.imagens) return;
+    const d = S.imagens, grupos = new Map();
+    d.produtos.forEach(p => { if (!grupos.has(p.categoria)) grupos.set(p.categoria, []); grupos.get(p.categoria).push(p); });
+    corpo.innerHTML = `<div class="wa-imagens">
+      <p class="wa-img-aviso">Estas são as fotos que o <b>atendente</b> manda no WhatsApp. Trocar ou apagar aqui <b>não muda o site</b>. Produto novo é criado no Cardápio e aparece aqui sozinho.<span>Tamanho ideal: <b>quadrada, 1080 × 1080</b>, com o produto inteiro no meio.</span></p>
+      <h3>Capa que vai com o link do cardápio</h3><ul>${linhaImagem(d.capa, true)}</ul>
+      ${[...grupos].map(([g, l]) => `<h3>${esc(g)}</h3><ul>${l.map(p => linhaImagem(p)).join("")}</ul>`).join("")}</div>`;
+    corpo.querySelectorAll(".wa-img img").forEach(img => {
+      const medir = () => {
+        const w = img.naturalWidth, h = img.naturalHeight, m = img.closest(".wa-img").querySelector("small"); if (!w) return;
+        const r = w / h;
+        m.textContent = `${w} × ${h}` + (r > 0.95 && r < 1.05 ? " · quadrada" : r >= 0.79 && r < 0.95 ? " · em pé (4:5)" : " · pode aparecer cortada na conversa");
+        m.classList.toggle("ruim", r < 0.79 || r >= 1.05);
+      };
+      if (img.complete) medir(); else img.onload = medir;
+    });
+    corpo.querySelectorAll("[data-wa-img-arq]").forEach(c => { c.onchange = () => trocarImagem(el, c); });
+  }
+  async function abrirImagens(el) {
+    const corpo = $("#wa-corpo", el);
+    if (S.imagens) desenharImagens(el); else corpo.innerHTML = `<p class="nota">Carregando as fotos…</p>`;
+    try { S.imagens = await api("/imagens", undefined, 60000); desenharImagens(el); }
+    catch (x) { if (S.aba === "imagens" && !S.imagens) corpo.innerHTML = `<p class="nota">${esc(erroRede(x))}</p>`; }
+  }
+  async function mudarImagem(el, mudanca, recado) {
+    try { S.imagens = await api("/imagens", mudanca, 60000); desenharImagens(el); aviso(recado); }
+    catch (x) { aviso(erroRede(x)); desenharImagens(el); }
+  }
+  // diminui para no máximo 1350 px e vira JPG antes de enviar (foto de celular tem vários MB)
+  function reduzir(arquivo) {
+    return new Promise((ok, falha) => {
+      const url = URL.createObjectURL(arquivo), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1350 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.88));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(new Error("Não consegui abrir essa imagem. Use JPG ou PNG.")); };
+      img.src = url;
+    });
+  }
+  async function trocarImagem(el, campo) {
+    const arquivo = campo.files[0], linha = campo.closest(".wa-img"); if (!arquivo) return;
+    linha.classList.add("enviando");
+    try { await mudarImagem(el, { nome: linha.dataset.waImgNome, acao: "trocar", dados: await reduzir(arquivo) }, "Foto trocada para o atendente"); }
+    catch (x) { linha.classList.remove("enviando"); aviso(x.message); }
+  }
+
+  // =====================================================================
   // TESTAR (o atendente responde aqui, sem WhatsApp)
   function desenharTeste(el) {
     const corpo = $("#wa-corpo", el); if (!corpo) return;
@@ -401,6 +467,12 @@
   async function clique(e, el) {
     const t = e.target;
     const aba = t.closest("[data-wa-aba]"); if (aba) { if (aba.dataset.waAba === "conversas") S.assConv = ""; irAba(el, aba.dataset.waAba); window.scrollTo(0, 0); return; }
+    const img = t.closest("[data-wa-img]");
+    if (img) {
+      const nome = img.closest(".wa-img").dataset.waImgNome, acao = img.dataset.waImg, rotulo = img.closest(".wa-img").querySelector("b").textContent;
+      if (acao === "apagar" && !await confirmar({ titulo: `Apagar a foto de ${rotulo}?`, texto: "O atendente passa a falar desse item sem foto. O site não muda, e dá para voltar com “Usar a do site”.", sim: "Apagar foto", perigo: true })) return;
+      return mudarImagem(el, { nome, acao }, acao === "apagar" ? "Foto apagada para o atendente" : "Voltou a foto do site");
+    }
     const abrir = t.closest("[data-wa-abrir]");
     if (abrir) {
       S.aberta = abrir.dataset.waAbrir; S.fio = null; S.assFio = ""; S.assConv = ""; desenharLista(el); desenharFio(el, true);

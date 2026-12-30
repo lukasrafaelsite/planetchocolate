@@ -1144,3 +1144,30 @@ button.cli:hover{background:rgba(123,63,30,.05)}
   .wa-st.on i,.wa-b,.wa-digitando i,.wa-roda{animation:none}
   .wa-item,.wa-item:hover,.wa-modos button{transition:none;transform:none}
 }
+
+/* WhatsApp > Imagens: um produto por linha, a foto inteira (sem corte) */
+.wa-imagens h3{margin:30px 0 6px;font-family:var(--serif);font-size:24px;color:var(--cacau)}
+.wa-img-aviso{padding:18px 20px;border-radius:22px;color:var(--creme);background:radial-gradient(60% 120% at 100% 0%,rgba(227,167,90,.4),transparent 65%),linear-gradient(160deg,var(--choc2),var(--choc))}
+.wa-img-aviso b{color:var(--caramelo2)}
+.wa-img-aviso span{display:block;margin-top:8px;font-size:14.5px;opacity:.85}
+.wa-imagens ul{list-style:none;margin:0;padding:0}
+.wa-img{display:grid;grid-template-columns:104px 1fr auto;gap:16px;align-items:center;padding:12px 0}
+.wa-img+.wa-img{border-top:1px solid var(--linha)}
+.wa-img.enviando{opacity:.45;pointer-events:none}
+.wa-img-q{width:104px;height:104px;border-radius:18px;overflow:hidden;display:grid;grid-template:100%/100%;place-items:center;background:linear-gradient(160deg,var(--choc2),var(--choc));box-shadow:0 14px 24px -18px rgba(42,19,10,.9)}
+.wa-img-q a,.wa-img-q img{width:100%;height:100%;display:block;object-fit:contain}
+.wa-img-q i{font-style:normal;font-size:13px;color:var(--caramelo2)}
+.wa-img-txt b{display:block;font-size:18px;line-height:1.2}
+.wa-img-txt em{display:inline-block;margin:6px 6px 0 0;padding:2px 10px;border-radius:999px;font-style:normal;font-size:12.5px;font-weight:700;background:var(--sup2);color:var(--cacau)}
+.wa-img-txt em.trocada{background:var(--choc);color:var(--caramelo2)}
+.wa-img-txt em.apagada{background:var(--morango);color:#fff}
+.wa-img-txt small{display:block;margin-top:5px;color:var(--txt2);font-variant-numeric:tabular-nums}
+.wa-img-txt small.ruim{color:var(--morango);font-weight:700}
+.wa-img-acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.wa-img-acoes label{position:relative;cursor:pointer}
+.wa-img-acoes input[type=file]{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+@media (max-width:640px){
+  .wa-img{grid-template-columns:92px 1fr;gap:12px}
+  .wa-img-q{width:92px;height:92px}
+  .wa-img-acoes{grid-column:1/-1;justify-content:flex-start}
+}
