@@ -183,6 +183,8 @@
     if (r.loja) E.loja = Object.assign({}, window.LOJA || {}, r.loja);
     if (r.cardapio) E.cardapio = r.cardapio;
     else if (!(E.cardapio || []).length) E.cardapio = JSON.parse(JSON.stringify(window.CARDAPIO || []));   // cardápio ainda não salvo no painel: o do dados.js
+    E.cardapioCru = r.cardapio || E.cardapioCru || E.cardapio;
+    E.cardapio = B.aplicarSemana(E.loja || window.LOJA, E.cardapioCru).cardapio;   // preço de promoção só no dia dela
     if (Array.isArray(r.travados)) E.travados = r.travados;
     if (r.quem) quem = r.quem;
     if (tudo || B.modo !== "banco") mapa.clear();

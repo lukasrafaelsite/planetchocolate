@@ -357,14 +357,12 @@
   function desenharImagens(el) {
     const corpo = $("#wa-corpo", el); if (!corpo || S.aba !== "imagens" || !S.imagens) return;
     corpo.innerHTML = `<div class="wa-imagens">
-      <p class="wa-img-aviso">Aqui ficam só as imagens do atendente que <b>não são de produto</b>. As fotos dos produtos são as do site: troque no <b>Cardápio</b> (toque na foto para ver, copiar ou baixar) e ele passa a usar em poucos minutos.<span>Tamanho ideal: <b>quadrada, 1080 × 1080</b>, com o produto inteiro no meio.</span></p>
+      <p class="wa-img-aviso">Aqui ficam só as imagens do atendente que <b>não são de produto</b>. As fotos dos produtos são as do site: troque no <b>Cardápio</b> (toque na foto para ver, copiar ou baixar) e ele passa a usar em poucos minutos.<span>As fotos podem ser <b>deitadas (16:9)</b>, com o produto no meio.</span></p>
       <h3>Capa que vai com o link do cardápio</h3><ul>${linhaImagem(S.imagens.capa)}</ul></div>`;
     corpo.querySelectorAll(".wa-img img").forEach(img => {
       const medir = () => {
         const w = img.naturalWidth, h = img.naturalHeight, m = img.closest(".wa-img").querySelector("small"); if (!w) return;
-        const r = w / h;
-        m.textContent = `${w} × ${h}` + (r > 0.95 && r < 1.05 ? " · quadrada" : r >= 0.79 && r < 0.95 ? " · em pé (4:5)" : " · pode aparecer cortada na conversa");
-        m.classList.toggle("ruim", r < 0.79 || r >= 1.05);
+        m.textContent = `${w} × ${h}`;
       };
       if (img.complete) medir(); else img.onload = medir;
     });

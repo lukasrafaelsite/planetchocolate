@@ -454,6 +454,13 @@ PÁGINA DAS OPERADORAS (planetchocolate.vercel.app/operadora)
    Para criar cada operadora: banco/criar-operadora.sql (troque e-mail, senha e nome lá dentro e rode).
    Para tirar o acesso: a linha "delete" no fim do criar-operadora.sql.
 
+PROMOÇÃO E DESTAQUES POR DIA (painel > Cardápio > guia "Promoção e destaques")
+   Dois quadros de segunda a domingo. Na promoção só entra produto com a promoção ligada; nos destaques entra qualquer um.
+   O preço de promoção vale só nos dias em que o produto está no quadro; nos outros, site, Bia e página das operadoras
+   cobram o preço normal (o "De"). O dia vira à meia-noite no horário de Rondônia. O lápis muda a frase do banner.
+   Promoção ligada depois precisa ser colocada em algum dia (a lista de produtos mostra "Promoção sem dia").
+   Fotos: podem ser deitadas (16:9) com o produto no meio; o site preenche o quadrado cortando as laterais.
+
 CARDÁPIO NO COMPUTADOR (pc.css, só a partir de 1024 px de largura)
    Barra de cima presa com a marca, se está aberto, o menu (Cardápio, Promoções, Meus pedidos, Acompanhar pedido)
    e o Carrinho com a quantidade e o valor. No topo, a frase da loja (descricao), os tempos de entrega e de retirada

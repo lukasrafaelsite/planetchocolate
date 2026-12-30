@@ -1180,3 +1180,42 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .visor-q img{display:block;max-width:100%;max-height:58vh}
 .visor-medida{margin:8px 0 0;text-align:center;font-size:13px;color:var(--txt2);font-variant-numeric:tabular-nums}
 .visor .acoes{flex-wrap:wrap}
+
+/* Cardápio > Promoção e destaques: quadro de 7 dias */
+.kan-bloco h2 small{display:block;max-width:640px;margin-top:4px;font-family:"Baloo 2",sans-serif;font-size:14px;font-weight:500;letter-spacing:0;color:var(--txt2)}
+.kan{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(178px,1fr);gap:10px;margin-top:16px;padding-bottom:12px;overflow-x:auto;scroll-snap-type:x proximity}
+.kan-col{display:flex;flex-direction:column;min-width:0;scroll-snap-align:start;border-radius:20px;background:var(--sup2);overflow:hidden}
+.kan-col header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:11px 13px 10px}
+.kan-col header b{font-family:var(--serif);font-size:18px}
+.kan-col header span{font-size:12px;font-weight:800;color:var(--cacau)}
+.kan-col.hoje header{color:var(--creme);background:radial-gradient(70% 130% at 100% 0%,rgba(227,167,90,.45),transparent 65%),linear-gradient(160deg,var(--choc2),var(--choc))}
+.kan-col.hoje header span{color:var(--caramelo2)}
+.kan-col ul{flex:1;list-style:none;margin:0;padding:8px 8px 0;display:flex;flex-direction:column;gap:8px}
+.kan-item{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px 9px;align-items:center;padding:8px;border-radius:14px;background:var(--fundo);box-shadow:0 10px 18px -16px rgba(42,19,10,.9)}
+.kan-item.parada{opacity:.55}
+.kan-foto{display:block;flex:none;width:46px;height:46px;border-radius:12px;overflow:hidden;background:var(--sup2)}
+.kan-foto img{width:100%;height:100%;object-fit:cover}
+.kan-txt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.2}
+.kan-txt small,.kan-escolha small{display:block;font-size:12px;color:var(--txt2)}
+.kan-acoes{grid-column:1/-1;display:flex;justify-content:space-between}
+.kan-acoes button{width:32px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--cacau)}
+.kan-acoes button:hover{background:rgba(123,63,30,.1)}
+.kan-acoes button:disabled{opacity:.22}
+.kan-acoes svg{width:16px;height:16px}
+.kan-mais{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px;height:40px;border-radius:12px;font-weight:800;font-size:13.5px;color:var(--choc);background:linear-gradient(180deg,#FBDCA6,#E3A75A)}
+.kan-mais svg{width:16px;height:16px}
+.kan-escolha ul{list-style:none;margin:14px 0 0;padding:0;max-height:46vh;overflow:auto}
+.kan-escolha li label{display:flex;align-items:center;gap:11px;padding:7px 2px;cursor:pointer}
+.kan-escolha li b{display:block;font-size:14.5px;line-height:1.2}
+.kan-escolha input{width:20px;height:20px;flex:none;accent-color:var(--cacau)}
+.kan-todos{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:700;font-size:14px}
+.kan-txt s{white-space:nowrap}
+@media (min-width:1100px){
+  .kan{grid-auto-columns:minmax(132px,1fr);gap:8px}
+  .kan-col header{flex-direction:column;align-items:flex-start;gap:0}
+  .kan-col ul{padding:6px 6px 0}
+  .kan-item{grid-template-columns:minmax(0,1fr);padding:7px}
+  .kan-item .kan-foto{width:100%;height:auto;aspect-ratio:1}
+  .kan-acoes button{width:28px}
+  .kan-mais{margin:6px}
+}

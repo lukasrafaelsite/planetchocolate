@@ -78,6 +78,28 @@
   let travados = new Set();
   const lerTravados = l => new Set((Array.isArray(l) ? l : []).map(t => String(t && typeof t === "object" ? t.produto : t).trim()).filter(Boolean));
   const estaTravado = p => !!p && [p.id, p.nome].some(k => k && travados.has(String(k).trim()));
+  // Promoção e destaques por dia da semana (painel > Cardápio). semana_promo[0..6] = [{produto, chamada}] e
+  // semana_destaque[0..6] = [nomes], 0 = domingo, no horário da loja (UTC−4). Com a semana de promoção salva, o preço de
+  // promoção só vale no dia em que o produto está nela; nos outros dias ele sai pelo preço normal (o "De").
+  // Sem semana salva, nada muda. A mesma regra está no atendente (atendente-planet\agente\server.mjs).
+  const diaDaLoja = () => new Date(Date.now() - 240 * 60000).getUTCDay();
+  function aplicarSemana(loja, cardapio, dia) {
+    const nome = x => String(x || "").trim(), d = dia == null ? diaDaLoja() : dia;
+    const L = Object.assign({}, loja);
+    let C = cardapio || [];
+    if (Array.isArray(L.semana_destaque)) L.destaques = (L.semana_destaque[d] || []).slice();
+    if (Array.isArray(L.semana_promo)) {
+      const hoje = L.semana_promo[d] || [], vale = new Set(hoje.map(x => nome(x.produto))), ativos = new Set();
+      C = C.map(c => Object.assign({}, c, { produtos: (c.produtos || []).map(p => {
+        if (!(p.preco_de > 0)) return p;
+        if (vale.has(nome(p.nome))) { ativos.add(nome(p.nome)); return p; }
+        const q = Object.assign({}, p, { preco: p.preco_de }); delete q.preco_de; return q;
+      }) }));
+      L.promocoes = hoje.filter(x => ativos.has(nome(x.produto))).map(x => Object.assign({}, x))
+        .concat((L.promocoes || []).filter(x => !x.produto && x.titulo));
+    }
+    return { loja: L, cardapio: C };
+  }
   // o que foi editado no painel entra por cima do dados.js; pausado, travado ou escondido não aparece para o cliente
   function aplicarNoSite(loja, cardapio, trav) {
     if (loja) Object.assign(window.LOJA, loja);
@@ -85,6 +107,8 @@
     travados = lerTravados(trav);
     window.CARDAPIO = window.CARDAPIO.filter(c => !c.oculta)
       .map(c => Object.assign({}, c, { produtos: c.produtos.filter(p => !p.pausado && !estaTravado(p)) })).filter(c => c.produtos.length);
+    const hoje = aplicarSemana(window.LOJA, window.CARDAPIO);
+    Object.assign(window.LOJA, hoje.loja); window.CARDAPIO = hoje.cardapio;
   }
 
   const BASE = window.BASE = {
@@ -92,6 +116,7 @@
     dig, ETAPAS,
     origem: NO_PAINEL ? "" : lerOrigem(),
     estaTravado,
+    diaDaLoja, aplicarSemana,
 
     // ---------- SITE: aplica o que foi editado no painel antes de montar a página ----------
     async prepararSite() {

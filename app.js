@@ -6,6 +6,8 @@
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const bg = url => url ? `style="background-image:url('${esc(url)}')"` : "";
   // foto em moldura padrão: a foto inteira no centro, sem esticar nem ampliar; o espaço em volta é preenchido com a própria foto desfocada
+  // foto deitada ou quadrada preenche o espaço (corte pelo meio); só a bem em pé aparece inteira (estilo.css)
+  document.addEventListener("load", e => { const i = e.target; if (i.tagName === "IMG" && i.parentNode.classList.contains("fp")) i.classList.toggle("alta", i.naturalHeight > i.naturalWidth * 1.15); }, true);
   const fotoPad = url => url ? `<span class="fp" style="--f:url('${esc(url)}')"><img src="${esc(url)}" alt="" loading="lazy"></span>` : "";
   // preço grande: R$ pequeno, reais enormes, centavos no alto
   const precoGrande = (v, rot) => {
@@ -106,7 +108,14 @@
   // produto que saiu do cardápio (ou mudou de nome) sai do carrinho guardado. Se ele só mudou de lugar (um produto
   // de antes dele foi travado, pausado ou voltou), é achado pelo nome e continua no carrinho.
   const doCarrinho = l => { const nome = String(l.nome).trim(), p = porId(l.id); return p && p.nome.trim() === nome ? p : PRODUTOS.find(x => x.nome.trim() === nome); };
-  let carrinho = JSON.parse(localStorage.getItem(CHAVE + "_carrinho") || "[]").map(l => { const p = doCarrinho(l); return p ? Object.assign(l, { id: p._id, cat: p._cat }) : null; }).filter(Boolean);
+  // o preço de promoção muda conforme o dia: o item guardado acompanha o preço de hoje
+  const precoDeHoje = (l, p) => {
+    if (l.base != null && l.base !== p.preco) l.unit = Math.round((l.unit + (p.preco || 0) - l.base) * 100) / 100;
+    else if (l.base == null && !Object.keys(l.sel || {}).length && p.preco) l.unit = p.preco;
+    l.base = p.preco || 0;
+    return l;
+  };
+  let carrinho = JSON.parse(localStorage.getItem(CHAVE + "_carrinho") || "[]").map(l => { const p = doCarrinho(l); return p ? precoDeHoje(Object.assign(l, { id: p._id, cat: p._cat }), p) : null; }).filter(Boolean);
   // foto enviada pelo painel é grande demais para guardar no aparelho: fica só a referência do produto
   const semFoto = linhas => linhas.map(l => /^data:/.test(l.foto || "") ? { ...l, foto: "" } : l);
   const fotoDe = l => (porId(l.id) || l).foto || l.foto;
@@ -778,7 +787,7 @@
           return;
         }
         if (editarIdx === null && travado(p)) return toast(p.nome.trim() + " acabou agora. Escolha outro produto.");
-        const linha = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), qtd: 1 };
+        const linha = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), base: p.preco || 0, qtd: 1 };
         if (editarIdx !== null) { linha.qtd = carrinho[editarIdx].qtd; carrinho[editarIdx] = linha; salvar(); voltar(); return; }
         carrinho.push(linha); salvar(); pxAdicionou(linha);
         modalAdicionado(carrinho.length - 1);
@@ -892,7 +901,7 @@
       const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit]"); if (!t) return;
       if ((t.dataset.rapido || +t.dataset.d > 0) && lojaFechada()) { render(); return toast(avisoFechada()); }
       if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (+t.dataset.d > 0) pxAdicionou(l, +t.dataset.d); if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
-      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (travado(p)) { render(); return toast(p.nome.trim() + " acabou agora."); } if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
+      else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (travado(p)) { render(); return toast(p.nome.trim() + " acabou agora."); } if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, base: p.preco || 0, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
       else if (t.dataset.edit) abrirProduto(porId(carrinho[+t.dataset.edit].id), +t.dataset.edit);
       else if (t.dataset.x === "mais") fecharTudo();
       else if (t.dataset.x === "avancar") {
@@ -1365,7 +1374,7 @@
     if (t.dataset.repetir !== undefined) {
       if (lojaFechada()) return toast(avisoFechada());
       const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.repetir];
-      p.itens.forEach(l => { const nl = JSON.parse(JSON.stringify(l)); carrinho.push(nl); pxAdicionou(nl); }); salvar(); return abrirCarrinho();
+      p.itens.forEach(l => { const nl = JSON.parse(JSON.stringify(l)), pr = doCarrinho(nl); if (pr) precoDeHoje(nl, pr); carrinho.push(nl); pxAdicionou(nl); }); salvar(); return abrirCarrinho();
     }
     if (t.dataset.pagar !== undefined) { const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.pagar]; return abrirPix({ ref: p.ref, texto: p.texto, numero: p.numero, nome: p.nome, tipo: p.tipo, total: p.total, itens: p.itens.map(l => ({ qtd: l.qtd, nome: l.nome })) }); }
     if (t.dataset.acompanhar !== undefined) return abrirAcompanhar(JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.acompanhar].tel);
