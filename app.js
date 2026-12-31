@@ -114,6 +114,8 @@
     .filter(c => c && c.regra && (c.itens || []).length && c.itens.every(i => { const p = achaProd(i.produto); return p && !travado(p); }));
   const comboPorId = id => combosHoje().find(c => c.id === id);
   const nomeCombo = c => liso(c.nome);
+  // no título, o que vem depois do " - " vai para a linha de baixo, inteiro
+  const tituloCombo = c => nomeCombo(c).split(/\s+[-–—]\s+/).map((t, i) => i ? `<span class="nc-sub">${esc(t)}</span>` : esc(t)).join(" ");
   // tamanho travado do item no combo: o marcado no painel; sem marcação, o que estiver no nome do combo ("300ml")
   const grupoTam = p => { const i = ((p && p.adicionais) || []).findIndex(g => g.min > 0 && /tamanho/i.test(g.titulo)); return i < 0 ? null : { i, g: p.adicionais[i] }; };
   const mlDe = s => (/(\d+)\s*ml/i.exec(s) || [])[1];
@@ -511,7 +513,7 @@
         <span class="dest-off">Combo</span>
         <span class="dest-mais" aria-hidden="true">+</span>
         <div class="dest-txt">
-          <h3>${esc(nomeCombo(c))}</h3>
+          <h3>${tituloCombo(c)}</h3>
           <div class="dest-preco">${v.apartir ? "<small>a partir de</small>" : ""}<b>${brl(v.por)}</b>${v.desc > 0 ? `<s>${brl(v.de)}</s>` : ""}</div>
         </div>
       </button>`;
@@ -610,7 +612,7 @@
           ${v.pct ? seloOferta(v.pct, "c" + i) : ""}
           <span class="slide-txt${foto ? "" : " cheio"}">
             <span class="eyebrow">Combo de hoje</span>
-            <span class="nome">${esc(nomeCombo(c))}</span>
+            <span class="nome nome-combo">${tituloCombo(c)}</span>
             ${v.desc > 0 ? `<span class="de">de ${brl(v.de)}</span>` : ""}
             ${precoGrande(v.por, v.apartir ? "a partir de" : (v.desc > 0 ? "por" : ""))}
             <span class="chamada">${esc(regraTexto(c))}</span>
@@ -704,7 +706,7 @@
     <button class="item item-combo ${foto ? "" : "sem-foto"}" data-combo="${esc(c.id)}">
       ${foto ? `<div class="foto">${fotoPad(foto)}${v.pct ? `<span class="item-off">-${v.pct}%</span>` : ""}</div>` : ""}
       <div class="item-txt">
-        <h3>${esc(nomeCombo(c))}</h3>
+        <h3>${tituloCombo(c)}</h3>
         <p>${esc(vemNoCombo(c))}</p>
         <span class="combo-regra">${esc(regraTexto(c))}</span>
         ${c.frase ? `<p>${esc(c.frase)}</p>` : ""}
@@ -1060,7 +1062,7 @@
         <div class="prod-info">
           ${v.pct ? seloOferta(v.pct, "combo") : ""}
           <span class="eyebrow">Combo de hoje</span>
-          <h2>${esc(nomeCombo(c))}</h2>
+          <h2>${tituloCombo(c)}</h2>
           <div class="prod-preco">${(x ? x.desc : v.desc) > 0 ? `<span class="de">de ${brl(x ? x.de : v.de)}</span>` : ""}
             ${precoGrande(x ? x.por : v.por, x ? "por" : (v.apartir ? "a partir de" : "por"))}</div>
           <p><b>${esc(regraTexto(c))}.</b> ${esc(c.frase || "")}</p>

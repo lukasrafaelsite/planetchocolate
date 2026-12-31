@@ -1139,3 +1139,7 @@ html.escuro .combo-escolher.feito{color:var(--caramelo)}
 html.escuro .combo-economia{color:var(--caramelo)}
 .combo-passos .linha-qtd{margin-top:14px}
 .ci-preco s{opacity:.7}
+
+/* nome do combo: aparece inteiro, e o trecho depois do "-" em linha própria */
+.slide .nome.nome-combo,.dest-combo h3,.dest-combo.grande h3{display:block;overflow:visible;-webkit-line-clamp:unset}
+.nc-sub{display:block;margin-top:4px;font-size:.76em;line-height:1.12;opacity:.88}
