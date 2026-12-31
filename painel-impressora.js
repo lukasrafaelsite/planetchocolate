@@ -125,7 +125,8 @@
       ${pago ? linha("TOTAL", brl(p.total), "c-total") : `<div class="c-linha c-total cobra${embaixo ? " embaixo" : ""}"><span>TOTAL</span><span class="c-cobrar">(COBRAR DO CLIENTE)</span><span>${valorT}</span></div>`}
       <hr>
       <div class="c-rot">Pagamento</div>
-      <div class="c-pag">${esc(p.pag || "")}${p.troco ? ` · troco para R$ ${esc(p.troco)}` : ""}</div>
+      <div class="c-pag">${esc(p.pag || "")}${p.troco ? ` · troco para R$ ${esc(p.troco)}` : /dinheiro/i.test(p.pag || "") ? " · não precisa de troco" : ""}</div>
+      ${numTxt(p.troco) > (+p.total || 0) ? `<div class="c-pag"><b>LEVAR TROCO: ${brlTxt(numTxt(p.troco) - p.total)}</b></div>` : ""}
       ${pago ? `<div class="c-tipo c-pago">PAGO${cx.forma === "pix_site" ? " NO PIX" : ""} · ${brl(cx.valor)}</div>` : ""}
       ${p.descartaveis === true ? `<div class="c-pag">Mandar descartáveis: <b>SIM</b></div>` : p.descartaveis === false ? `<div class="c-pag">Sem descartáveis</div>` : ""}
       ${e ? `<hr><div class="c-rot">Entregar em</div><div class="c-end"><b>${esc(e.rua)}, ${esc(e.num)}</b>${e.comp ? ` · ${esc(e.comp)}` : ""}<br>Bairro: <b>${esc(e.bairro)}</b>${e.ref ? `<br>Ref.: ${esc(e.ref)}` : ""}</div>` : ""}
@@ -309,7 +310,7 @@
     s += k.baixo + k.normal;
     ln("-".repeat(n));
     ln("PAGAMENTO");
-    const troco = numTxt(p.troco); let pag = txt(p.pag); if (troco > 0) pag += " - troco para " + brlTxt(troco);
+    const troco = numTxt(p.troco); let pag = txt(p.pag); if (troco > 0) pag += " - troco para " + brlTxt(troco); else if (/dinheiro/i.test(pag)) pag += " - nao precisa de troco";
     quebra(pag, n).forEach(ln);
     if (troco > total) { s += k.negrito; ln("LEVAR TROCO: " + brlTxt(troco - total)); s += k.normal; }
     if (fin.recebido) faixa((fin.forma === "pix_site" ? "PAGO NO PIX - " : "PAGO - ") + brlTxt(fin.valor ?? total));

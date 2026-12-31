@@ -286,7 +286,7 @@
         ${x.obs ? `<em>${esc(x.obs)}</em>` : ""}</li>`).join("")}</ul>
       <div class="cmd-info">
         ${e ? `<div><span>Entregar em</span>${esc(e.rua)}, ${esc(e.num)}${e.comp ? " — " + esc(e.comp) : ""} · <b>${esc(e.bairro)}</b>${e.ref ? ` · ref.: ${esc(e.ref)}` : ""}</div>` : ""}
-        <div><span>Pagamento</span>${esc(p.pag)}${p.troco ? ` · troco para R$ ${esc(p.troco)}` : ""}${p.descartaveis ? " · com descartáveis" : ""}${cx.estado === "pix" ? ` <b class="selo-pag espera">esperando o Pix</b>` : cx.estado === "recebido" && !cx.auto ? ` <b class="selo-pag pago">pago ${brl(cx.valor)}</b>` : ""}</div>
+        <div><span>Pagamento</span>${esc(p.pag)}${p.troco ? ` · <b>troco para R$ ${esc(p.troco)}</b>` : /dinheiro/i.test(p.pag) ? " · não precisa de troco" : ""}${p.descartaveis ? " · com descartáveis" : ""}${cx.estado === "pix" ? ` <b class="selo-pag espera">esperando o Pix</b>` : cx.estado === "recebido" && !cx.auto ? ` <b class="selo-pag pago">pago ${brl(cx.valor)}</b>` : ""}</div>
       </div>
       <div class="cmd-total"><span>${p.taxa ? `entrega ${brl(p.taxa)}` : p.tipo === "entrega" ? "entrega grátis" : ""}</span><b class="num">${brl(p.total)}</b></div>
       <div class="cmd-pe"><button class="bt cara avanca" data-status="${B.ETAPAS[i + 1]}">${AVANCA[p.status][p.tipo] || "Avançar"}</button>

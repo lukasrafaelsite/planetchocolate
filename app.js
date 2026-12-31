@@ -962,7 +962,7 @@
           <input id="c-ref" style="margin-top:8px" placeholder="Ponto de referência" value="${esc(salvo.ref || "")}"></div>
         <div class="campo" id="bloco-ret" hidden><span class="rot">Retirar em</span><div class="dica" style="font-size:14px">${esc(L.endereco || "")}</div></div>
         <div class="campo"><span class="rot">Pagamento${comPix ? "" : ` <small style="font-weight:500;color:var(--txt2)">na entrega</small>`}</span><div id="pags">${comPix ? `<button class="pag-op agora" data-pag="${PIX_SITE}"><span class="radio"></span><span class="pag-txt">Pix agora<small>Paga pelo celular e o pedido já chega pago na loja</small></span><span class="pag-selo">na hora</span></button><span class="pag-sep">ou pague na entrega</span>` : ""}${pags.map(p => `<button class="pag-op" data-pag="${esc(p)}"><span class="radio"></span>${esc(p)}</button>`).join("")}</div>
-          <div id="bloco-troco" hidden><input id="c-troco" style="margin-top:8px" placeholder="Troco para quanto? (deixe vazio se não precisa)" inputmode="decimal"></div></div>
+          <div id="bloco-troco" hidden><span class="rot" style="margin-top:12px">Precisa de troco?</span><div class="seg"><button type="button" data-troco="nao">Não preciso</button><button type="button" data-troco="sim">Sim, preciso</button></div><input id="c-troco" style="margin-top:8px" placeholder="Troco para quanto? Ex.: 100" inputmode="decimal" hidden></div></div>
         <div class="resumo" id="resumo"></div>
         <div class="erro" id="erro"></div>
       </div></div>
@@ -975,6 +975,8 @@
       $("#bloco-end", el).hidden = st.tipo !== "entrega";
       $("#bloco-ret", el).hidden = st.tipo !== "retirada";
       $("#bloco-troco", el).hidden = !/dinheiro/i.test(st.pag);
+      el.querySelectorAll("[data-troco]").forEach(b => b.classList.toggle("on", b.dataset.troco === st.troco));
+      $("#c-troco", el).hidden = st.troco !== "sim";
       const sub = subtotal(), tx = taxa(), tot = sub + tx;
       $("#resumo", el).innerHTML = `<div><span>Subtotal</span><span class="num">${brl(sub)}</span></div>
         ${st.tipo === "entrega" ? `<div><span>Taxa de entrega</span><span class="num">${$("#c-bairro", el).value === "" ? "selecione o bairro" : tx ? brl(tx) : "Grátis"}</span></div>` : ""}
@@ -995,8 +997,9 @@
     // enquanto preenche, confere de novo de tempo em tempo (a finalização fechada para de conferir)
     const vigia = setInterval(() => { if (!el.isConnected) return clearInterval(vigia); conferirTravados(f => { if (f.length) tirouTravados(f); }); }, 20000);
     el.addEventListener("click", e => {
-      const t = e.target.closest("[data-tipo],[data-pag],[data-x]"); if (!t) return;
-      if (t.dataset.tipo) { st.tipo = t.dataset.tipo; render(); }
+      const t = e.target.closest("[data-tipo],[data-pag],[data-troco],[data-x]"); if (!t) return;
+      if (t.dataset.troco) { st.troco = t.dataset.troco; render(); if (st.troco === "sim") $("#c-troco", el).focus(); }
+      else if (t.dataset.tipo) { st.tipo = t.dataset.tipo; render(); }
       else if (t.dataset.pag) { st.pag = t.dataset.pag; render(); pxPagamento(st.pag, subtotal() + taxa(), dadosOk() ? quem() : null); }
       else if (t.dataset.x === "enviar") enviar();
     });
@@ -1008,15 +1011,21 @@
       if (d.tel.replace(/\D/g, "").length < 10) falta.push("WhatsApp com DDD");
       if (st.tipo === "entrega" && (d.bairro === "" || !d.rua || !d.num)) falta.push("bairro, rua e número");
       if (!st.pag) falta.push("forma de pagamento");
+      // dinheiro: tem que responder se precisa de troco e, se precisa, para quanto
+      const emDinheiro = /dinheiro/i.test(st.pag), pedeTroco = emDinheiro && st.troco === "sim";
+      const trocoPara = pedeTroco ? Number(v("#c-troco").replace(/[^\d,.]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")) || 0 : 0;
+      if (emDinheiro && !st.troco) falta.push("se precisa de troco");
+      if (pedeTroco && !trocoPara) falta.push("troco para quanto");
       if (falta.length) { erro.textContent = "Preencha: " + falta.join(", ") + "."; erro.scrollIntoView({ behavior: "smooth" }); return; }
       const fora = tirarTravados(); if (fora.length) return tirouTravados(fora);
+      if (pedeTroco && trocoPara < subtotal() + taxa()) { erro.textContent = `O troco precisa ser para um valor maior que o total (${brl(subtotal() + taxa())}).`; erro.scrollIntoView({ behavior: "smooth" }); return; }
       if (lojaFechada()) { erro.textContent = avisoFechada(); return; }
       // dois toques seguidos no botão não viram dois pedidos (nem duas compras na Meta)
       if (Date.now() - enviadoEm < 4000) return;
       enviadoEm = Date.now();
       localStorage.setItem(CHAVE + "_cliente", JSON.stringify(d));
       const sub = subtotal(), tx = taxa(), tot = sub + tx, b = (L.bairros || [])[d.bairro];
-      const troco = v("#c-troco");
+      const troco = trocoPara > tot ? trocoPara.toFixed(2).replace(".", ",") : "";
       const linhas = [];
       const numero = String(Math.floor(10000 + Math.random() * 90000));
       linhas.push(`*Novo pedido nº ${numero} — ${L.nome}*`, "");
@@ -1028,7 +1037,7 @@
       linhas.push("", `Subtotal: ${brl(sub)}`);
       if (st.tipo === "entrega") linhas.push(`Entrega (${b.nome}): ${tx ? brl(tx) : "Grátis"}`);
       linhas.push(`*Total: ${brl(tot)}*`, "");
-      linhas.push(`Pagamento: ${d.pag}${troco ? ` (troco para R$ ${troco})` : ""}`);
+      linhas.push(`Pagamento: ${d.pag}${troco ? ` (troco para R$ ${troco})` : emDinheiro ? " (não precisa de troco)" : ""}`);
       linhas.push(`Descartáveis: ${descartaveis ? "Sim" : "Não"}`, "");
       if (st.tipo === "entrega") linhas.push(`*Entrega*`, `${d.rua}, ${d.num}${d.comp ? " — " + d.comp : ""}`, `Bairro: ${b.nome}`, ...(d.ref ? ["Ref.: " + d.ref] : []));
       else linhas.push("*Vou retirar no local*");

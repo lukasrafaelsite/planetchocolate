@@ -136,7 +136,7 @@
     const cx = caixa(p);
     if (cx.estado === "pix") return { t: "Aguardando o Pix", c: "espera" };
     if (cx.estado === "recebido" && !cx.auto) return { t: cx.forma === "pix_site" ? "Pago no Pix" : "Pago", c: "pago" };
-    return { t: (p.pag || "Pagamento na entrega") + (p.troco ? ` · troco p/ ${brl(num(p.troco))}` : ""), c: "" };
+    return { t: (p.pag || "Pagamento na entrega") + (p.troco ? ` · troco p/ ${brl(num(p.troco))}` : /dinheiro/i.test(p.pag || "") ? " · sem troco" : ""), c: "" };
   }
 
   // =====================================================================
@@ -319,7 +319,7 @@
         </section>
         <section class="op-sec"><h3>Pagamento</h3>
           <p class="op-forte">${esc(p.pag || "—")} ${pg.c ? `<span class="op-pag ${pg.c}">${esc(pg.t)}</span>` : ""}</p>
-          ${levar ? `<p class="op-troco">Levar troco de <b class="num">${brl(levar)}</b> <span>(cliente paga com ${brl(troco)})</span></p>` : p.troco ? `<p>Troco para ${esc(p.troco)}</p>` : ""}
+          ${levar ? `<p class="op-troco">Levar troco de <b class="num">${brl(levar)}</b> <span>(cliente paga com ${brl(troco)})</span></p>` : p.troco ? `<p>Troco para ${esc(p.troco)}</p>` : /dinheiro/i.test(p.pag || "") ? `<p>Não precisa de troco</p>` : ""}
           ${cx.estado === "pix" ? `<p class="op-fraco">O cliente escolheu Pix pelo site e ainda não pagou. O pedido sai na impressora quando o Pix cair.</p>` : ""}
           ${p.descartaveis === true ? `<p>Mandar descartáveis: <b>sim</b></p>` : p.descartaveis === false ? `<p>Sem descartáveis</p>` : ""}
           ${p.obs ? `<p class="op-ref">Observação: ${esc(p.obs)}</p>` : ""}
