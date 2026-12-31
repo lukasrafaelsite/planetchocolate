@@ -113,10 +113,23 @@
   const combosHoje = () => ((L.semana_combo || [])[diaSemana()] || []).map(id => (L.combos || []).find(c => c && c.id === id))
     .filter(c => c && c.regra && (c.itens || []).length && c.itens.every(i => { const p = achaProd(i.produto); return p && !travado(p); }));
   const comboPorId = id => combosHoje().find(c => c.id === id);
-  const nomeCombo = c => /^combo\b/i.test(liso(c.nome)) ? liso(c.nome) : "Combo " + liso(c.nome);
+  const nomeCombo = c => liso(c.nome);
+  // tamanho travado do item no combo: o marcado no painel; sem marcação, o que estiver no nome do combo ("300ml")
+  const grupoTam = p => { const i = ((p && p.adicionais) || []).findIndex(g => g.min > 0 && /tamanho/i.test(g.titulo)); return i < 0 ? null : { i, g: p.adicionais[i] }; };
+  const mlDe = s => (/(\d+)\s*ml/i.exec(s) || [])[1];
+  function tamanhoCombo(c, item) {
+    const t = grupoTam(achaProd(item.produto)); if (!t) return "";
+    const ops = t.g.opcoes.map(o => tamanhoDe(o.nome));
+    if (item.tamanho !== undefined) return ops.includes(item.tamanho) ? item.tamanho : "";
+    const ml = mlDe(c.nome), iguais = ops.filter(x => mlDe(x) === ml);
+    return ml && iguais.length === 1 ? iguais[0] : "";
+  }
+  const temTamanho = (p, tam) => { const t = grupoTam(p); return !tam || !t || t.g.opcoes.some(o => tamanhoDe(o.nome) === tam); };
+  // o produto só com aquele tamanho, para calcular o preço
+  const comTamanho = (p, tam) => { const t = tam && grupoTam(p); return !t ? p : Object.assign({}, p, { adicionais: p.adicionais.map((g, k) => k === t.i ? Object.assign({}, g, { opcoes: g.opcoes.filter(o => tamanhoDe(o.nome) === tam) }) : g) }); };
   const noSite = (c, onde) => !c.site || c.site[onde] !== false;
   const centavos = v => Math.round(v * 100) / 100;
-  const vemNoCombo = c => c.itens.map(i => `${i.qtd}x ${liso(i.produto)}`).join(" + ");
+  const vemNoCombo = c => c.itens.map(i => { const t = tamanhoCombo(c, i), n = liso(i.produto); return `${i.qtd}x ${n}${t && !n.includes(t) ? " " + t : ""}`; }).join(" + ");
   const regraTexto = c => { const r = c.regra, a = ehShake(r.alvo) && c.itens.length === 1 ? "milk shake (o de menor valor)" : liso(r.alvo);
     return r.tipo === "fechado" ? `Tudo por ${brl(r.valor)}` : `1 ${a} ${r.tipo === "gratis" ? "sai de graça" : r.tipo === "pct" ? `com ${+r.valor}% de desconto` : `sai por ${brl(r.valor)}`}`; };
   const fotoCombo = c => (achaProd(c.regra.tipo === "fechado" ? c.itens[0].produto : c.regra.alvo) || achaProd(c.itens[0].produto) || {}).foto || "";
@@ -138,7 +151,7 @@
     const un = [];
     let apartir = false;
     c.itens.forEach(i => {
-      const p = achaProd(i.produto), v = centavos(precoMinimo(p));
+      const p = comTamanho(achaProd(i.produto), tamanhoCombo(c, i)), v = centavos(precoMinimo(p));
       if ((p.adicionais || []).some(g => g.min > 0 && new Set(g.opcoes.map(o => o.preco || 0)).size > 1)) apartir = true;
       for (let k = 0; k < i.qtd; k++) un.push({ chave: ehShake(p.nome) ? "milk shake" : liso(p.nome), base: v, unit: v });
     });
@@ -146,7 +159,7 @@
     return { de, por: centavos(de - desc), desc, apartir, pct: de ? Math.round(desc / de * 100) : 0 };
   }
   // combo guardado no carrinho só vale enquanto for o mesmo combo, no dia dele, com os mesmos preços e todos os itens
-  const assinatura = c => JSON.stringify([c.itens, c.regra]);
+  const assinatura = c => JSON.stringify([c.itens, c.regra, c.itens.map(i => tamanhoCombo(c, i))]);
   function conferirCombos() {
     const grupos = new Map();
     carrinho.forEach(l => { if (l.combo) grupos.set(l.combo.g, (grupos.get(l.combo.g) || []).concat(l)); });
@@ -729,6 +742,10 @@
     const sel = {};
     let obs = "";
     if (noCombo && noCombo.linha) { Object.assign(sel, JSON.parse(JSON.stringify(noCombo.linha.sel))); obs = noCombo.linha.obs || ""; }
+    // combo com tamanho: só aquele aparece, já marcado
+    const tamFixo = noCombo && noCombo.tamanho ? grupoTam(p) : null;
+    const opFixa = tamFixo ? tamFixo.g.opcoes.findIndex(o => tamanhoDe(o.nome) === noCombo.tamanho) : -1;
+    if (opFixa >= 0) sel[tamFixo.i] = { [opFixa]: 1 };
     if (noCombo) { /* o preço aparece cheio aqui; o desconto é do combo */ }
     else if (editarIdx !== null) { Object.assign(sel, JSON.parse(JSON.stringify(carrinho[editarIdx].sel))); obs = carrinho[editarIdx].obs || ""; }
     else { pxViu(p); if (B && B.conferirTravados) B.conferirTravados().catch(() => {}); }   // travado enquanto a página estava aberta: o "Adicionar" avisa
@@ -746,7 +763,7 @@
           <h2>${esc(p.nome)}</h2>
           <div class="prod-preco">
             ${p.preco_de ? `<span class="de">de ${brl(p.preco_de)}</span>` : ""}
-            ${precoGrande(precoMinimo(p), p.preco_de ? "por" : (!p.preco && temObrig ? "a partir de" : ""))}
+            ${precoGrande(precoMinimo(opFixa >= 0 ? comTamanho(p, noCombo.tamanho) : p), p.preco_de ? "por" : (!p.preco && temObrig && opFixa < 0 ? "a partir de" : ""))}
           </div>
           ${L.cashback_percentual ? `<div class="ganho-cb"><i>$</i><span>Você vai ganhar <b class="cb-val"></b> de cashback</span></div>` : ""}
           ${p.descricao ? `<p>${esc(p.descricao)}</p>` : ""}
@@ -830,6 +847,7 @@
         return `<div class="grupo ${sub ? "sub" : ""}" data-g="${path}">
           <div class="grupo-cab"><div><h3>${esc(g.titulo)}</h3><small>${desc}</small>${avisoGratis}</div><div class="tags">${tags}</div><i class="g-prog"><b style="width:${Math.min(100, q / g.max * 100)}%"></b></i></div>
           ${g.opcoes.map((o, oi) => {
+            if (opFixa >= 0 && path === String(tamFixo.i) && oi !== opFixa) return "";
             const qo = (sel[path] || {})[oi] || 0;
             const usaStepper = tipo === "multi" && o.max !== 1;
             const limOp = o.max === -1 || !o.max ? Infinity : o.max;
@@ -873,6 +891,7 @@
     }
     function mexer(gEl, oi, delta, toque) {
       const path = gEl.dataset.g;
+      if (opFixa >= 0 && path === String(tamFixo.i)) return;
       const g = TODOS.find(t => t.path === path).g;
       sel[path] = sel[path] || {};
       const s = sel[path], q = qtdGrupo(path), atual = s[oi] || 0;
@@ -971,23 +990,31 @@
     c.itens.forEach(i => {
       const p = achaProd(i.produto), g = (p.adicionais || []);
       if (ehShake(p.nome) && g.length === 1 && g[0].min > 0) { for (let k = 0; k < i.qtd; k++) sabores.push(p._id); return; }
-      const f = fixos.get(p._id) || { p, qtd: 0, linha: null };
+      const f = fixos.get(p._id) || { p, qtd: 0, linha: null, tam: tamanhoCombo(c, i) };
       f.qtd += i.qtd; fixos.set(p._id, f);
     });
-    const SHAKES = PRODUTOS.filter(p => ehShake(p.nome) && !travado(p) && (p.adicionais || []).length === 1 && p.adicionais[0].min > 0);
-    const TAMANHOS = [...new Set(SHAKES.flatMap(p => p.adicionais[0].opcoes.map(o => tamanhoDe(o.nome))))];
-    let tamanho = "", n = 1;
+    const tamShake = c.itens.filter(i => ehShake(i.produto)).map(i => tamanhoCombo(c, i)).find(Boolean) || "";
+    const SHAKES = PRODUTOS.filter(p => ehShake(p.nome) && !travado(p) && (p.adicionais || []).length === 1 && p.adicionais[0].min > 0 && temTamanho(p, tamShake));
+    const TAMANHOS = tamShake ? [tamShake] : [...new Set(SHAKES.flatMap(p => p.adicionais[0].opcoes.map(o => tamanhoDe(o.nome))))];
+    let tamanho = tamShake, n = 1;
     if (antigas.length) {
       n = antigas[0].combo.n;
       let s = 0;
       antigas.forEach(l => {
         if (fixos.has(l.id)) { fixos.get(l.id).linha = l.combo.escolha; return; }
         for (let k = 0; k < l.combo.un && s < sabores.length; k++) sabores[s++] = l.id;
-        const r = l.resumo[0]; if (r) tamanho = tamanhoDe(r.itens[0].replace(/^\d+x /, ""));
+        const r = l.resumo[0]; if (r && !tamShake) tamanho = tamanhoDe(r.itens[0].replace(/^\d+x /, ""));
       });
     }
-    const semEscolha = f => !(f.p.adicionais || []).length;
-    const linhaDe = f => f.linha || (semEscolha(f) ? { sel: {}, resumo: [], obs: "", unit: f.p.preco || 0, semOpcional: f.p.preco || 0 } : null);
+    // sem nada para escolher: produto sem opções, ou só com o tamanho que o combo já trava
+    const semEscolha = f => !(f.p.adicionais || []).length || (!!f.tam && f.p.adicionais.length === 1);
+    function linhaPronta(f) {
+      const t = f.tam && grupoTam(f.p);
+      if (!t) return { sel: {}, resumo: [], obs: "", unit: f.p.preco || 0, semOpcional: f.p.preco || 0 };
+      const oi = t.g.opcoes.findIndex(o => tamanhoDe(o.nome) === f.tam), unit = (f.p.preco || 0) + (t.g.opcoes[oi].preco || 0);
+      return { sel: { [t.i]: { [oi]: 1 } }, resumo: [{ grupo: t.g.titulo, itens: ["1x " + t.g.opcoes[oi].nome] }], obs: "", unit, semOpcional: unit };
+    }
+    const linhaDe = f => f.linha || (semEscolha(f) ? linhaPronta(f) : null);
     const obrigatorio = f => (f.p.adicionais || []).some(g => g.min > 0);
     function shake(id) {
       const p = porId(id), g = p.adicionais[0], oi = g.opcoes.findIndex(o => tamanhoDe(o.nome) === tamanho);
@@ -1044,7 +1071,7 @@
             const l = linhaDe(f), tem = !semEscolha(f);
             return `<div class="combo-item">
               <span class="combo-ft">${fotoPad(f.p.foto)}</span>
-              <div><b>${f.qtd}x ${esc(liso(f.p.nome))}</b>
+              <div><b>${f.qtd}x ${esc(liso(f.p.nome))}${f.tam && !liso(f.p.nome).includes(f.tam) ? " · " + esc(f.tam) : ""}</b>
                 ${l && resumoTexto(l) ? `<span>${esc(resumoTexto(l))}</span>` : ""}
                 ${tem && f.qtd > 1 ? `<small>Você escolhe uma vez e vale para os ${f.qtd}.</small>` : ""}
                 ${tem ? `<button class="combo-escolher${l ? " feito" : ""}" data-escolher="${f.p._id}">${l ? "Trocar escolhas" : obrigatorio(f) ? "Escolher agora" : "Adicionais (se quiser)"}</button>` : ""}
@@ -1095,7 +1122,7 @@
     }
     el.addEventListener("click", e => {
       const tg = e.target.closest("[data-escolher],[data-tam],[data-n],[data-x=avancar]"); if (!tg) return;
-      if (tg.dataset.escolher) { const f = fixos.get(tg.dataset.escolher); abrirProduto(f.p, null, { linha: f.linha, feito: l => { f.linha = l; } }); }
+      if (tg.dataset.escolher) { const f = fixos.get(tg.dataset.escolher); abrirProduto(f.p, null, { linha: f.linha, tamanho: f.tam, feito: l => { f.linha = l; } }); }
       else if (tg.dataset.tam !== undefined) { tamanho = tg.dataset.tam; render(); }
       else if (tg.dataset.n) { n = Math.max(1, Math.min(20, n + +tg.dataset.n)); render(); }
       else {

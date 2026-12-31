@@ -39,7 +39,18 @@
   // ---------- combos: criados como um produto (nome, itens e regra) e colocados nos dias ----------
   const combos = () => E.loja.combos || [];
   const semanaCombo = () => [0, 1, 2, 3, 4, 5, 6].map(d => ((E.loja.semana_combo || [])[d] || []).filter(id => combos().some(c => c.id === id)));
-  const itensCombo = c => c.itens.map(i => `${i.qtd}x ${String(i.produto).trim()}`).join(" + ");
+  // tamanho do item no combo (igual ao site): o marcado aqui; sem marcação, o que estiver no nome do combo
+  const tamanhoDe = n => String(n).replace(/\s+/g, " ").replace(/milk ?shake( de)?/i, "").trim();
+  const grupoTam = p => ((p && p.adicionais) || []).find(g => g.min > 0 && /tamanho/i.test(g.titulo));
+  function tamanhoCombo(c, i) {
+    const g = grupoTam(porNome(i.produto)); if (!g) return "";
+    const ops = g.opcoes.map(o => tamanhoDe(o.nome));
+    if (i.tamanho !== undefined) return ops.includes(i.tamanho) ? i.tamanho : "";
+    const ml = s => (/(\d+)\s*ml/i.exec(s) || [])[1], iguais = ops.filter(x => ml(x) === ml(c.nome));
+    return ml(c.nome) && iguais.length === 1 ? iguais[0] : "";
+  }
+  const comTamanho = (p, tam) => !tam ? p : Object.assign({}, p, { adicionais: p.adicionais.map(g => g === grupoTam(p) ? Object.assign({}, g, { opcoes: g.opcoes.filter(o => tamanhoDe(o.nome) === tam) }) : g) });
+  const itensCombo = c => c.itens.map(i => { const t = tamanhoCombo(c, i), n = String(i.produto).trim(); return `${i.qtd}x ${n}${t && !n.includes(t) ? " " + t : ""}`; }).join(" + ");
   function regraCombo(c) {
     const r = c.regra, alvo = String(r.alvo || "").trim();
     return r.tipo === "fechado" ? `tudo por ${brl(r.valor)}` : `1 ${alvo} ${r.tipo === "gratis" ? "sai de graça" : r.tipo === "pct" ? `com ${r.valor}% de desconto` : `sai por ${brl(r.valor)}`}`;
@@ -51,7 +62,7 @@
     for (const i of c.itens) {
       const p = porNome(i.produto); if (!p) return null;
       const semPromo = Array.isArray(promo) && p.preco_de > 0 && !(promo[d] || []).some(x => igual(x.produto, p.nome));
-      const v = centavos(precoMinimo(semPromo ? Object.assign({}, p, { preco: p.preco_de }) : p));
+      const v = centavos(precoMinimo(comTamanho(semPromo ? Object.assign({}, p, { preco: p.preco_de }) : p, tamanhoCombo(c, i))));
       for (let k = 0; k < i.qtd; k++) un.push({ nome: String(p.nome).trim(), de: v, por: v });
     }
     const r = c.regra, de = centavos(un.reduce((s, u) => s + u.de, 0));
@@ -165,10 +176,15 @@
     });
     const el = g.el, v = s => $(s, el);
     const opcoes = sel => `<option value="">Escolha o produto</option>` + todos().map(p => `<option value="${esc(p.nome)}"${igual(p.nome, sel) ? " selected" : ""}>${esc(p.nome.trim())}</option>`).join("");
-    const pintaItens = () => { v("#cb-itens").innerHTML = c.itens.map((i, k) => `<div class="cb-item" data-i="${k}"><input type="number" min="1" max="20" value="${i.qtd}" aria-label="Quantidade"><select aria-label="Produto">${opcoes(i.produto)}</select>${c.itens.length > 1 ? `<button type="button" class="ic-bt" data-tira-item aria-label="Tirar">${ICO.x}</button>` : ""}</div>`).join(""); };
+    const pintaItens = () => { v("#cb-itens").innerHTML = c.itens.map((i, k) => `<div class="cb-item" data-i="${k}"><input type="number" min="1" max="20" value="${i.qtd}" aria-label="Quantidade"><select aria-label="Produto">${opcoes(i.produto)}</select>${c.itens.length > 1 ? `<button type="button" class="ic-bt" data-tira-item aria-label="Tirar">${ICO.x}</button>` : ""}${seletorTam(i)}</div>`).join(""); };
+    function seletorTam(i) {
+      const g = grupoTam(porNome(i.produto)); if (!g) return "";
+      const atual = tamanhoCombo(c, i);
+      return `<label class="cb-tam">Tamanho no combo<select data-tam-item><option value="">Qualquer tamanho</option>${g.opcoes.map(o => tamanhoDe(o.nome)).map(t => `<option value="${esc(t)}"${t === atual ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+    }
     const ler = () => {
       c.nome = v("#cb-nome").value.replace(/\s+/g, " ").trim(); c.frase = v("#cb-frase").value.replace(/\s+/g, " ").trim();
-      c.itens = $$(".cb-item", el).map(l => ({ produto: $("select", l).value, qtd: Math.max(1, Math.min(20, parseInt($("input", l).value, 10) || 1)) }));
+      c.itens = $$(".cb-item", el).map(l => { const t = $("[data-tam-item]", l); return Object.assign({ produto: $("select", l).value, qtd: Math.max(1, Math.min(20, parseInt($("input", l).value, 10) || 1)) }, t ? { tamanho: t.value } : {}); });
       const tipo = v("#cb-tipo").value, escolhidos = c.itens.map(i => i.produto).filter(Boolean);
       const alvo = [v("#cb-alvo").value, c.regra.alvo].find(n => n && escolhidos.includes(n)) || escolhidos[0] || "";   // ao abrir para editar, mantém o item que ganha
       v("#cb-alvo").innerHTML = [...new Set(escolhidos)].map(n => `<option value="${esc(n)}"${n === alvo ? " selected" : ""}>${esc(n.trim())}</option>`).join("") || `<option value="">Escolha o produto acima</option>`;
@@ -180,7 +196,14 @@
       v(".cb-previa").innerHTML = escolhidos.length === c.itens.length && (tipo === "gratis" || c.regra.valor > 0) ? `${esc(itensCombo(c))}: ${esc(regraCombo(c))}.${contaHtml(c, !quais.length || quais.includes(agora) ? agora : quais[0])}` : "";
     };
     pintaItens(); ler();
-    el.addEventListener("input", ler); el.addEventListener("change", ler);
+    // trocou o produto da linha: os tamanhos são os do produto novo
+    el.addEventListener("change", e => {
+      const l = e.target.closest(".cb-item");
+      if (!l || e.target !== $("select", l)) return;
+      const t = $(".cb-tam", l); if (t) t.remove();
+      ler(); pintaItens(); ler();
+    });
+    el.addEventListener("input", e => { if (!e.target.closest(".cb-item > select")) ler(); }); el.addEventListener("change", ler);
     el.addEventListener("click", async e => {
       if (e.target.closest("[data-mais-item]")) { ler(); c.itens.push({ produto: "", qtd: 1 }); pintaItens(); return ler(); }
       const t = e.target.closest("[data-tira-item]");

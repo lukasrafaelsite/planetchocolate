@@ -308,8 +308,10 @@
     const combos = (((L.semana_combo || [])[dia]) || []).map(id => (L.combos || []).find(c => c && c.id === id))
       .filter(c => c && c.regra && (c.itens || []).length && c.itens.every(i => disponivel(porNome.get(limpa(i.produto)))))
       .map(c => {
-        const nome = /^combo\b/i.test(limpa(c.nome)) ? limpa(c.nome) : "Combo " + limpa(c.nome), r = c.regra;
-        const vem = c.itens.map(i => `${i.qtd}x ${limpa(i.produto)}`).join(" + ");
+        const nome = limpa(c.nome), r = c.regra;
+        // tamanho do item no combo: o marcado no painel; sem marcação, o que estiver no nome
+        const tam = i => { if (i.tamanho !== undefined) return i.tamanho; const ml = (/(\d+)\s*ml/i.exec(nome) || [])[1], p = porNome.get(limpa(i.produto)), g = ((p && p.adicionais) || []).find(x => x.min > 0 && /tamanho/i.test(x.titulo)); const ops = g && ml ? g.opcoes.map(o => limpa(o.nome).replace(/milk ?shake( de)?/i, "").trim()).filter(o => (/(\d+)\s*ml/i.exec(o) || [])[1] === ml) : []; return ops.length === 1 ? ops[0] : ""; };
+        const vem = c.itens.map(i => { const t = tam(i), n = limpa(i.produto); return `${i.qtd}x ${n}${t && !n.includes(t) ? " " + t : ""}`; }).join(" + ");
         const regra = r.tipo === "fechado" ? `Tudo por ${brl(r.valor)}` : `1 ${limpa(r.alvo)} ${r.tipo === "gratis" ? "sai de graça" : r.tipo === "pct" ? `com ${+r.valor}% de desconto` : `sai por ${brl(r.valor)}`}`;
         const foto = (porNome.get(limpa(r.tipo === "fechado" ? c.itens[0].produto : r.alvo)) || {}).foto;
         return { nome, vem, regra, foto, produtos: [] };
@@ -319,7 +321,7 @@
     const htmlCombos = combos.length ? `<section class="cat" id="combos"><h2>Combos de hoje</h2><p class="dica">Valem só hoje</p>
       <div class="lista">${combos.map(it => { TODOS.set(it.nome, it); return `<article class="prod destaque" data-nome="${esc(it.nome)}">
         <span class="foto" style="background-image:url('${esc(it.foto || "")}')"></span>
-        <span class="txt"><span class="selo">Combo</span><h3>${esc(it.nome.replace(/^combo\s+/i, ""))}</h3><p>${esc(it.vem)}</p><span class="regra">${esc(it.regra)}</span><span class="acao"></span></span></article>`; }).join("")}</div></section>` : "";
+        <span class="txt"><span class="selo">Combo</span><h3>${esc(it.nome)}</h3><p>${esc(it.vem)}</p><span class="regra">${esc(it.regra)}</span><span class="acao"></span></span></article>`; }).join("")}</div></section>` : "";
     document.getElementById("lista").innerHTML = htmlCombos + cards.map(({ g, itens }) => `<section class="cat" id="${g.id}">
       <h2>${esc(g.titulo)}</h2><p class="dica">${esc(g.dica)}</p>
       <div class="lista">${itens.map((it, i) => { TODOS.set(it.nome, it); return `<article class="prod${i === 0 ? " destaque" : ""}" data-nome="${esc(it.nome)}">

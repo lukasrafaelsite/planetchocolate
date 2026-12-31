@@ -1232,7 +1232,9 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .cb-form{display:flex;flex-direction:column;gap:14px}
 .cb-form [hidden]{display:none}
 .cb-form select,.cb-item input{width:100%;min-width:0;height:44px;padding:0 10px;border-radius:12px;border:2px solid var(--linha);background:var(--fundo);color:var(--txt);font:inherit}
-.cb-item{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.cb-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.cb-tam{flex:1 1 100%;display:flex;align-items:center;gap:10px;padding-left:76px;font-size:13px;color:var(--txt2)}
+.cb-tam select{flex:1;width:auto}
 .cb-item input{flex:0 0 68px;text-align:center}
 .cb-item select{flex:1}
 .cb-dias{display:flex;flex-wrap:wrap;gap:8px}
