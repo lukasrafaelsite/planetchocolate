@@ -39,15 +39,15 @@
   // ---------- combos: criados como um produto (nome, itens e regra) e colocados nos dias ----------
   const combos = () => E.loja.combos || [];
   const semanaCombo = () => [0, 1, 2, 3, 4, 5, 6].map(d => ((E.loja.semana_combo || [])[d] || []).filter(id => combos().some(c => c.id === id)));
-  // tamanho do item no combo (igual ao site): o marcado aqui; sem marcação, o que estiver no nome do combo
+  // tamanho do item no combo (igual ao site): o marcado aqui; sem marcação, o do nome do combo ou o menor
   const tamanhoDe = n => String(n).replace(/\s+/g, " ").replace(/milk ?shake( de)?/i, "").trim();
   const grupoTam = p => ((p && p.adicionais) || []).find(g => g.min > 0 && /tamanho/i.test(g.titulo));
   function tamanhoCombo(c, i) {
     const g = grupoTam(porNome(i.produto)); if (!g) return "";
     const ops = g.opcoes.map(o => tamanhoDe(o.nome));
-    if (i.tamanho !== undefined) return ops.includes(i.tamanho) ? i.tamanho : "";
+    if (i.tamanho && ops.includes(i.tamanho)) return i.tamanho;
     const ml = s => (/(\d+)\s*ml/i.exec(s) || [])[1], iguais = ops.filter(x => ml(x) === ml(c.nome));
-    return ml(c.nome) && iguais.length === 1 ? iguais[0] : "";
+    return ml(c.nome) && iguais.length === 1 ? iguais[0] : tamanhoDe([...g.opcoes].sort((a, b) => (a.preco || 0) - (b.preco || 0))[0].nome);
   }
   const comTamanho = (p, tam) => !tam ? p : Object.assign({}, p, { adicionais: p.adicionais.map(g => g === grupoTam(p) ? Object.assign({}, g, { opcoes: g.opcoes.filter(o => tamanhoDe(o.nome) === tam) }) : g) });
   const itensCombo = c => c.itens.map(i => { const t = tamanhoCombo(c, i), n = String(i.produto).trim(); return `${i.qtd}x ${n}${t && !n.includes(t) ? " " + t : ""}`; }).join(" + ");
@@ -180,7 +180,7 @@
     function seletorTam(i) {
       const g = grupoTam(porNome(i.produto)); if (!g) return "";
       const atual = tamanhoCombo(c, i);
-      return `<label class="cb-tam">Tamanho no combo<select data-tam-item><option value="">Qualquer tamanho</option>${g.opcoes.map(o => tamanhoDe(o.nome)).map(t => `<option value="${esc(t)}"${t === atual ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+      return `<label class="cb-tam">Tamanho no combo<select data-tam-item>${g.opcoes.map(o => tamanhoDe(o.nome)).map(t => `<option value="${esc(t)}"${t === atual ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
     }
     const ler = () => {
       c.nome = v("#cb-nome").value.replace(/\s+/g, " ").trim(); c.frase = v("#cb-frase").value.replace(/\s+/g, " ").trim();

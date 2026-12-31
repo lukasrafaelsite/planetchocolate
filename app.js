@@ -116,15 +116,15 @@
   const nomeCombo = c => liso(c.nome);
   // no título, o que vem depois do " - " vai para a linha de baixo, inteiro
   const tituloCombo = c => nomeCombo(c).split(/\s+[-–—]\s+/).map((t, i) => i ? `<span class="nc-sub">${esc(t)}</span>` : esc(t)).join(" ");
-  // tamanho travado do item no combo: o marcado no painel; sem marcação, o que estiver no nome do combo ("300ml")
+  // todo item de combo tem um tamanho só: o marcado no painel; sem marcação, o do nome do combo ("300ml") ou o menor
   const grupoTam = p => { const i = ((p && p.adicionais) || []).findIndex(g => g.min > 0 && /tamanho/i.test(g.titulo)); return i < 0 ? null : { i, g: p.adicionais[i] }; };
   const mlDe = s => (/(\d+)\s*ml/i.exec(s) || [])[1];
   function tamanhoCombo(c, item) {
     const t = grupoTam(achaProd(item.produto)); if (!t) return "";
     const ops = t.g.opcoes.map(o => tamanhoDe(o.nome));
-    if (item.tamanho !== undefined) return ops.includes(item.tamanho) ? item.tamanho : "";
+    if (item.tamanho && ops.includes(item.tamanho)) return item.tamanho;
     const ml = mlDe(c.nome), iguais = ops.filter(x => mlDe(x) === ml);
-    return ml && iguais.length === 1 ? iguais[0] : "";
+    return ml && iguais.length === 1 ? iguais[0] : tamanhoDe([...t.g.opcoes].sort((a, b) => (a.preco || 0) - (b.preco || 0))[0].nome);
   }
   const temTamanho = (p, tam) => { const t = grupoTam(p); return !tam || !t || t.g.opcoes.some(o => tamanhoDe(o.nome) === tam); };
   // o produto só com aquele tamanho, para calcular o preço
@@ -151,14 +151,12 @@
   // preço do combo com cada item pelo menor valor (o que aparece no banner, no destaque e no cardápio)
   function precoCombo(c) {
     const un = [];
-    let apartir = false;
     c.itens.forEach(i => {
       const p = comTamanho(achaProd(i.produto), tamanhoCombo(c, i)), v = centavos(precoMinimo(p));
-      if ((p.adicionais || []).some(g => g.min > 0 && new Set(g.opcoes.map(o => o.preco || 0)).size > 1)) apartir = true;
       for (let k = 0; k < i.qtd; k++) un.push({ chave: ehShake(p.nome) ? "milk shake" : liso(p.nome), base: v, unit: v });
     });
     const de = centavos(un.reduce((s, u) => s + u.unit, 0)), desc = centavos(descontos(c, un).reduce((s, x) => s + x, 0));
-    return { de, por: centavos(de - desc), desc, apartir, pct: de ? Math.round(desc / de * 100) : 0 };
+    return { de, por: centavos(de - desc), desc, pct: de ? Math.round(desc / de * 100) : 0 };
   }
   // combo guardado no carrinho só vale enquanto for o mesmo combo, no dia dele, com os mesmos preços e todos os itens
   const assinatura = c => JSON.stringify([c.itens, c.regra, c.itens.map(i => tamanhoCombo(c, i))]);

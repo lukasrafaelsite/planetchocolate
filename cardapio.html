@@ -309,8 +309,8 @@
       .filter(c => c && c.regra && (c.itens || []).length && c.itens.every(i => disponivel(porNome.get(limpa(i.produto)))))
       .map(c => {
         const nome = limpa(c.nome), r = c.regra;
-        // tamanho do item no combo: o marcado no painel; sem marcação, o que estiver no nome
-        const tam = i => { if (i.tamanho !== undefined) return i.tamanho; const ml = (/(\d+)\s*ml/i.exec(nome) || [])[1], p = porNome.get(limpa(i.produto)), g = ((p && p.adicionais) || []).find(x => x.min > 0 && /tamanho/i.test(x.titulo)); const ops = g && ml ? g.opcoes.map(o => limpa(o.nome).replace(/milk ?shake( de)?/i, "").trim()).filter(o => (/(\d+)\s*ml/i.exec(o) || [])[1] === ml) : []; return ops.length === 1 ? ops[0] : ""; };
+        // tamanho do item no combo: o marcado no painel; sem marcação, o do nome ou o menor
+        const tam = i => { const p = porNome.get(limpa(i.produto)), g = ((p && p.adicionais) || []).find(x => x.min > 0 && /tamanho/i.test(x.titulo)); if (!g) return ""; const curto = o => limpa(o.nome).replace(/milk ?shake( de)?/i, "").trim(), mlDe = s => (/(\d+)\s*ml/i.exec(s) || [])[1]; if (i.tamanho && g.opcoes.some(o => curto(o) === i.tamanho)) return i.tamanho; const ml = mlDe(nome), doNome = g.opcoes.map(curto).filter(o => ml && mlDe(o) === ml); return doNome.length === 1 ? doNome[0] : curto([...g.opcoes].sort((a, b) => (a.preco || 0) - (b.preco || 0))[0]); };
         const vem = c.itens.map(i => { const t = tam(i), n = limpa(i.produto); return `${i.qtd}x ${n}${t && !n.includes(t) ? " " + t : ""}`; }).join(" + ");
         const regra = r.tipo === "fechado" ? `Tudo por ${brl(r.valor)}` : `1 ${limpa(r.alvo)} ${r.tipo === "gratis" ? "sai de graça" : r.tipo === "pct" ? `com ${+r.valor}% de desconto` : `sai por ${brl(r.valor)}`}`;
         const foto = (porNome.get(limpa(r.tipo === "fechado" ? c.itens[0].produto : r.alvo)) || {}).foto;
