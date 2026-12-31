@@ -1116,3 +1116,26 @@ html.horario-vivo :is(.topo-choc,.abas,#bloco-destaques,#categorias,#rodape,.pc-
 
 /* partes que só aparecem no computador (pc.css) */
 .pc-so{display:none}
+
+/* ---------- combos ---------- */
+.item-combo{background:linear-gradient(135deg,var(--sup2),var(--sup2)) padding-box,linear-gradient(135deg,var(--caramelo),var(--cacau)) border-box;border:1.5px solid transparent}
+.combo-regra{align-self:flex-start;font-size:12px;font-weight:800;line-height:1.3;color:#fff;background:var(--cacau);border-radius:8px;padding:4px 8px}
+html.escuro .combo-regra{background:var(--caramelo);color:var(--choc)}
+.combo-passos{padding-top:6px;padding-bottom:20px}
+.combo-item{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--linha)}
+.combo-ft{flex:0 0 72px;height:72px;border-radius:16px;overflow:hidden;position:relative}
+.combo-item>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.combo-item b{font-family:"Fraunces",Georgia,serif;font-size:17px;line-height:1.2}
+.combo-item span,.combo-item small,.combo-shake small{font-size:13px;color:var(--txt2);line-height:1.35}
+.combo-escolher{margin-top:6px;border-radius:999px;padding:9px 16px;font-weight:800;font-size:13px;background:var(--cacau);color:#fff}
+.combo-escolher.feito{background:var(--sup2);color:var(--cacau)}
+html.escuro .combo-escolher.feito{color:var(--caramelo)}
+.combo-shake{padding:18px 0 4px;display:flex;flex-direction:column;gap:10px}
+.combo-shake h3{font-family:"Fraunces",Georgia,serif;font-size:19px}
+.combo-shake label{display:flex;align-items:center;gap:12px}
+.combo-shake label span{flex:0 0 64px;font-weight:700;font-size:13px}
+.combo-shake select{flex:1;min-width:0;font:inherit;padding:11px 12px;border-radius:12px;border:1.5px solid var(--linha);background:var(--fundo);color:inherit}
+.combo-economia{margin:16px 0 4px;font-size:15px;color:var(--cacau)}
+html.escuro .combo-economia{color:var(--caramelo)}
+.combo-passos .linha-qtd{margin-top:14px}
+.ci-preco s{opacity:.7}

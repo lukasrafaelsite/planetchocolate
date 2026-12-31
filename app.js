@@ -104,12 +104,70 @@
   }
   const cbChip = () => L.cashback_percentual ? `<span class="chip-cb">${L.cashback_percentual}% cashback</span>` : "";
 
+  // ---------- combos do dia (criados no painel; a mesma conta da Bia) ----------
+  const liso = s => String(s || "").replace(/\s+/g, " ").trim();
+  const achaProd = n => PRODUTOS.find(p => liso(p.nome) === liso(n));
+  const ehShake = n => /^milk ?shake/i.test(liso(n));
+  const tamanhoDe = n => liso(n).replace(/milk ?shake( de)?/i, "").trim();
+  const diaSemana = () => B && B.diaDaLoja ? B.diaDaLoja() : new Date(Date.now() - 240 * 60000).getUTCDay();
+  const combosHoje = () => ((L.semana_combo || [])[diaSemana()] || []).map(id => (L.combos || []).find(c => c && c.id === id))
+    .filter(c => c && c.regra && (c.itens || []).length && c.itens.every(i => { const p = achaProd(i.produto); return p && !travado(p); }));
+  const comboPorId = id => combosHoje().find(c => c.id === id);
+  const nomeCombo = c => /^combo\b/i.test(liso(c.nome)) ? liso(c.nome) : "Combo " + liso(c.nome);
+  const noSite = (c, onde) => !c.site || c.site[onde] !== false;
+  const centavos = v => Math.round(v * 100) / 100;
+  const vemNoCombo = c => c.itens.map(i => `${i.qtd}x ${liso(i.produto)}`).join(" + ");
+  const regraTexto = c => { const r = c.regra, a = ehShake(r.alvo) && c.itens.length === 1 ? "milk shake (o de menor valor)" : liso(r.alvo);
+    return r.tipo === "fechado" ? `Tudo por ${brl(r.valor)}` : `1 ${a} ${r.tipo === "gratis" ? "sai de graça" : r.tipo === "pct" ? `com ${+r.valor}% de desconto` : `sai por ${brl(r.valor)}`}`; };
+  const fotoCombo = c => (achaProd(c.regra.tipo === "fechado" ? c.itens[0].produto : c.regra.alvo) || achaProd(c.itens[0].produto) || {}).foto || "";
+  // unidades = [{chave, base, unit}]: devolve o desconto de cada uma (só sobre o preço do produto; adicional pago continua pago)
+  function descontos(c, un) {
+    const d = un.map(() => 0), r = c.regra, idx = un.map((u, i) => i);
+    if (r.tipo === "fechado") {
+      let sobra = Math.max(0, un.reduce((s, u) => s + u.base, 0) - r.valor);
+      idx.sort((a, b) => un[b].base - un[a].base).forEach(i => { d[i] = centavos(Math.min(un[i].base, sobra)); sobra -= d[i]; });
+    } else {
+      const alvo = ehShake(r.alvo) ? "milk shake" : liso(r.alvo);
+      const i = idx.filter(k => un[k].chave === alvo).sort((a, b) => un[a].base - un[b].base)[0];
+      if (i !== undefined) d[i] = centavos(Math.max(0, r.tipo === "gratis" ? un[i].base : r.tipo === "pct" ? un[i].base * Math.min(100, r.valor) / 100 : un[i].base - r.valor));
+    }
+    return d;
+  }
+  // preço do combo com cada item pelo menor valor (o que aparece no banner, no destaque e no cardápio)
+  function precoCombo(c) {
+    const un = [];
+    let apartir = false;
+    c.itens.forEach(i => {
+      const p = achaProd(i.produto), v = centavos(precoMinimo(p));
+      if ((p.adicionais || []).some(g => g.min > 0 && new Set(g.opcoes.map(o => o.preco || 0)).size > 1)) apartir = true;
+      for (let k = 0; k < i.qtd; k++) un.push({ chave: ehShake(p.nome) ? "milk shake" : liso(p.nome), base: v, unit: v });
+    });
+    const de = centavos(un.reduce((s, u) => s + u.unit, 0)), desc = centavos(descontos(c, un).reduce((s, x) => s + x, 0));
+    return { de, por: centavos(de - desc), desc, apartir, pct: de ? Math.round(desc / de * 100) : 0 };
+  }
+  // combo guardado no carrinho só vale enquanto for o mesmo combo, no dia dele, com os mesmos preços e todos os itens
+  const assinatura = c => JSON.stringify([c.itens, c.regra]);
+  function conferirCombos() {
+    const grupos = new Map();
+    carrinho.forEach(l => { if (l.combo) grupos.set(l.combo.g, (grupos.get(l.combo.g) || []).concat(l)); });
+    const fora = [];
+    grupos.forEach((ls, g) => {
+      const info = ls[0].combo, c = comboPorId(info.id);
+      const ok = c && assinatura(c) === info.def && ls.length === info.linhas && ls.every(l => { const p = porId(l.id); return p && (p.preco || 0) === l.base; });
+      if (!ok) { fora.push(info.nome); carrinho = carrinho.filter(l => !(l.combo && l.combo.g === g)); }
+    });
+    if (fora.length) salvar();
+    return fora;
+  }
+  const comboSaiu = fora => `${[...new Set(fora)].join(", ")} mudou ou não vale mais e saiu do carrinho. Monte de novo.`;
+
   // ---------- carrinho ----------
   // produto que saiu do cardápio (ou mudou de nome) sai do carrinho guardado. Se ele só mudou de lugar (um produto
   // de antes dele foi travado, pausado ou voltou), é achado pelo nome e continua no carrinho.
   const doCarrinho = l => { const nome = String(l.nome).trim(), p = porId(l.id); return p && p.nome.trim() === nome ? p : PRODUTOS.find(x => x.nome.trim() === nome); };
   // o preço de promoção muda conforme o dia: o item guardado acompanha o preço de hoje
   const precoDeHoje = (l, p) => {
+    if (l.combo) return l;   // o preço do combo é conferido em conferirCombos()
     if (l.base != null && l.base !== p.preco) l.unit = Math.round((l.unit + (p.preco || 0) - l.base) * 100) / 100;
     else if (l.base == null && !Object.keys(l.sel || {}).length && p.preco) l.unit = p.preco;
     l.base = p.preco || 0;
@@ -136,6 +194,7 @@
   const acabou = fora => { const n = [...new Set(fora.map(l => String(l.nome).trim()))]; return `${n.join(", ")} ${n.length === 1 ? "acabou e saiu" : "acabaram e saíram"} do seu carrinho.`; };
   const conferirTravados = feito => { if (B && B.conferirTravados) B.conferirTravados().then(() => { const f = tirarTravados(); if (feito) feito(f); }).catch(() => {}); };
   const travado = p => !!(B && B.estaTravado && p && B.estaTravado(p));
+  setTimeout(() => { const f = conferirCombos(); if (f.length) toast(comboSaiu(f)); }, 0);
   // computador: carrinho na barra de cima e o pedido sempre à vista do lado
   function cestaPc(n) {
     const el = $("#pc-cesta"), cn = $("#pc-carrinho-n"), cv = $("#pc-carrinho-v"), v = subtotal();
@@ -424,13 +483,26 @@
     montarPromo();
 
     // abas
-    $("#abas-trilho").innerHTML = C.map((c, i) => {
+    const hojeC = combosHoje();
+    $("#abas-trilho").innerHTML = (hojeC.length ? `<button data-cat="c"><span class="aba-nome">Combos de hoje</span></button>` : "") + C.map((c, i) => {
       return `<button data-cat="${i}"><span class="aba-nome">${esc(c.categoria)}</span></button>`;
     }).join("");
 
     // destaques
     const dest = (L.destaques || []).map(porNome).filter(Boolean);
-    $("#bloco-destaques").hidden = !dest.length;
+    const destC = hojeC.filter(c => noSite(c, "destaque"));
+    $("#bloco-destaques").hidden = !dest.length && !destC.length;
+    const cardDestCombo = (c, copia) => { const v = precoCombo(c);
+      return `<button class="dest dest-combo" data-combo="${esc(c.id)}" aria-label="${esc(nomeCombo(c))}" ${copia ? 'aria-hidden="true" tabindex="-1"' : ""}>
+        <div class="dest-foto">${fotoPad(fotoCombo(c))}</div>
+        <span class="dest-off">Combo</span>
+        <span class="dest-mais" aria-hidden="true">+</span>
+        <div class="dest-txt">
+          <h3>${esc(nomeCombo(c))}</h3>
+          <div class="dest-preco">${v.apartir ? "<small>a partir de</small>" : ""}<b>${brl(v.por)}</b>${v.desc > 0 ? `<s>${brl(v.de)}</s>` : ""}</div>
+        </div>
+      </button>`;
+    };
     const cardDest = (p, i, copia) => {
       const pct = p.preco_de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0;
       const apartir = !p.preco && (p.adicionais || []).some(g => g.min > 0);
@@ -445,11 +517,18 @@
       </button>`;
     };
     // a lista vai duas vezes seguidas para o loop não ter emenda
-    $("#destaques").innerHTML = dest.map((p, i) => cardDest(p, i)).join("") + (dest.length > 1 ? dest.map((p, i) => cardDest(p, i, true)).join("") : "");
-    if (dest.length > 1) loopDestaques($("#destaques"));
+    const fila = copia => destC.map(c => cardDestCombo(c, copia)).join("") + dest.map((p, i) => cardDest(p, i, copia)).join("");
+    const nDest = destC.length + dest.length;
+    $("#destaques").innerHTML = fila(false) + (nDest > 1 ? fila(true) : "");
+    if (nDest > 1) loopDestaques($("#destaques"));
 
     // categorias
-    $("#categorias").innerHTML = C.map((c, i) => `
+    const secaoCombos = hojeC.length ? `
+      <section class="categoria" id="cat-c">
+        <div class="cat-cab"><div class="goo" aria-hidden="true"><span class="barra-choc"></span>${gotejado(9)}</div><h2>Combos de hoje</h2><span class="qtd">valem só hoje</span></div>
+        <div class="lista">${hojeC.map(cardCombo).join("")}</div>
+      </section>` : "";
+    $("#categorias").innerHTML = secaoCombos + C.map((c, i) => `
       <section class="categoria" id="cat-${i}">
         <div class="cat-cab"><div class="goo" aria-hidden="true"><span class="barra-choc"></span>${gotejado(i + 1)}</div><h2>${esc(c.categoria)}</h2><span class="qtd">${c.produtos.length} ${c.produtos.length === 1 ? "opção" : "opções"}</span></div>
         <div class="lista">${c.produtos.map(cardProduto).join("")}</div>
@@ -498,7 +577,7 @@
       <h2 class="pc-frase">${esc(L.descricao || L.nome)}</h2>
       <p class="pc-sub">Monte o seu pedido aqui e acompanhe cada etapa, da produção até chegar em você.</p>
       ${inf.length ? `<div class="pc-infos">${inf.map(([k, t, v]) => `<span class="pc-info">${ic[k]}<small>${t}</small><b>${esc(v)}</b></span>`).join("")}</div>` : ""}
-      <div class="pc-acoes"><button class="btn-pedir" data-cat="0">Ver o cardápio <svg viewBox="0 0 24 24"><path d="M12 5v13M6 13l6 6 6-6"/></svg></button><button class="pc-link" data-aba="acompanhar">Acompanhar meu pedido</button></div>`;
+      <div class="pc-acoes"><button class="btn-pedir" data-cat="${combosHoje().length ? "c" : "0"}">Ver o cardápio <svg viewBox="0 0 24 24"><path d="M12 5v13M6 13l6 6 6-6"/></svg></button><button class="pc-link" data-aba="acompanhar">Acompanhar meu pedido</button></div>`;
   }
 
   // ---------- retângulo de promoções (dados.js > promocoes) ----------
@@ -506,10 +585,25 @@
   function montarPromo() {
     promos = (L.promocoes && L.promocoes.length ? L.promocoes : PRODUTOS.filter(p => p.preco_de).map(p => ({ produto: p.nome })))
       .map(x => ({ ...x, p: x.produto ? porNome(x.produto) : null })).filter(x => x.p || x.titulo);
+    promos = combosHoje().filter(c => noSite(c, "banner")).map(c => ({ combo: c, p: null })).concat(promos);
     const box = $("#promo");
     if (!promos.length) { box.hidden = true; return; }
     const tr = $("#promo-trilho"), prog = $("#promo-pontos");
     tr.innerHTML = promos.map((x, i) => {
+      if (x.combo) {
+        const c = x.combo, v = precoCombo(c), foto = fotoCombo(c);
+        return `<button class="slide" data-combo="${esc(c.id)}" aria-label="${esc(nomeCombo(c))}">
+          ${foto ? `<span class="slide-borda" aria-hidden="true"></span><span class="slide-foto"><span class="fp" style="--f:url('${esc(foto)}')"><img src="${esc(foto)}" alt=""></span></span>` : ""}
+          ${v.pct ? seloOferta(v.pct, "c" + i) : ""}
+          <span class="slide-txt${foto ? "" : " cheio"}">
+            <span class="eyebrow">Combo de hoje</span>
+            <span class="nome">${esc(nomeCombo(c))}</span>
+            ${v.desc > 0 ? `<span class="de">de ${brl(v.de)}</span>` : ""}
+            ${precoGrande(v.por, v.apartir ? "a partir de" : (v.desc > 0 ? "por" : ""))}
+            <span class="chamada">${esc(regraTexto(c))}</span>
+          </span>
+        </button>`;
+      }
       const p = x.p, de = p && p.preco_de, por = p ? precoMinimo(p) : x.preco;
       const pct = de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0;
       const nome = (x.titulo || p.nome).trim(), foto = x.foto || (p && p.foto);
@@ -535,7 +629,7 @@
       segs.forEach((s, k) => { s.className = k < i ? "feito" : k === i ? "on" : ""; });
       const b = segs[i] && segs[i].firstChild;
       if (b) { b.style.animation = "none"; void b.offsetWidth; b.style.animation = ""; }
-      $("[data-acao='pedir-promo']").hidden = !promos[i].p;
+      $("[data-acao='pedir-promo']").hidden = !promos[i].p && !promos[i].combo;
     };
     tr.addEventListener("scroll", () => {
       const i = Math.round(tr.scrollLeft / tr.clientWidth);
@@ -553,7 +647,8 @@
     const x = promos[promoAtual]; if (!x) return;
     const p = x.p, link = location.href.split("#")[0];
     let t = `*${L.nome}* 🍫\n\n`;
-    if (p && p.preco_de) t += `*${p.nome.trim()}* de ~${brl(p.preco_de)}~ por *${brl(precoMinimo(p))}*\n`;
+    if (x.combo) t += `*${nomeCombo(x.combo)}* por ${brl(precoCombo(x.combo).por)}\n${vemNoCombo(x.combo)}\n${regraTexto(x.combo)}\n`;
+    else if (p && p.preco_de) t += `*${p.nome.trim()}* de ~${brl(p.preco_de)}~ por *${brl(precoMinimo(p))}*\n`;
     else t += `*${(x.titulo || p.nome).trim()}*${p ? " — " + brl(precoMinimo(p)) : ""}\n`;
     if (x.chamada) t += x.chamada + "\n";
     t += `\nPeça aqui: ${link}`;
@@ -591,6 +686,23 @@
     </button>`;
   };
 
+  const cardCombo = c => { const v = precoCombo(c), foto = fotoCombo(c);
+    return `
+    <button class="item item-combo ${foto ? "" : "sem-foto"}" data-combo="${esc(c.id)}">
+      ${foto ? `<div class="foto">${fotoPad(foto)}${v.pct ? `<span class="item-off">-${v.pct}%</span>` : ""}</div>` : ""}
+      <div class="item-txt">
+        <h3>${esc(nomeCombo(c))}</h3>
+        <p>${esc(vemNoCombo(c))}</p>
+        <span class="combo-regra">${esc(regraTexto(c))}</span>
+        ${c.frase ? `<p>${esc(c.frase)}</p>` : ""}
+        <div class="item-rod">
+          <div class="item-preco">${v.apartir ? "<small>a partir de</small>" : ""}<b>${brl(v.por)}</b>${v.desc > 0 ? `<s>${brl(v.de)}</s>` : ""}</div>
+          <span class="item-mais" aria-hidden="true">+</span>
+        </div>
+      </div>
+    </button>`;
+  };
+
   function espiarRolagem() {
     const abas = [...document.querySelectorAll("#abas-trilho button")];
     const obs = new IntersectionObserver(ents => {
@@ -598,7 +710,7 @@
         if (!e.isIntersecting) return;
         const i = e.target.id.split("-")[1];
         abas.forEach(a => a.classList.toggle("ativa", a.dataset.cat === i));
-        const a = abas[i]; if (a) a.parentElement.scrollTo({ left: a.offsetLeft - 60, behavior: "smooth" });
+        const a = abas.find(x => x.dataset.cat === i); if (a) a.parentElement.scrollTo({ left: a.offsetLeft - 60, behavior: "smooth" });
       });
     }, { rootMargin: "-50px 0px -70% 0px" });
     document.querySelectorAll(".categoria").forEach(s => obs.observe(s));
@@ -613,10 +725,12 @@
 
   // ============ PRODUTO ============
   // estado: sel["0"] = {opIndex: qtd}; subgrupo: sel["0.3.1"] (grupo 0 > opção 3 > subgrupo 1)
-  function abrirProduto(p, editarIdx = null) {
+  function abrirProduto(p, editarIdx = null, noCombo = null) {
     const sel = {};
     let obs = "";
-    if (editarIdx !== null) { Object.assign(sel, JSON.parse(JSON.stringify(carrinho[editarIdx].sel))); obs = carrinho[editarIdx].obs || ""; }
+    if (noCombo && noCombo.linha) { Object.assign(sel, JSON.parse(JSON.stringify(noCombo.linha.sel))); obs = noCombo.linha.obs || ""; }
+    if (noCombo) { /* o preço aparece cheio aqui; o desconto é do combo */ }
+    else if (editarIdx !== null) { Object.assign(sel, JSON.parse(JSON.stringify(carrinho[editarIdx].sel))); obs = carrinho[editarIdx].obs || ""; }
     else { pxViu(p); if (B && B.conferirTravados) B.conferirTravados().catch(() => {}); }   // travado enquanto a página estava aberta: o "Adicionar" avisa
     const temObrig = (p.adicionais || []).some(g => g.min > 0 && g.opcoes.some(o => o.preco > 0));
     const pctOff = p.preco_de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0;
@@ -642,7 +756,7 @@
         <div class="grupos pad"></div>
         <div class="pad"><div class="campo"><label for="obs">Observações</label><textarea id="obs" placeholder="Ex.: tirar a granola, mandar separado...">${esc(obs)}</textarea></div></div>
       </div>
-      <div class="rodape-fixo"><div class="falta-aviso" hidden></div><button class="btn-principal" data-x="avancar"><span>${editarIdx !== null ? "Salvar alterações" : "Adicionar ao carrinho"}</span><span class="preco tot"></span></button></div>`);
+      <div class="rodape-fixo"><div class="falta-aviso" hidden></div><button class="btn-principal" data-x="avancar"><span>${noCombo ? "Usar no combo" : editarIdx !== null ? "Salvar alterações" : "Adicionar ao carrinho"}</span><span class="preco tot"></span></button></div>`);
     el.classList.add("prod");
     // a foto ocupa a largura toda; a altura segue o formato dela (entre 4:5 em pé e 5:4 deitada)
     const capaImg = $(".capa-img", el);
@@ -742,12 +856,12 @@
       }).join("");
     }
     function atualizar() {
-      const u = unitario(), btn = $(".btn-principal", el), f = faltando(), fechada = editarIdx === null && lojaFechada();
+      const u = unitario(), btn = $(".btn-principal", el), f = faltando(), fechada = !noCombo && editarIdx === null && lojaFechada();
       $(".tot", el).textContent = u > 0 ? brl(u) : "";
       btn.classList.toggle("falta", f.length > 0 && !fechada);
       // loja fechada: o botão diz quando ela abre (e não põe no carrinho)
       btn.classList.toggle("fechado", fechada);
-      $("span", btn).textContent = fechada ? botaoFechada() : editarIdx !== null ? "Salvar alterações" : "Adicionar ao carrinho";
+      $("span", btn).textContent = fechada ? botaoFechada() : noCombo ? "Usar no combo" : editarIdx !== null ? "Salvar alterações" : "Adicionar ao carrinho";
       // o botão sempre diz "Adicionar ao carrinho"; se falta escolha obrigatória, avisa logo acima dele
       const av = $(".falta-aviso", el);
       av.hidden = fechada || !f.length;
@@ -793,7 +907,7 @@
       else if (t.dataset.menos !== undefined) mexer(gEl, +t.dataset.menos, -1);
       else if (t.dataset.x === "partilhar") compartilhar(p.nome);
       else if (t.dataset.x === "avancar") {
-        if (editarIdx === null && lojaFechada()) { atualizar(); return toast(avisoFechada()); }
+        if (!noCombo && editarIdx === null && lojaFechada()) { atualizar(); return toast(avisoFechada()); }
         const f = faltando();
         if (f.length) {
           const gf = $(`[data-g="${f[0].path}"]`, el);
@@ -803,6 +917,11 @@
         }
         if (editarIdx === null && travado(p)) return toast(p.nome.trim() + " acabou agora. Escolha outro produto.");
         const linha = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: JSON.parse(JSON.stringify(sel)), resumo: resumoSel(), obs: $("#obs", el).value.trim(), unit: unitario(), base: p.preco || 0, qtd: 1 };
+        if (noCombo) {
+          // o desconto do combo não vale sobre adicional opcional pago
+          linha.semOpcional = linha.unit - TODOS.filter(t => grupoAtivo(t.path) && !(t.g.min > 0)).reduce((s, t) => s + valorGrupo(t.g, t.path), 0);
+          noCombo.feito(linha); voltar(); return;
+        }
         if (editarIdx !== null) { linha.qtd = carrinho[editarIdx].qtd; carrinho[editarIdx] = linha; salvar(); voltar(); return; }
         carrinho.push(linha); salvar(); pxAdicionou(linha);
         modalAdicionado(carrinho.length - 1);
@@ -843,6 +962,154 @@
     });
   }
 
+  // ============ COMBO ============
+  // itens iguais: escolhe uma vez e vale para todos. Milk shake: cada um pode ser de um sabor, com o mesmo tamanho.
+  function abrirCombo(c, grupo = null) {
+    if (!c) return toast("Esse combo não vale mais hoje.");
+    const antigas = grupo ? carrinho.filter(l => l.combo && l.combo.g === grupo) : [];
+    const fixos = new Map(), sabores = [];
+    c.itens.forEach(i => {
+      const p = achaProd(i.produto), g = (p.adicionais || []);
+      if (ehShake(p.nome) && g.length === 1 && g[0].min > 0) { for (let k = 0; k < i.qtd; k++) sabores.push(p._id); return; }
+      const f = fixos.get(p._id) || { p, qtd: 0, linha: null };
+      f.qtd += i.qtd; fixos.set(p._id, f);
+    });
+    const SHAKES = PRODUTOS.filter(p => ehShake(p.nome) && !travado(p) && (p.adicionais || []).length === 1 && p.adicionais[0].min > 0);
+    const TAMANHOS = [...new Set(SHAKES.flatMap(p => p.adicionais[0].opcoes.map(o => tamanhoDe(o.nome))))];
+    let tamanho = "", n = 1;
+    if (antigas.length) {
+      n = antigas[0].combo.n;
+      let s = 0;
+      antigas.forEach(l => {
+        if (fixos.has(l.id)) { fixos.get(l.id).linha = l.combo.escolha; return; }
+        for (let k = 0; k < l.combo.un && s < sabores.length; k++) sabores[s++] = l.id;
+        const r = l.resumo[0]; if (r) tamanho = tamanhoDe(r.itens[0].replace(/^\d+x /, ""));
+      });
+    }
+    const semEscolha = f => !(f.p.adicionais || []).length;
+    const linhaDe = f => f.linha || (semEscolha(f) ? { sel: {}, resumo: [], obs: "", unit: f.p.preco || 0, semOpcional: f.p.preco || 0 } : null);
+    const obrigatorio = f => (f.p.adicionais || []).some(g => g.min > 0);
+    function shake(id) {
+      const p = porId(id), g = p.adicionais[0], oi = g.opcoes.findIndex(o => tamanhoDe(o.nome) === tamanho);
+      if (oi < 0) return null;
+      const unit = (p.preco || 0) + (g.opcoes[oi].preco || 0);
+      return { p, chave: "milk shake", sel: { 0: { [oi]: 1 } }, resumo: [{ grupo: g.titulo, itens: ["1x " + g.opcoes[oi].nome] }], obs: "", unit, base: unit };
+    }
+    // as unidades do combo com o que já foi escolhido; null enquanto falta escolha
+    function unidades() {
+      const un = [];
+      for (const f of fixos.values()) {
+        const l = linhaDe(f); if (!l) return null;
+        for (let k = 0; k < f.qtd; k++) un.push({ p: f.p, chave: ehShake(f.p.nome) ? "milk shake" : liso(f.p.nome), sel: l.sel, resumo: l.resumo, obs: l.obs, unit: l.unit, base: l.semOpcional, escolha: f.linha });
+      }
+      for (const id of sabores) { const u = shake(id); if (!u) return null; un.push(u); }
+      return un;
+    }
+    function conta() {
+      const un = unidades();
+      if (!un) return null;
+      const d = descontos(c, un), de = centavos(un.reduce((s, u) => s + u.unit, 0)), desc = centavos(d.reduce((s, x) => s + x, 0));
+      return { un, d, de, desc, por: centavos(de - desc) };
+    }
+    const el = abrir(`<div class="corpo"></div>
+      <div class="rodape-fixo"><div class="falta-aviso" hidden></div><button class="btn-principal" data-x="avancar"><span></span><span class="preco tot"></span></button></div>`);
+    el.classList.add("prod", "combo");
+    const foto = fotoCombo(c);
+    const resumoTexto = l => l.resumo.map(r => r.itens.map(x => x.replace(/^1x /, "")).join(", ")).join(" · ");
+    function falta() {
+      for (const f of fixos.values()) if (!linhaDe(f)) {
+        if (obrigatorio(f)) return "Escolha as opções de " + liso(f.p.nome);
+        f.linha = { sel: {}, resumo: [], obs: "", unit: f.p.preco || 0, semOpcional: f.p.preco || 0 };
+      }
+      if (sabores.length && !unidades()) return tamanho ? "Esse sabor não tem " + tamanho + ": troque o sabor" : "Escolha o tamanho do milk shake";
+      return "";
+    }
+    function render() {
+      const x = conta(), v = precoCombo(c);
+      const y = $(".corpo", el).scrollTop;
+      $(".corpo", el).innerHTML = `
+        <div class="prod-capa${foto ? "" : " sem-foto"}">${foto ? `<img class="capa-img" src="${esc(foto)}" alt="">` : ""}
+          <button class="ic voltar" data-x="voltar" aria-label="Voltar">${svgVoltar}</button></div>
+        <div class="prod-info">
+          ${v.pct ? seloOferta(v.pct, "combo") : ""}
+          <span class="eyebrow">Combo de hoje</span>
+          <h2>${esc(nomeCombo(c))}</h2>
+          <div class="prod-preco">${(x ? x.desc : v.desc) > 0 ? `<span class="de">de ${brl(x ? x.de : v.de)}</span>` : ""}
+            ${precoGrande(x ? x.por : v.por, x ? "por" : (v.apartir ? "a partir de" : "por"))}</div>
+          <p><b>${esc(regraTexto(c))}.</b> ${esc(c.frase || "")}</p>
+          ${CALDA}
+        </div>
+        <div class="pad combo-passos">
+          ${[...fixos.values()].map(f => {
+            const l = linhaDe(f), tem = !semEscolha(f);
+            return `<div class="combo-item">
+              <span class="combo-ft">${fotoPad(f.p.foto)}</span>
+              <div><b>${f.qtd}x ${esc(liso(f.p.nome))}</b>
+                ${l && resumoTexto(l) ? `<span>${esc(resumoTexto(l))}</span>` : ""}
+                ${tem && f.qtd > 1 ? `<small>Você escolhe uma vez e vale para os ${f.qtd}.</small>` : ""}
+                ${tem ? `<button class="combo-escolher${l ? " feito" : ""}" data-escolher="${f.p._id}">${l ? "Trocar escolhas" : obrigatorio(f) ? "Escolher agora" : "Adicionais (se quiser)"}</button>` : ""}
+              </div></div>`; }).join("")}
+          ${sabores.length ? `<div class="combo-shake">
+            <h3>${sabores.length > 1 ? "Os milk shakes" : "O milk shake"}</h3>
+            ${sabores.length > 1 ? "<small>Cada um pode ser de um sabor; o tamanho é o mesmo.</small>" : ""}
+            <div class="seg">${TAMANHOS.map(tm => `<button type="button" data-tam="${esc(tm)}" class="${tm === tamanho ? "on" : ""}">${esc(tm)}</button>`).join("")}</div>
+            ${sabores.map((id, k) => `<label><span>${sabores.length > 1 ? `${k + 1}º sabor` : "Sabor"}</span><select data-sabor="${k}">${SHAKES.map(p => `<option value="${p._id}"${p._id === id ? " selected" : ""}>${esc(liso(p.nome).replace(/^milk ?shake( de)?/i, "").trim() || liso(p.nome))}</option>`).join("")}</select></label>`).join("")}
+          </div>` : ""}
+          ${x && x.desc > 0 ? `<p class="combo-economia">Você economiza <b>${brl(x.desc * n)}</b></p>` : ""}
+          <div class="linha-qtd"><b>Quantos combos</b><div class="stepper"><button data-n="-1" aria-label="Menos" ${n > 1 ? "" : "disabled"}>−</button><span class="q num">${n}</span><button data-n="1" aria-label="Mais">+</button></div></div>
+        </div>`;
+      $(".corpo", el).scrollTop = y;
+      const fechada = !grupo && lojaFechada(), f = falta(), bt = $(".btn-principal", el), av = $(".falta-aviso", el);
+      bt.classList.toggle("fechado", fechada);
+      bt.classList.toggle("falta", !!f && !fechada);
+      $("span", bt).textContent = fechada ? botaoFechada() : grupo ? "Salvar alterações" : "Adicionar ao carrinho";
+      $(".tot", bt).textContent = x ? brl(x.por * n) : "";
+      av.hidden = fechada || !f; av.textContent = f ? "Falta: " + f : "";
+    }
+    function guardar() {
+      const x = conta(), g = grupo || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const linhas = new Map();
+      x.un.forEach((u, i) => {
+        const k = JSON.stringify([u.p._id, u.resumo, u.obs, x.d[i]]);
+        const l = linhas.get(k) || { u, d: x.d[i], un: 0 };
+        l.un++; linhas.set(k, l);
+      });
+      const novas = [...linhas.values()].map(({ u, d, un }) => ({ id: u.p._id, cat: u.p._cat, nome: u.p.nome, foto: u.p.foto, sel: u.sel, resumo: u.resumo,
+        obs: [u.obs, "combo: " + liso(c.nome)].filter(Boolean).join(" · "), unit: centavos(u.unit - d), cheio: u.unit, base: u.p.preco || 0, qtd: un * n,
+        combo: { id: c.id, g, nome: nomeCombo(c), def: assinatura(c), un, n, linhas: linhas.size, escolha: u.escolha || null } }));
+      if (grupo) {
+        const onde = carrinho.findIndex(l => l.combo && l.combo.g === grupo);
+        carrinho = carrinho.filter(l => !(l.combo && l.combo.g === grupo));
+        carrinho.splice(onde < 0 ? carrinho.length : onde, 0, ...novas);
+        salvar(); voltar(); return;
+      }
+      carrinho.push(...novas); salvar(); novas.forEach(l => pxAdicionou(l));
+      const m = abrir(`<div class="sacola"><div class="${foto ? "com-foto" : ""}" ${bg(foto)}></div></div>
+        <h3>${esc(nomeCombo(c))} no carrinho!</h3>
+        <div class="btns"><button class="btn-principal btn-avancar centro" data-x="carrinho">Avançar para o carrinho</button>
+        <button class="btn-texto" data-x="continuar">Continuar comprando</button></div>`, "modal");
+      m.addEventListener("click", e => {
+        const tg = e.target.closest("[data-x]"); if (!tg) return;
+        if (tg.dataset.x === "continuar") fecharTudo(); else if (tg.dataset.x === "carrinho") fecharTudo(abrirCarrinho);
+      });
+    }
+    el.addEventListener("click", e => {
+      const tg = e.target.closest("[data-escolher],[data-tam],[data-n],[data-x=avancar]"); if (!tg) return;
+      if (tg.dataset.escolher) { const f = fixos.get(tg.dataset.escolher); abrirProduto(f.p, null, { linha: f.linha, feito: l => { f.linha = l; } }); }
+      else if (tg.dataset.tam !== undefined) { tamanho = tg.dataset.tam; render(); }
+      else if (tg.dataset.n) { n = Math.max(1, Math.min(20, n + +tg.dataset.n)); render(); }
+      else {
+        if (!grupo && lojaFechada()) { render(); return toast(avisoFechada()); }
+        const f = falta();
+        if (f) { toast(f); const av = $(".falta-aviso", el); av.classList.remove("treme"); void av.offsetWidth; av.classList.add("treme"); return; }
+        guardar();
+      }
+    });
+    el.addEventListener("change", e => { if (e.target.dataset.sabor !== undefined) { sabores[+e.target.dataset.sabor] = e.target.value; render(); } });
+    el._render = render; el._horario = render;
+    render();
+  }
+
   // ============ CARRINHO ============
   function abrirCarrinho() {
     const el = abrir(`<div class="corpo"></div>
@@ -855,6 +1122,7 @@
     const rotulo = t => { const r = String(t).replace(/[:\s]+$/, "").replace(/^escolha\s+((o|a|os|as|seu|sua|seus|suas)\s+)?/i, ""); return r.charAt(0).toUpperCase() + r.slice(1); };
     let primeira = true;
     function render() {
+      const caiu = conferirCombos(); if (caiu.length) toast(comboSaiu(caiu));
       const corpo = $(".corpo", el), sub = subtotal(), nItens = carrinho.reduce((a, l) => a + l.qtd, 0);
       const voltarBtn = `<button class="ic voltar" data-x="voltar" aria-label="Voltar">${svgVoltar}</button>`;
       if (!carrinho.length) {
@@ -877,7 +1145,7 @@
           ${calda}
         </header>
         <section class="comanda${primeira ? " entra" : ""}" aria-label="Itens do pedido">
-          ${carrinho.map((l, i) => `
+          ${carrinho.map((l, i) => l.combo ? (carrinho.findIndex(o => o.combo && o.combo.g === l.combo.g) === i ? itemCombo(l.combo, i, svgLapis, svgLixo, rotulo) : "") : `
           <article class="ci" style="--i:${i}">
             <div class="ci-foto">${fotoDe(l) ? `<img src="${esc(fotoDe(l))}" alt="" loading="lazy">` : ""}</div>
             <div class="ci-txt">
@@ -913,7 +1181,14 @@
       primeira = false;
     }
     el.addEventListener("click", e => {
-      const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit]"); if (!t) return;
+      const t = e.target.closest("[data-d],[data-x],[data-rapido],[data-edit],[data-gd],[data-combo-edit]"); if (!t) return;
+      if (t.dataset.comboEdit) { const l = carrinho.find(x => x.combo && x.combo.g === t.dataset.comboEdit); return l && abrirCombo(comboPorId(l.combo.id), l.combo.g); }
+      if (t.dataset.gd) {
+        const passo = +t.dataset.gd, ls = carrinho.filter(l => l.combo && l.combo.g === t.dataset.g);
+        if (passo > 0 && lojaFechada()) { render(); return toast(avisoFechada()); }
+        ls.forEach(l => { l.combo.n += passo; l.qtd = l.combo.un * l.combo.n; if (passo > 0) pxAdicionou(l, l.combo.un); });
+        carrinho = carrinho.filter(l => !l.combo || l.combo.n > 0); salvar(); return render();
+      }
       if ((t.dataset.rapido || +t.dataset.d > 0) && lojaFechada()) { render(); return toast(avisoFechada()); }
       if (t.dataset.d) { const l = carrinho[+t.dataset.i]; l.qtd += +t.dataset.d; if (+t.dataset.d > 0) pxAdicionou(l, +t.dataset.d); if (l.qtd <= 0) carrinho.splice(+t.dataset.i, 1); salvar(); render(); }
       else if (t.dataset.rapido) { const p = porId(t.dataset.rapido); if (travado(p)) { render(); return toast(p.nome.trim() + " acabou agora."); } if (p.adicionais?.length) abrirProduto(p); else { const nl = { id: p._id, cat: p._cat, nome: p.nome, foto: p.foto, sel: {}, resumo: [], obs: "", unit: p.preco, base: p.preco || 0, qtd: 1 }; carrinho.push(nl); salvar(); pxAdicionou(nl); render(); toast(p.nome.trim() + " adicionado"); } }
@@ -928,6 +1203,25 @@
     el._render = render; el._horario = render;
     render();
     conferirTravados(f => { render(); if (f.length) toast(acabou(f)); });
+  }
+
+  function itemCombo(info, i, svgLapis, svgLixo, rotulo) {
+    const ls = carrinho.filter(l => l.combo && l.combo.g === info.g);
+    const por = ls.reduce((s, l) => s + l.unit * l.qtd, 0), de = ls.reduce((s, l) => s + l.cheio * l.qtd, 0);
+    const foto = fotoDe(ls.find(l => l.unit < l.cheio) || ls[0]);
+    return `
+          <article class="ci ci-combo" style="--i:${i}">
+            <div class="ci-foto">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy">` : ""}</div>
+            <div class="ci-txt">
+              <h3>${esc(info.nome)}</h3>
+              <ul>${ls.map(l => `<li><span>${l.qtd}x ${esc(liso(l.nome))}${l.unit <= 0 ? " · grátis" : ""}</span>${esc(l.resumo.map(r => r.itens.map(x => x.replace(/^1x /, "")).join(", ")).join(" · "))}</li>`).join("")}</ul>
+              <button class="ci-edit" data-combo-edit="${info.g}">${svgLapis}Editar escolhas</button>
+              <div class="ci-rodape">
+                <div class="ci-preco"><b class="num">${brl(por)}</b>${de > por ? `<small class="num"><s>${brl(de)}</s></small>` : ""}</div>
+                <div class="stepper"><button data-g="${info.g}" data-gd="-1" aria-label="${info.n === 1 ? "Tirar do carrinho" : "Menos"}">${info.n === 1 ? svgLixo : "−"}</button><span class="q num">${info.n}</span><button data-g="${info.g}" data-gd="1" data-mais aria-label="Mais">+</button></div>
+              </div>
+            </div>
+          </article>`;
   }
 
   function perguntarDescartaveis() {
@@ -1018,6 +1312,7 @@
       if (pedeTroco && !trocoPara) falta.push("troco para quanto");
       if (falta.length) { erro.textContent = "Preencha: " + falta.join(", ") + "."; erro.scrollIntoView({ behavior: "smooth" }); return; }
       const fora = tirarTravados(); if (fora.length) return tirouTravados(fora);
+      const caiu = conferirCombos(); if (caiu.length) { erro.textContent = comboSaiu(caiu); erro.scrollIntoView({ behavior: "smooth" }); return; }
       if (pedeTroco && trocoPara < subtotal() + taxa()) { erro.textContent = `O troco precisa ser para um valor maior que o total (${brl(subtotal() + taxa())}).`; erro.scrollIntoView({ behavior: "smooth" }); return; }
       if (lojaFechada()) { erro.textContent = avisoFechada(); return; }
       // dois toques seguidos no botão não viram dois pedidos (nem duas compras na Meta)
@@ -1387,9 +1682,10 @@
 
   // ---------- cliques globais ----------
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-prod],[data-acao],[data-aba],[data-cat],[data-x='voltar'],[data-repetir],[data-acompanhar],[data-pagar]");
+    const t = e.target.closest("[data-prod],[data-acao],[data-aba],[data-cat],[data-x='voltar'],[data-repetir],[data-acompanhar],[data-pagar],[data-combo]");
     if (!t) return;
     if (t.dataset.x === "voltar") return voltar();
+    if (t.dataset.combo) return abrirCombo(comboPorId(t.dataset.combo));
     if (t.dataset.prod) {
       return abrirProduto(porId(t.dataset.prod));
     }
@@ -1398,7 +1694,8 @@
     if (t.dataset.repetir !== undefined) {
       if (lojaFechada()) return toast(avisoFechada());
       const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.repetir];
-      p.itens.forEach(l => { const nl = JSON.parse(JSON.stringify(l)), pr = doCarrinho(nl); if (pr) precoDeHoje(nl, pr); carrinho.push(nl); pxAdicionou(nl); }); salvar(); return abrirCarrinho();
+      const marca = "r" + Date.now().toString(36);
+      p.itens.forEach(l => { const nl = JSON.parse(JSON.stringify(l)), pr = doCarrinho(nl); if (nl.combo) { if (!pr) return; nl.id = pr._id; nl.combo.g += marca; } if (pr) precoDeHoje(nl, pr); carrinho.push(nl); pxAdicionou(nl); }); salvar(); return abrirCarrinho();
     }
     if (t.dataset.pagar !== undefined) { const p = JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.pagar]; return abrirPix({ ref: p.ref, texto: p.texto, numero: p.numero, nome: p.nome, tipo: p.tipo, total: p.total, itens: p.itens.map(l => ({ qtd: l.qtd, nome: l.nome })) }); }
     if (t.dataset.acompanhar !== undefined) return abrirAcompanhar(JSON.parse(localStorage.getItem(CHAVE + "_pedidos"))[+t.dataset.acompanhar].tel);
@@ -1407,11 +1704,11 @@
     else if (a === "busca") abrirBusca();
     else if (a === "compartilhar") compartilhar();
     else if (a === "zap-promo") compartilharPromoZap();
-    else if (a === "pedir-promo") { const x = promos[promoAtual]; if (x && x.p) abrirProduto(x.p); }
+    else if (a === "pedir-promo") { const x = promos[promoAtual]; if (x && x.combo) abrirCombo(x.combo); else if (x && x.p) abrirProduto(x.p); }
     else if (a === "tema") { const on = document.documentElement.classList.toggle("escuro"); localStorage.setItem(CHAVE + "_tema", on ? "escuro" : "claro"); }
     else if (a === "cashback-info") abrir(`<h3>${L.cashback_percentual}% de cashback</h3><p>A cada pedido você ganha ${L.cashback_percentual}% do valor dos produtos de volta para usar como desconto no próximo pedido.</p><div class="btns" style="margin-top:18px"><button class="btn-principal centro" data-x="voltar">Entendi</button></div>`, "modal");
     else if (a === "lista-categorias") {
-      const m = abrir(`<h3>Categorias</h3><div class="lista-cat" style="margin-top:10px">${C.map((c, i) => `<button data-ir="${i}"><span>${esc(c.categoria)}</span><span style="color:var(--txt2)">${c.produtos.length}</span></button>`).join("")}</div>`, "modal");
+      const m = abrir(`<h3>Categorias</h3><div class="lista-cat" style="margin-top:10px">${combosHoje().length ? `<button data-ir="c"><span>Combos de hoje</span><span style="color:var(--txt2)">${combosHoje().length}</span></button>` : ""}${C.map((c, i) => `<button data-ir="${i}"><span>${esc(c.categoria)}</span><span style="color:var(--txt2)">${c.produtos.length}</span></button>`).join("")}</div>`, "modal");
       m.addEventListener("click", e2 => { const b = e2.target.closest("[data-ir]"); if (b) voltar(() => irCategoria(b.dataset.ir)); });
     }
   });

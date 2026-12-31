@@ -303,7 +303,7 @@
       return { g, itens };
     }).filter(x => x.itens.length);
     ZAPNUM = zap;
-    // combos de hoje (painel da loja): só aqui e com a Bia, o site não mostra
+    // combos de hoje (painel da loja): aqui, no site e com a Bia
     const dia = new Date(Date.now() - 240 * 60000).getUTCDay(), brl = v => "R$ " + (+v || 0).toFixed(2).replace(".", ",");
     const combos = (((L.semana_combo || [])[dia]) || []).map(id => (L.combos || []).find(c => c && c.id === id))
       .filter(c => c && c.regra && (c.itens || []).length && c.itens.every(i => disponivel(porNome.get(limpa(i.produto)))))

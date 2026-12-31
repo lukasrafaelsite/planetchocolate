@@ -132,14 +132,14 @@
   const fotoCombo = c => (porNome(c.regra.tipo === "fechado" ? c.itens[0].produto : c.regra.alvo) || {}).foto;
   function quadroCombo() {
     const dias = semanaCombo(), hoje = B.diaDaLoja(), lista = combos();
-    return `<section class="bloco kan-bloco" data-tipo="combo"><span class="olho">Só a Bia e o cardápio do WhatsApp</span><h2 class="h2">Combos da semana<small>Crie o combo como um produto (nome, itens e regra) e escolha os dias. A Bia oferece e dá o desconto sozinha, e ele aparece no cardápio que ela manda. O site não mostra. Itens iguais levam as mesmas escolhas; no milk shake o cliente escolhe o sabor de cada um.</small></h2>
+    return `<section class="bloco kan-bloco" data-tipo="combo"><span class="olho">Site, cardápio do WhatsApp e Bia</span><h2 class="h2">Combos da semana<small>Crie o combo como um produto (nome, itens e regra) e escolha os dias. A Bia oferece e dá o desconto sozinha, e ele aparece primeiro no cardápio (no site e no link que ela manda). Em cada combo, marque se ele vai também no banner e nos destaques do site. Itens iguais levam as mesmas escolhas; no milk shake o cliente escolhe o sabor de cada um.</small></h2>
       <button class="bt cara cb-novo" data-combo="novo">${ICO.mais}Criar combo</button>
       ${lista.length ? `<ul class="cb-lista">${lista.map(c => { const d = diasDoCombo(c.id);
         const ref = d.some(s => s[0] === hoje) || !d.length ? hoje : d[0][0], valor = (contaCombo(c, ref) || {}).por;
         const outros = d.filter(s => (contaCombo(c, s[0]) || {}).por !== valor).map(s => s[1].slice(0, 3));
         return `<li data-id="${esc(c.id)}"><span class="kan-foto">${fotoHtml(fotoCombo(c), "")}</span>
           <div><b>${esc(c.nome)}</b><em>${esc(regraCombo(c))}</em><small>${!d.length ? "Sem dia: não está valendo" : d.length === 7 ? "Todo dia" : d.map(s => s[1].slice(0, 3)).join(", ")}</small>${outros.length ? `<small>${outros.join(", ")}: o valor muda por causa da promoção do produto (veja na coluna do dia)</small>` : ""}</div>
-          <span class="cb-acoes"><button data-combo="editar" aria-label="Editar combo" title="Editar">${ICO.lapis}</button><button data-combo="excluir" aria-label="Excluir combo" title="Excluir">${ICO.lixo}</button></span>${contaHtml(c, ref)}</li>`; }).join("")}</ul>` : ""}
+          <span class="cb-acoes"><button data-combo="editar" aria-label="Editar combo" title="Editar">${ICO.lapis}</button><button data-combo="excluir" aria-label="Excluir combo" title="Excluir">${ICO.lixo}</button></span><span class="cb-onde"><em>Mostrar no site</em>${[["banner", "Banner"], ["destaque", "Destaques"]].map(([k, n]) => `<button type="button" data-onde="${k}" aria-pressed="${!c.site || c.site[k] !== false}">${n}</button>`).join("")}</span>${contaHtml(c, ref)}</li>`; }).join("")}</ul>` : ""}
       <div class="kan">${SEMANA.map(([d, nome]) => `<div class="kan-col${d === hoje ? " hoje" : ""}" data-dia="${d}"><header><b>${nome}</b><span>${d === hoje ? "Hoje · " : ""}${dias[d].length}</span></header>
           <ul>${dias[d].map((id, k) => { const c = lista.find(x => x.id === id); return `<li class="kan-item" data-k="${k}"><span class="kan-foto">${fotoHtml(fotoCombo(c), "")}</span><div class="kan-txt"><b>${esc(c.nome)}</b><small>${esc(regraCombo(c))}</small></div>${contaHtml(c, d)}
             <div class="kan-acoes"><button data-kan="sobe" aria-label="Subir" title="Subir" ${k === 0 ? "disabled" : ""}>${ICO.cima}</button><button data-kan="desce" aria-label="Descer" title="Descer" ${k === dias[d].length - 1 ? "disabled" : ""}>${ICO.baixo}</button><button data-kan="tirar" aria-label="Tirar deste dia" title="Tirar deste dia">${ICO.x}</button></div></li>`; }).join("")}</ul>
@@ -159,6 +159,7 @@
         <label class="cp" id="cb-valor-c"><span id="cb-valor-r"></span><input id="cb-valor" inputmode="decimal" value="${esc(c.regra.tipo === "pct" ? c.regra.valor || "" : din(c.regra.valor))}"></label>
         <label class="cp"><span>Frase para chamar atenção (se quiser)</span><input id="cb-frase" maxlength="80" value="${esc(c.frase || "")}"></label>
         <div class="cp"><span>Em quais dias</span><div class="cb-dias">${SEMANA.map(([d, n]) => `<label><input type="checkbox" value="${d}"${marcados.includes(d) ? " checked" : ""}>${n.slice(0, 3)}</label>`).join("")}</div></div>
+        <div class="cp"><span>Mostrar no site também em</span><div class="cb-dias">${[["banner", "Banner"], ["destaque", "Destaques"]].map(([k, n]) => `<label><input type="checkbox" data-site="${k}"${!c.site || c.site[k] !== false ? " checked" : ""}>${n}</label>`).join("")}</div></div>
         <p class="cb-previa" aria-live="polite"></p></div>`,
       pe: `<button class="bt cara" style="flex:1" data-salvar-combo>Salvar combo</button>`,
     });
@@ -174,7 +175,8 @@
       v("#cb-alvo-c").hidden = tipo === "fechado"; v("#cb-valor-c").hidden = tipo === "gratis";
       v("#cb-valor-r").textContent = tipo === "pct" ? "Desconto (%)" : tipo === "preco" ? "O item sai por (R$)" : "Preço do combo todo (R$)";
       c.regra = { tipo, alvo: tipo === "fechado" ? "" : alvo, valor: tipo === "gratis" ? 0 : numero(v("#cb-valor").value) };
-      const quais = $$(".cb-dias input:checked", el).map(i => +i.value), agora = B.diaDaLoja();
+      c.site = {}; $$("[data-site]", el).forEach(i => { c.site[i.dataset.site] = i.checked; });
+      const quais = $$(".cb-dias input:not([data-site]):checked", el).map(i => +i.value), agora = B.diaDaLoja();
       v(".cb-previa").innerHTML = escolhidos.length === c.itens.length && (tipo === "gratis" || c.regra.valor > 0) ? `${esc(itensCombo(c))}: ${esc(regraCombo(c))}.${contaHtml(c, !quais.length || quais.includes(agora) ? agora : quais[0])}` : "";
     };
     pintaItens(); ler();
@@ -191,13 +193,19 @@
       if (c.regra.tipo !== "fechado" && unidades < 2) return aviso("O combo precisa de pelo menos 2 unidades (a que compra e a que ganha).");
       if (c.regra.tipo !== "gratis" && !(c.regra.valor > 0)) return aviso("Preencha o valor da regra.");
       if (c.regra.tipo === "pct" && c.regra.valor > 100) return aviso("O desconto vai até 100%.");
-      const dias = semanaCombo(), quer = $$(".cb-dias input:checked", el).map(i => +i.value);
+      const dias = semanaCombo(), quer = $$(".cb-dias input:not([data-site]):checked", el).map(i => +i.value);
       E.loja.combos = atual ? combos().map(x => x.id === c.id ? c : x) : combos().concat(c);
       E.loja.semana_combo = dias.map((l, d) => quer.includes(d) ? (l.includes(c.id) ? l : l.concat(c.id)) : l.filter(x => x !== c.id));
       g.fechar(); await refaz(quer.length ? "Combo salvo." : "Combo salvo sem dia: marque os dias para valer.");
     });
   }
   async function cliqueCombo(e, refaz) {
+    const onde = e.target.closest("[data-onde]");
+    if (onde) {
+      const id = onde.closest("[data-id]").dataset.id, k = onde.dataset.onde, liga = onde.getAttribute("aria-pressed") !== "true";
+      E.loja.combos = combos().map(x => x.id === id ? Object.assign({}, x, { site: Object.assign({ banner: true, destaque: true }, x.site, { [k]: liga }) }) : x);
+      return refaz(liga ? "Vai aparecer no site." : "Saiu dessa parte do site.");
+    }
     const novo = e.target.closest("[data-combo]");
     if (novo) {
       const a = novo.dataset.combo, li = novo.closest("[data-id]"), c = li && combos().find(x => x.id === li.dataset.id);

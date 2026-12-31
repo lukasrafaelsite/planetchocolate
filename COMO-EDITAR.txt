@@ -463,7 +463,9 @@ PROMOÇÃO E DESTAQUES POR DIA (painel > Cardápio > guia "Promoção e destaque
 
 COMBOS (painel > Cardápio > Promoção e destaques > Combos da semana)
    Criar combo: nome, produtos e quantidades, e a regra (um item de graça, com % de desconto, por um valor, ou o combo
-   todo por um preço), mais os dias. Só a Bia e o cardápio que ela manda mostram; o site não. O desconto é sobre o preço
+   todo por um preço), mais os dias. O combo do dia é a primeira seção do cardápio (site e link da Bia).
+   Em cada combo, "Mostrar no site" liga o Banner e os Destaques. No site, itens iguais são escolhidos uma vez só; no
+   milk shake o tamanho é um só e o sabor é livre. O desconto é sobre o preço
    do produto (com o tamanho); adicional pago continua pago. A Bia calcula sozinha e a linha sai no pedido com "combo".
 
 CARRINHO ABANDONADO (a Bia chama; rodar uma vez o banco/abandonados.sql)

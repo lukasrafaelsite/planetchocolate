@@ -1268,4 +1268,8 @@ button.cli:hover{background:rgba(123,63,30,.05)}
 .wa-rel-mais div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1.5px dashed var(--linha)}
 .wa-rel-mais dt{font-weight:700}
 .wa-rel-mais dd{margin:0;font-family:var(--serif);font-size:24px}
-
+.cb-onde{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cb-onde em{font-style:normal;font-size:12px;opacity:.75}
+.cb-onde button{border:1.5px solid currentColor;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;opacity:.55}
+.cb-onde button[aria-pressed="true"]{opacity:1;background:#3b1d0f;border-color:#3b1d0f;color:#fff}
+.cb-onde button[aria-pressed="true"]::before{content:"✓ "}
